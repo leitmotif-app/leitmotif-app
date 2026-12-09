@@ -1,0 +1,16 @@
+{
+  "name": "Leitmotif",
+  "short_name": "Leitmotif",
+  "description": "Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0c0e",
+  "theme_color": "#0c0c0e",
+  "icons": [
+    {
+      "src": "/images/leitmotif-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

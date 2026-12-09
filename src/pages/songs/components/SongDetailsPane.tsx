@@ -1,0 +1,244 @@
+import { useSong } from '@/features/data'
+import {
+  computeSongMasterySummary,
+  masteryMapAtom,
+  PracticeHand,
+} from '@/features/persist'
+import { SongPreview } from '@/features/SongPreview'
+import { SongMetadata, VisualizationMode } from '@/types'
+import { formatTime } from '@/utils'
+import clsx from 'clsx'
+import { useAtomValue } from 'jotai'
+import { ChevronDown, Play, Target } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+
+type SongDetailsPaneProps = {
+  songMeta?: SongMetadata
+}
+
+export default function SongDetailsPane({ songMeta }: SongDetailsPaneProps) {
+  if (!songMeta) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center rounded-lg border border-sr-line bg-sr-surface p-6 text-center text-sm text-sr-ink-2">
+        Select a song from the library to preview it and view Bar Mastery progress.
+      </div>
+    )
+  }
+
+  return <SongDetailsPaneContent songMeta={songMeta} />
+}
+
+function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
+  const navigate = useNavigate()
+  const [previewMode, setPreviewMode] = useState<VisualizationMode>('score')
+  const [selectedHand, setSelectedHand] = useState<PracticeHand>('both')
+  const [showBarTable, setShowBarTable] = useState(false)
+  const masteryMap = useAtomValue(masteryMapAtom)
+
+  const { data: song } = useSong(songMeta.id, songMeta.source)
+
+  const songMastery = masteryMap[songMeta.id]
+  const totalBars = song?.measures.length ?? songMastery?.totalBars ?? 0
+  const summary = computeSongMasterySummary(songMastery, totalBars, selectedHand)
+  const barNumbers = Array.from({ length: totalBars }, (_, i) => i + 1)
+
+  const keySig = song?.keySignature ?? '—'
+  const timeSig = song?.timeSignature
+    ? `${song.timeSignature.numerator}/${song.timeSignature.denominator}`
+    : '4/4'
+  const bpm = song?.bpms?.[0]?.bpm ? `${Math.round(song.bpms[0].bpm)} BPM` : '—'
+  const trackCount = song ? Object.keys(song.tracks).length : 0
+  const noteCount = song?.notes.length ?? 0
+
+  const openPlayer = (practice: boolean) => {
+    const params = new URLSearchParams({
+      id: songMeta.id,
+      source: songMeta.source,
+    })
+    if (practice) {
+      params.set('practice', '1')
+    }
+    navigate(`/play?${params.toString()}`)
+  }
+
+  return (
+    <div className="flex h-full flex-col overflow-y-auto rounded-lg border border-sr-line bg-sr-surface p-4 text-sr-ink">
+      {/* Header */}
+      <div className="mb-3 flex flex-col gap-1">
+        <h3 className="truncate text-base font-semibold text-sr-ink" title={songMeta.title}>
+          {songMeta.title}
+        </h3>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sr-ink-2">
+          <span>Key: <strong className="font-medium text-sr-ink">{keySig}</strong></span>
+          <span>Time: <strong className="font-medium text-sr-ink">{timeSig}</strong></span>
+          <span>Tempo: <strong className="font-medium text-sr-ink">{bpm}</strong></span>
+          {song && (
+            <span>
+              {trackCount} {trackCount === 1 ? 'track' : 'tracks'} · {noteCount} notes
+            </span>
+          )}
+          <span>{formatTime(songMeta.duration)}</span>
+        </div>
+      </div>
+
+      {/* Preview Mode Switcher */}
+      <div className="mb-2 grid grid-cols-3 rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[11px] font-semibold">
+        {(
+          [
+            { id: 'score', label: 'Score' },
+            { id: 'sheet', label: 'Sheet hero' },
+            { id: 'falling-notes', label: 'Piano roll' },
+          ] as const
+        ).map((mode) => (
+          <button
+            key={mode.id}
+            type="button"
+            onClick={() => setPreviewMode(mode.id)}
+            className={clsx(
+              'cursor-pointer rounded-[4px] py-1 transition',
+              previewMode === mode.id
+                ? 'bg-sr-surface text-sr-ink shadow-xs'
+                : 'text-sr-ink-2 hover:text-sr-ink',
+            )}
+          >
+            {mode.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Interactive Mini Preview */}
+      <div className="relative mb-3 h-52 w-full overflow-hidden rounded-md border border-sr-line bg-paper">
+        <SongPreview
+          songId={songMeta.id}
+          source={songMeta.source}
+          visualization={previewMode}
+        />
+      </div>
+
+      {/* Action Buttons */}
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => openPlayer(false)}
+          className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-sr-ink px-3 py-2 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+        >
+          <Play className="h-3.5 w-3.5" />
+          Play
+        </button>
+        <button
+          type="button"
+          onClick={() => openPlayer(true)}
+          className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-sr-accent bg-sr-accent/10 px-3 py-2 text-xs font-semibold text-sr-accent transition hover:bg-sr-accent/20"
+        >
+          <Target className="h-3.5 w-3.5" />
+          Practice
+        </button>
+      </div>
+
+      {/* Bar Mastery Progress Section */}
+      <div className="space-y-2.5 border-t border-sr-line pt-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-sr-ink">Progress</div>
+            <div className="text-[11px] text-sr-ink-2">
+              {summary.percent}% mastered ({summary.masteredCount} / {summary.totalBars} bars)
+            </div>
+          </div>
+          <div className="flex rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[10px] font-semibold uppercase">
+            {(['both', 'left', 'right'] as const).map((h) => (
+              <button
+                key={h}
+                type="button"
+                onClick={() => setSelectedHand(h)}
+                className={clsx(
+                  'cursor-pointer rounded-[4px] px-2 py-0.5 transition',
+                  selectedHand === h
+                    ? 'bg-sr-surface text-sr-ink shadow-xs'
+                    : 'text-sr-ink-2 hover:text-sr-ink',
+                )}
+              >
+                {h}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Bar Mastery Grid */}
+        {totalBars > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {barNumbers.map((barNum) => {
+              const stat = songMastery?.bars[barNum]?.[selectedHand]
+              const isMastered = stat?.mastered ?? false
+              const hasAttempt = (stat?.attempts ?? 0) > 0
+              const title = stat
+                ? `Bar ${barNum}: ${stat.bestAccuracy}% best @ ${stat.bestTempo}% tempo${isMastered ? ' (Mastered)' : ''}`
+                : `Bar ${barNum}: Not practiced yet`
+              return (
+                <div
+                  key={barNum}
+                  title={title}
+                  className={clsx(
+                    'flex h-5 w-6 items-center justify-center rounded font-mono text-[10px] font-medium',
+                    isMastered
+                      ? 'bg-[#66800b] text-white dark:bg-[#879a39]'
+                      : hasAttempt
+                        ? 'bg-sr-accent/25 text-sr-accent'
+                        : 'bg-sr-surface-2 text-sr-ink-2',
+                  )}
+                >
+                  {barNum}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Expandable Bar Accuracy Table */}
+        {totalBars > 0 && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowBarTable((prev) => !prev)}
+              className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-sr-ink-2 transition hover:text-sr-ink"
+            >
+              <ChevronDown
+                className={clsx('h-3.5 w-3.5 transition-transform', showBarTable && 'rotate-180')}
+              />
+              {showBarTable ? 'Hide bar accuracy table' : 'Expand bar accuracy table'}
+            </button>
+            {showBarTable && (
+              <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-sr-line">
+                <table className="w-full text-left font-mono text-[11px]">
+                  <thead className="sticky top-0 border-b border-sr-line bg-sr-surface-2 text-sr-ink-2">
+                    <tr>
+                      <th className="px-2 py-1 font-semibold">Bar</th>
+                      <th className="px-2 py-1 font-semibold">Both</th>
+                      <th className="px-2 py-1 font-semibold">Left</th>
+                      <th className="px-2 py-1 font-semibold">Right</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-sr-line">
+                    {barNumbers.map((barNum) => {
+                      const rec = songMastery?.bars[barNum]
+                      const fmt = (h: PracticeHand) =>
+                        rec?.[h] ? `${rec[h]!.bestAccuracy}% @ ${rec[h]!.bestTempo}%` : '—'
+                      return (
+                        <tr key={barNum} className="text-sr-ink">
+                          <td className="px-2 py-1 text-sr-ink-2">{barNum}</td>
+                          <td className="px-2 py-1">{fmt('both')}</td>
+                          <td className="px-2 py-1">{fmt('left')}</td>
+                          <td className="px-2 py-1">{fmt('right')}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,272 @@
+@import 'tailwindcss';
+@plugin 'tailwindcss-react-aria-components';
+@plugin 'tailwindcss-animate';
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+:root {
+  --sightread-font-family:
+    'Helvetica Neue', Helvetica, -apple-system, BlinkMacSystemFont, 'SF Pro Display',
+    'Segoe UI', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  font-family: var(--sightread-font-family);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-lgminus: 1024px;
+
+  --text-responsive-xxl: clamp(1.7rem, 1rem + 3vw, 3rem);
+  --text-responsive-xl: clamp(1rem, 1rem + 1vw, 1.2rem);
+
+  --color-purple-lightest: #f7f4fe;
+  --color-purple-light: #eee5ff;
+  --color-purple-hover: #b99af4;
+  --color-purple-primary: #8147eb;
+  --color-purple-dark: #611ae5;
+  --color-purple-darker: #5326a6;
+  --color-purple-darkest: #280a6c;
+
+  --color-orange-light: #dc7e52;
+  --color-orange-primary: #eb7847;
+  --color-orange-dark: #cf4e17;
+
+  --color-green-light: #44b22e;
+
+  /* Leitmotif Crisp Minimalist UI tokens */
+  --color-paper: #ffffff;
+  --color-sr-surface: var(--sr-surface);
+  --color-sr-surface-2: var(--sr-surface-2);
+  --color-sr-surface-3: var(--sr-surface-3);
+  --color-sr-line: var(--sr-line);
+  --color-sr-line-2: var(--sr-line-2);
+  --color-sr-ink: var(--sr-ink);
+  --color-sr-ink-2: var(--sr-ink-2);
+  --color-sr-ink-3: var(--sr-ink-3);
+  --color-sr-accent: var(--sr-accent);
+  --color-sr-hand-left: var(--sr-hand-left);
+  --color-sr-hand-right: var(--sr-hand-right);
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --font-sans: var(--sightread-font-family);
+}
+
+/*
+  The default border color has changed to `currentColor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.shimmer {
+  background-image: linear-gradient(90deg, #e5e7eb 0%, #f3f4f6 50%, #e5e7eb 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+.glint-card {
+  transition:
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.glint-card:hover {
+  border-color: rgba(129, 71, 235, 0.35);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+}
+
+/* Dialed.gg-inspired spring motion & tactile card primitives */
+:root {
+  --lm-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lm-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lm-fade-up {
+  animation: lm-fade-up 0.55s var(--lm-ease-spring) both;
+}
+
+.lm-card {
+  transition:
+    transform 0.35s var(--lm-ease-spring),
+    border-color 0.25s ease,
+    box-shadow 0.35s var(--lm-ease-spring),
+    background-color 0.25s ease;
+}
+
+.lm-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.45);
+}
+
+.lm-pill-arrow {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(-4px);
+  transition:
+    max-width 0.28s var(--lm-ease-spring),
+    opacity 0.22s ease,
+    transform 0.28s var(--lm-ease-spring),
+    margin-left 0.28s var(--lm-ease-spring);
+}
+
+.group:hover .lm-pill-arrow,
+.lm-pill-cta:hover .lm-pill-arrow {
+  max-width: 18px;
+  opacity: 1;
+  margin-left: 5px;
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-fade-up,
+  .lm-card,
+  .lm-pill-arrow {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@layer utilities {
+  /* Music font stuff */
+  @font-face {
+    font-family: Leland;
+    src: url('fonts/Leland/Leland.otf') format('opentype');
+    font-feature-settings: 'ccmp';
+  }
+}
+
+@layer base {
+  :root {
+    --sr-surface: #ffffff;
+    --sr-surface-2: #f5f5f7;
+    --sr-surface-3: #e8e8ed;
+    --sr-line: #e5e5ea;
+    --sr-line-2: #d1d1d6;
+    --sr-ink: #111113;
+    --sr-ink-2: #6e6e73;
+    --sr-ink-3: #aeaeb2;
+    --sr-accent: #4f46e5;
+    --sr-hand-left: #d97706;
+    --sr-hand-right: #2563eb;
+
+    --background: 0 0% 100%;
+    --foreground: 224 71.4% 4.1%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 71.4% 4.1%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71.4% 4.1%;
+    --primary: 262.1 83.3% 57.8%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 220 14.3% 95.9%;
+    --secondary-foreground: 220.9 39.3% 11%;
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 8.9% 46.1%;
+    --accent: 220 14.3% 95.9%;
+    --accent-foreground: 220.9 39.3% 11%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 262.1 83.3% 57.8%;
+    --radius: 0.5rem;
+  }
+
+  .dark,
+  [data-theme='dark'] {
+    --sr-surface: #0c0c0e;
+    --sr-surface-2: #141417;
+    --sr-surface-3: #1e1e23;
+    --sr-line: #24242a;
+    --sr-line-2: #34343d;
+    --sr-ink: #f5f5f7;
+    --sr-ink-2: #8e8e93;
+    --sr-ink-3: #58585e;
+    --sr-accent: #818cf8;
+    --sr-hand-left: #f59e0b;
+    --sr-hand-right: #60a5fa;
+
+    --background: 224 71.4% 4.1%;
+    --foreground: 210 20% 98%;
+    --card: 224 71.4% 4.1%;
+    --card-foreground: 210 20% 98%;
+    --popover: 224 71.4% 4.1%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 263.4 70% 50.4%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 215 27.9% 16.9%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 215 27.9% 16.9%;
+    --muted-foreground: 217.9 10.6% 64.9%;
+    --accent: 215 27.9% 16.9%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 215 27.9% 16.9%;
+    --input: 215 27.9% 16.9%;
+    --ring: 263.4 70% 50.4%;
+  }
+}

@@ -1,0 +1,781 @@
+import Toast from '@/components/Toast'
+import { useSong } from '@/features/data'
+import { useSongMetadata } from '@/features/data/library'
+import midiState, { muteMidiInputAtom } from '@/features/midi'
+import {
+  applySongEdits,
+  clearSongEdits,
+  loadAllSongEdits,
+  loadAllSongMastery,
+  masteryMapAtom,
+  PracticeHand,
+  recordBarMasteryResult,
+  saveSongNoteEdit,
+  songEditsMapAtom,
+} from '@/features/persist'
+import { requiresPermissionAtom, scanFolders } from '@/features/persist/persistence'
+import { usePlayer } from '@/features/player'
+import {
+  DEFAULT_PRACTICE_OPTIONS,
+  getDefaultSongSettings,
+  getHandSettings,
+  getSongSettings,
+  SongVisualizer,
+} from '@/features/SongVisualization'
+import type { ScoreNoteHit } from '@/features/SongVisualization/score'
+import { getSynthStub } from '@/features/synth'
+import { getKey, getOctave } from '@/features/theory'
+import {
+  useEventListener,
+  useLazyStableRef,
+  useOnUnmount,
+  usePlayerState,
+  useSongSettings,
+  useWakeLock,
+} from '@/hooks'
+import { MidiStateEvent, SongSource } from '@/types'
+import { round } from '@/utils'
+import * as RadixToast from '@radix-ui/react-toast'
+import clsx from 'clsx'
+import { useAtomValue } from 'jotai'
+import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { SettingsPanel, TopBar } from './components'
+import CountdownOverlay from './components/CountdownOverlay'
+import { MidiModal } from './components/MidiModal'
+import { StatsPopup } from './components/StatsPopup'
+import TimelineStrip from './components/TimelineStrip'
+import TransportBar from './components/TransportBar'
+
+function RequiresPermissionPrompt({
+  onGrantPermission,
+  onGoBack,
+}: {
+  onGrantPermission: () => void
+  onGoBack: () => void
+}) {
+  return (
+    <div className="flex h-screen items-center justify-center bg-gray-50">
+      <div className="mx-auto max-w-md rounded-lg bg-white p-6 shadow-lg">
+        <div className="mb-4 flex items-center gap-3">
+          <AlertCircle className="h-6 w-6 text-orange-500" />
+          <h2 className="text-lg font-medium text-gray-900">Permission Required</h2>
+        </div>
+        <p className="mb-6 text-sm text-gray-600">
+          We need permission to access your music files. Please grant access to continue playing
+          this song.
+        </p>
+        <div className="flex gap-3">
+          <button
+            onClick={onGoBack}
+            className="flex items-center gap-2 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Go Back
+          </button>
+          <button
+            onClick={onGrantPermission}
+            className="flex items-center gap-2 rounded-md bg-black px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-800"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Grant Permission
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SongNotFound({ songTitle, onGoBack }: { songTitle?: string; onGoBack: () => void }) {
+  return (
+    <div className="flex h-screen items-center justify-center bg-gray-50">
+      <div className="mx-auto max-w-md rounded-lg bg-white p-6 text-center shadow-lg">
+        <div className="mb-4">
+          <AlertCircle className="mx-auto h-12 w-12 text-red-500" />
+        </div>
+        <h2 className="mb-2 text-lg font-medium text-gray-900">Song Not Found</h2>
+        {songTitle && (
+          <p className="mb-4 text-sm text-gray-600">
+            Could not load "{songTitle}". The file may have been moved or deleted.
+          </p>
+        )}
+        <p className="mb-6 text-sm text-gray-500">
+          Please check that the file still exists or try selecting a different song. It may also be
+          that Sightread lost access to your local files. If that's the case, please re-scan
+          directories in the "Manage Folders" menu.
+        </p>
+        <button
+          onClick={onGoBack}
+          className="mx-auto flex cursor-pointer items-center gap-2 rounded-md bg-black px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-800"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Go Back to Song List
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function PlaySongPage() {
+  const [searchParams, _setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  let {
+    source,
+    id,
+    recording,
+    practice,
+  }: { source: SongSource; id: string; recording?: string; practice?: string } =
+    Object.fromEntries(searchParams) as any
+
+  // If source or id is messed up, redirect to the homepage
+  if (!source || !id) {
+    navigate('/', { replace: true })
+    return null
+  }
+  id = decodeURIComponent(id)
+
+  const player = usePlayer()
+  const [isMidiModalOpen, setMidiModal] = useState(false)
+  const [statsVisible, setStatsVisible] = useState(false)
+  const [isSettingsOpen, setSettingsOpen] = useState(false)
+  const [isEditMode, setEditMode] = useState(false)
+  const [selectedNote, setSelectedNote] = useState<ScoreNoteHit | null>(null)
+  const playerState = usePlayerState()
+  const countdownTotal = useAtomValue(player.countdownTotal)
+  const countdownRemaining = useAtomValue(player.countdownRemaining)
+  const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
+  let { data: rawSong, error, isLoading, mutate } = useSong(id, source)
+  const songEditsMap = useAtomValue(songEditsMapAtom)
+  const songEdits = songEditsMap[id]
+  const song = useMemo(
+    () => (rawSong ? applySongEdits(rawSong, songEdits) : undefined),
+    [rawSong, songEdits],
+  )
+  let songMeta = useSongMetadata(id, source)
+  const range = useAtomValue(player.getRange())
+  const selectedRange = useMemo(
+    () => (range ? { start: range[0], end: range[1] } : undefined),
+    [range],
+  )
+  const requiresPermission = useAtomValue(requiresPermissionAtom)
+  const [toastMsg, setToastMsg] = useState<string | null>('')
+  const [toastKey, setToastKey] = useState<string>('')
+  const toastKeyRef = useRef(toastKey)
+
+  const [songConfig, setSongConfig] = useSongSettings(id)
+  const masteryMap = useAtomValue(masteryMapAtom)
+  const practiceOptions = useMemo(
+    () => ({ ...DEFAULT_PRACTICE_OPTIONS, ...songConfig.practiceOptions }),
+    [songConfig.practiceOptions],
+  )
+  const practiceHand: PracticeHand =
+    songConfig.left && songConfig.right
+      ? 'both'
+      : songConfig.left
+        ? 'left'
+        : 'right'
+  const masteredBars = useMemo(() => {
+    const songMastery = masteryMap[id]
+    if (!songMastery || !practiceOptions.enabled) return undefined
+    const set = new Set<number>()
+    for (const [barNum, record] of Object.entries(songMastery.bars)) {
+      if (record[practiceHand]?.mastered) {
+        set.add(Number(barNum))
+      }
+    }
+    return set
+  }, [masteryMap, id, practiceHand, practiceOptions.enabled])
+  const isRecording = !!recording
+  const isLooping = songConfig.loop?.enabled ?? false
+  useWakeLock()
+  const hand =
+    songConfig.left && songConfig.right
+      ? 'both'
+      : songConfig.left
+        ? 'left'
+        : songConfig.right
+          ? 'right'
+          : 'none'
+
+  // Hack for updating player when config changes.
+  // Maybe move to the onChange? Or is this chill.
+  const { waiting, left, right } = songConfig
+  useEffect(() => {
+    player.setWait(waiting)
+    if (left && right) {
+      player.setHand('both')
+    } else {
+      player.setHand(left ? 'left' : 'right')
+    }
+  }, [waiting, left, right, player])
+
+  const metronome = songConfig.metronome ?? getDefaultSongSettings(song ?? undefined).metronome
+  const loopConfig = songConfig.loop ?? getDefaultSongSettings(song ?? undefined).loop
+  const countdownEnabled =
+    songConfig.countdownEnabled ?? getDefaultSongSettings(song ?? undefined).countdownEnabled
+  const transpose = songConfig.transpose ?? getDefaultSongSettings(song ?? undefined).transpose
+  useEffect(() => {
+    if (!songConfig.metronome) {
+      setSongConfig({ ...songConfig, metronome })
+    }
+  }, [metronome, setSongConfig, songConfig])
+  useEffect(() => {
+    if (!songConfig.loop) {
+      setSongConfig({ ...songConfig, loop: loopConfig })
+    }
+  }, [loopConfig, setSongConfig, songConfig])
+  useEffect(() => {
+    if (songConfig.countdownEnabled == null) {
+      setSongConfig({ ...songConfig, countdownEnabled })
+    }
+  }, [countdownEnabled, setSongConfig, songConfig])
+  useEffect(() => {
+    if (songConfig.transpose == null) {
+      setSongConfig({ ...songConfig, transpose })
+    }
+  }, [transpose, setSongConfig, songConfig])
+  useEffect(() => {
+    player.applyMetronomeConfig(metronome)
+  }, [metronome, player])
+  useEffect(() => {
+    player.applyCountdownConfig(countdownEnabled)
+  }, [countdownEnabled, player])
+  useEffect(() => {
+    player.applyTransposeConfig(transpose)
+  }, [transpose, player])
+  useEffect(() => {
+    if (loopConfig.enabled) {
+      player.setRange(loopConfig.range)
+    } else {
+      player.setRange(undefined)
+    }
+  }, [loopConfig, player])
+
+  useEffect(() => {
+    loadAllSongMastery()
+    loadAllSongEdits()
+  }, [])
+
+  useEffect(() => {
+    if (!song || !practiceOptions.enabled) return
+    const totalBars = song.measures.length
+    const unsubBar = player.onBarCompleted(async (ev) => {
+      const result = await recordBarMasteryResult({
+        songId: id,
+        totalBars,
+        measureNumber: ev.measureNumber,
+        hand: ev.hand,
+        accuracy: ev.accuracy,
+        tempoPercent: ev.tempoPercent,
+      })
+      if (practiceOptions.toastAfterBar) {
+        const suffix = result.newlyMastered ? ' — Mastered!' : ''
+        showToast(`Bar ${ev.measureNumber}: ${ev.accuracy}% @ ${ev.tempoPercent}%${suffix}`)
+      }
+    })
+    const unsubRun = player.onRunCompleted((ev) => {
+      if (practiceOptions.toastAfterRun) {
+        showToast(
+          `Run complete: ${ev.accuracy}% accuracy @ ${ev.tempoPercent}% (${ev.barsCompleted} bars)`,
+        )
+      }
+    })
+    return () => {
+      unsubBar()
+      unsubRun()
+    }
+  }, [
+    song,
+    id,
+    player,
+    practiceOptions.enabled,
+    practiceOptions.toastAfterBar,
+    practiceOptions.toastAfterRun,
+  ])
+
+  useOnUnmount(() => player.stop())
+
+  useEffect(() => {
+    if (!song) return
+    // TODO: handle invalid song. Pipe up not-found midi for 400s etc.
+    const config = getSongSettings(id, song)
+    if (practice === '1') {
+      config.practiceOptions = {
+        ...DEFAULT_PRACTICE_OPTIONS,
+        ...config.practiceOptions,
+        enabled: true,
+      }
+    }
+    setSongConfig(config)
+    player.setSong(song, config)
+  }, [song, setSongConfig, id, player, practice])
+
+  function showToast(msg: string) {
+    const newKey = Date.now().toString()
+    setToastMsg(msg)
+    setToastKey(newKey)
+    toastKeyRef.current = newKey
+  }
+
+  function hideToast(open: boolean) {
+    if (open) return
+    setToastMsg((msg) => {
+      /*
+       * This check prevents a race condition where an old toast's
+       * timer clears a new toast's message.
+       * This is done by comparing toastKey (from closure) with
+       * toastKeyRef.current ie the latest key
+       */
+      if (toastKeyRef.current === toastKey) {
+        return ''
+      }
+      return msg
+    })
+  }
+
+  const handleMetronomeToggle = () => {
+    const enabled = !metronome.enabled
+    const nextVolume = metronome.volume ?? 0.6
+    setSongConfig({
+      ...songConfig,
+      metronome: {
+        ...metronome,
+        enabled,
+        volume: enabled ? nextVolume : metronome.volume,
+      },
+    })
+  }
+
+  useEventListener<KeyboardEvent>('keydown', (evt: KeyboardEvent) => {
+    if (evt.code === 'Space') {
+      evt.preventDefault()
+      player.toggle()
+    } else if (evt.shiftKey && evt.code === 'Comma') {
+      player.seekToPreviousMeasure()
+    } else if (evt.shiftKey && evt.code === 'Period') {
+      player.seekToNextMeasure()
+    } else if (evt.code === 'Comma') {
+      player.seek(player.currentSongTime - 16 / 1000)
+    } else if (evt.code === 'Period') {
+      player.seek(player.currentSongTime + 16 / 1000)
+    } else if (evt.code === 'Slash' && !evt.shiftKey) {
+      setStatsVisible(!statsVisible)
+    } else if (evt.code === 'Semicolon') {
+      setSongConfig({ ...songConfig, waiting: !waiting })
+    } else if (evt.code === 'KeyP') {
+      if (isLooping) {
+        handleLoopingToggle(false)
+      } else {
+        handleLoopingToggle(true)
+      }
+    } else if (evt.code === 'KeyO') {
+      if (isLooping && range) {
+        player.seek(range[0])
+      }
+    } else if (evt.ctrlKey && evt.code === 'ArrowLeft') {
+      if (!range) return
+      const newTime = player.getPreviousMeasureTime(range[1])
+      if (newTime === undefined) return
+      showToast(`Loop end at measure: ${player.getMeasureForTime(newTime).number}`)
+      player.setRange({
+        start: range[0],
+        end: newTime,
+      })
+    } else if (evt.ctrlKey && evt.code === 'ArrowRight') {
+      if (!range) return
+      const newTime = player.getNextMeasureTime(range[1])
+      if (newTime === undefined) return
+      showToast(`Loop end at measure: ${player.getMeasureForTime(newTime).number}`)
+      player.setRange({
+        start: range[0],
+        end: newTime,
+      })
+    } else if (evt.code === 'ArrowLeft') {
+      if (!range) return
+      const newTime = player.getPreviousMeasureTime(range[0])
+      if (newTime === undefined) return
+      showToast(`Loop start from measure: ${player.getMeasureForTime(newTime).number}`)
+      player.setRange({
+        start: newTime,
+        end: range[1],
+      })
+    } else if (evt.code === 'ArrowRight') {
+      if (!range) return
+      const newTime = player.getNextMeasureTime(range[0])
+      if (newTime === undefined) return
+      showToast(`Loop start from measure: ${player.getMeasureForTime(newTime).number}`)
+      player.setRange({
+        start: newTime,
+        end: range[1],
+      })
+    } else if (evt.code === 'Equal') {
+      player.increaseBpm()
+    } else if (evt.code === 'Minus') {
+      player.decreaseBpm()
+    } else if (evt.code === 'BracketLeft') {
+      setSongConfig({ ...songConfig, left: !songConfig.left })
+    } else if (evt.code === 'BracketRight') {
+      setSongConfig({ ...songConfig, right: !songConfig.right })
+    } else if (evt.shiftKey && evt.code === 'Quote') {
+      const nextVis =
+        songConfig.visualization === 'falling-notes'
+          ? 'score'
+          : songConfig.visualization === 'score'
+            ? 'sheet'
+            : 'falling-notes'
+      setSongConfig({ ...songConfig, visualization: nextVis })
+    } else if (evt.code === 'Digit0') {
+      player.seek(0)
+    }
+  })
+
+  const muteMidiInput = useAtomValue(muteMidiInputAtom)
+
+  useEffect(() => {
+    const handleMidiEvent = ({ type, note, velocity, sustain }: MidiStateEvent) => {
+      if (type === 'sustain') {
+        if (!muteMidiInput) {
+          synth.setSustain?.(Boolean(sustain))
+        }
+        return
+      }
+      if (muteMidiInput) {
+        return
+      }
+      if (type === 'down') {
+        synth.playNote(note, velocity)
+      } else {
+        synth.stopNote(note, velocity)
+      }
+    }
+
+    midiState.subscribe(handleMidiEvent)
+    return function cleanup() {
+      midiState.unsubscribe(handleMidiEvent)
+    }
+  }, [synth, song, songConfig, muteMidiInput])
+
+  const handleLoopingToggle = (enable: boolean) => {
+    const duration = player.getDuration()
+    const fallbackRange = { start: 0, end: duration }
+    const range = loopConfig.range ?? fallbackRange
+    setSongConfig({
+      ...songConfig,
+      loop: {
+        enabled: enable,
+        range,
+      },
+    })
+  }
+
+  const handleWaitingToggle = () => {
+    setSongConfig({ ...songConfig, waiting: !waiting })
+  }
+
+  // Handle permission required for local files
+  if (source === 'local' && requiresPermission) {
+    return (
+      <RequiresPermissionPrompt
+        onGrantPermission={async () => {
+          await scanFolders()
+          mutate()
+        }}
+        onGoBack={() => {
+          player.stop()
+          navigate('/songs')
+        }}
+      />
+    )
+  }
+
+  // Handle song not found
+  if (error || (source === 'local' && !song && !isLoading)) {
+    return (
+      <SongNotFound
+        songTitle={songMeta?.title}
+        onGoBack={() => {
+          player.stop()
+          navigate('/songs')
+        }}
+      />
+    )
+  }
+
+  return (
+    <>
+      <title>{songMeta?.title ? `${songMeta.title} — Leitmotif` : 'Playing — Leitmotif'}</title>
+      <div
+        className={clsx(
+          'fixed grid h-screen w-screen grid-rows-[auto_1fr_auto] outline-none',
+          songConfig.visualization === 'score'
+            ? songConfig.scoreOptions?.darkScore
+              ? 'bg-[#141417]'
+              : 'bg-paper'
+            : songConfig.visualization === 'sheet'
+              ? 'bg-white'
+              : 'bg-[#0f1014]',
+        )}
+        {...midiState.getListenerProps()}
+        autoFocus
+      >
+        {!isRecording && (
+          <div className="z-20 px-3 pt-2.5">
+            <TopBar
+              title={songMeta?.title}
+              song={song}
+              config={songConfig}
+              onChangeConfig={setSongConfig}
+              onClickBack={() => {
+                player.stop()
+                navigate('/songs')
+              }}
+              onClickMidi={(e) => {
+                e.stopPropagation()
+                setMidiModal(!isMidiModalOpen)
+              }}
+              isSettingsOpen={isSettingsOpen}
+              onToggleSettings={() => setSettingsOpen((prev) => !prev)}
+              isEditMode={isEditMode}
+              onToggleEditMode={() => {
+                setEditMode((prev) => {
+                  if (prev) setSelectedNote(null)
+                  return !prev
+                })
+              }}
+              onClickStats={() => setStatsVisible(!statsVisible)}
+              statsVisible={statsVisible}
+            />
+          </div>
+        )}
+        <div
+          className={clsx(
+            'relative h-full min-h-0 min-w-0',
+            songConfig.visualization === 'score'
+              ? songConfig.scoreOptions?.darkScore
+                ? 'bg-[#141417]'
+                : 'bg-paper'
+              : songConfig.visualization === 'sheet'
+                ? 'bg-white'
+                : 'bg-[#0f1014]',
+          )}
+        >
+          <SongVisualizer
+            song={song}
+            config={songConfig}
+            hand={hand}
+            handSettings={getHandSettings(songConfig)}
+            selectedRange={selectedRange}
+            getTime={() => player.getTime()}
+            enableTouchscroll={songConfig.visualization === 'falling-notes'}
+            editMode={isEditMode && songConfig.visualization === 'score'}
+            selectedNoteIndex={selectedNote?.noteIndex ?? null}
+            onSelectNote={(hit) => setSelectedNote(hit)}
+          />
+          {!isRecording && isEditMode && songConfig.visualization === 'score' && (
+            <div className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-sr-line bg-sr-surface px-3 py-1.5 text-xs text-sr-ink shadow-lg">
+              {selectedNote ? (
+                <>
+                  <span className="font-mono font-semibold text-sr-accent">
+                    {getKey(selectedNote.originalMidiNote)}
+                    {getOctave(selectedNote.originalMidiNote)}
+                  </span>
+                  <span className="text-sr-ink-2">Bar {selectedNote.measure}</span>
+                  <div className="h-4 w-px bg-sr-line" />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextMidi = Math.max(21, selectedNote.originalMidiNote - 1)
+                      await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
+                      setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
+                    }}
+                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                  >
+                    −1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextMidi = Math.min(108, selectedNote.originalMidiNote + 1)
+                      await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
+                      setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
+                    }}
+                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                  >
+                    +1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextMidi = Math.max(21, selectedNote.originalMidiNote - 12)
+                      await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
+                      setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
+                    }}
+                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                  >
+                    −Oct
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextMidi = Math.min(108, selectedNote.originalMidiNote + 12)
+                      await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
+                      setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
+                    }}
+                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                  >
+                    +Oct
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const trackIds = Object.keys(songConfig.tracks).map(Number)
+                      const otherTrack =
+                        trackIds.find((t) => t !== selectedNote.track) ??
+                        (selectedNote.track === 0 ? 1 : 0)
+                      await saveSongNoteEdit(id, selectedNote.noteIndex, { track: otherTrack })
+                      setSelectedNote({ ...selectedNote, track: otherTrack })
+                    }}
+                    className="cursor-pointer rounded border border-sr-line-2 px-2 py-0.5 font-medium hover:bg-sr-surface-2"
+                  >
+                    Switch hand
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await saveSongNoteEdit(id, selectedNote.noteIndex, { deleted: true })
+                      setSelectedNote(null)
+                    }}
+                    className="cursor-pointer rounded border border-rose-500/40 px-2 py-0.5 font-medium text-rose-600 hover:bg-rose-500/10"
+                  >
+                    Delete
+                  </button>
+                </>
+              ) : (
+                <span className="text-sr-ink-2">
+                  Click any note on the score to adjust its pitch or hand.
+                </span>
+              )}
+              {songEdits && Object.keys(songEdits).length > 0 && (
+                <>
+                  <div className="h-4 w-px bg-sr-line" />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await clearSongEdits(id)
+                      setSelectedNote(null)
+                    }}
+                    className="cursor-pointer rounded px-2 py-0.5 font-medium text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink"
+                  >
+                    Reset edits
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditMode(false)
+                  setSelectedNote(null)
+                }}
+                className="ml-1 cursor-pointer rounded bg-sr-ink px-2 py-0.5 font-semibold text-sr-surface hover:opacity-90"
+              >
+                Done
+              </button>
+            </div>
+          )}
+          {playerState.countingDown && countdownTotal > 0 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <CountdownOverlay total={countdownTotal} remaining={countdownRemaining} />
+            </div>
+          )}
+          {!isRecording && isSettingsOpen ? (
+            <div className="absolute top-0 right-0 z-10 h-full w-[360px] border-l border-[#2b2a33] bg-[#121016] shadow-2xl">
+              <SettingsPanel
+                onChange={setSongConfig}
+                config={songConfig}
+                song={song}
+                onLoopToggled={handleLoopingToggle}
+                isLooping={isLooping}
+                onClose={() => setSettingsOpen(false)}
+              />
+            </div>
+          ) : null}
+        </div>
+        {!isRecording && (
+          <div className="z-20 px-3 pb-2.5">
+            <div className="rounded-2xl border border-sr-line bg-sr-surface/92 shadow-lg backdrop-blur-md">
+              <TimelineStrip
+                song={song}
+                rangeSelection={selectedRange}
+                masteredBars={masteredBars}
+                setRange={(range) => {
+                  if (!range) {
+                    setSongConfig({ ...songConfig, loop: { ...loopConfig, enabled: false } })
+                    return
+                  }
+                  setSongConfig({
+                    ...songConfig,
+                    loop: { enabled: true, range },
+                  })
+                }}
+                isLooping={isLooping}
+              />
+              <TransportBar
+                isPlaying={playerState.playing}
+                isLoading={!playerState.canPlay}
+                onTogglePlaying={() => player.toggle()}
+                onClickRestart={() => player.restart()}
+                isLooping={isLooping}
+                onToggleLoop={() => handleLoopingToggle(!isLooping)}
+                isWaiting={waiting}
+                onToggleWaiting={handleWaitingToggle}
+                isMetronomeOn={metronome.enabled}
+                onToggleMetronome={handleMetronomeToggle}
+                isCountdownOn={countdownEnabled}
+                onToggleCountdown={() =>
+                  setSongConfig({ ...songConfig, countdownEnabled: !countdownEnabled })
+                }
+                handsMode={hand === 'both' ? 'both' : hand === 'left' ? 'left' : 'right'}
+                onChangeHands={(mode) => {
+                  if (mode === 'both') {
+                    setSongConfig({ ...songConfig, left: true, right: true })
+                  } else if (mode === 'left') {
+                    setSongConfig({ ...songConfig, left: true, right: false })
+                  } else {
+                    setSongConfig({ ...songConfig, left: false, right: true })
+                  }
+                }}
+                metronome={metronome}
+                onChangeMetronome={(patch) =>
+                  setSongConfig({
+                    ...songConfig,
+                    metronome: { ...metronome, ...patch },
+                  })
+                }
+              />
+            </div>
+          </div>
+        )}
+      </div>
+      {!isRecording && (
+        <>
+          <MidiModal isOpen={isMidiModalOpen} onClose={() => setMidiModal(false)} />
+          {(statsVisible || practiceOptions.showFloatingStats) && (
+            <StatsPopup
+              songId={id}
+              totalBars={song?.measures.length ?? 0}
+              activeHand={practiceHand}
+            />
+          )}
+          <Toast
+            open={!!toastMsg}
+            onOpenChange={hideToast}
+            title={toastMsg ? toastMsg : ''}
+            toastKey={toastKey}
+          />
+          <RadixToast.Viewport className="fixed right-4 bottom-24 z-50 flex w-80 max-w-[100vw] flex-col-reverse gap-3 p-4" />
+        </>
+      )}
+    </>
+  )
+}

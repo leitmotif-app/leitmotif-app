@@ -1,0 +1,151 @@
+import { Song } from '@/types'
+import { describe, expect, test } from 'bun:test'
+import {
+  buildScoreModel,
+  decomposeSlots,
+  getStaffRow,
+  ScoreChordEvent,
+  ScoreRestEvent,
+  spellMidiNote,
+} from './score-model'
+
+function makeTestSong(overrides: Partial<Song> = {}): Song {
+  return {
+    tracks: { 0: { name: 'RH' }, 1: { name: 'LH' } },
+    duration: 4,
+    measures: [
+      { type: 'measure', number: 1, time: 0, duration: 2 },
+      { type: 'measure', number: 2, time: 2, duration: 2 },
+    ],
+    notes: [],
+    bpms: [{ time: 0, bpm: 120 }],
+    timeSignature: { numerator: 4, denominator: 4 },
+    keySignature: 'C',
+    items: [],
+    ppq: 480,
+    secondsToTicks: (s) => s * 960,
+    ticksToSeconds: (t) => t / 960,
+    ...overrides,
+  }
+}
+
+describe('score-model', () => {
+  test('decomposeSlots breaks standard and compound durations accurately', () => {
+    expect(decomposeSlots(8)).toEqual([{ slots: 8, durationType: 'quarter', dotted: false }])
+    expect(decomposeSlots(12)).toEqual([{ slots: 12, durationType: 'quarter', dotted: true }])
+    expect(decomposeSlots(20)).toEqual([
+      { slots: 16, durationType: 'half', dotted: false },
+      { slots: 4, durationType: 'eighth', dotted: false },
+    ])
+  })
+
+  test('spellMidiNote respects key signatures and staff rows', () => {
+    // F#4 in G major is diatonic (step F, alter +1)
+    expect(spellMidiNote(66, 'G')).toEqual({ step: 'F', octave: 4, alter: 1 })
+    // Bb3 in F major is diatonic (step B, alter -1)
+    expect(spellMidiNote(58, 'F')).toEqual({ step: 'B', octave: 3, alter: -1 })
+    // F5 is top line (row 0) of treble clef; E4 is bottom line (row 8)
+    expect(getStaffRow('F', 5, 'treble')).toBe(0)
+    expect(getStaffRow('E', 4, 'treble')).toBe(8)
+    // A3 is top line (row 0) of bass clef; G2 is bottom line (row 8)
+    expect(getStaffRow('A', 3, 'bass')).toBe(0)
+    expect(getStaffRow('G', 2, 'bass')).toBe(8)
+  })
+
+  test('groups simultaneous notes into chords and inserts whole-measure rests on empty staves', () => {
+    const song = makeTestSong({
+      notes: [
+        { type: 'note', midiNote: 60, track: 0, time: 0, duration: 0.5, measure: 1 },
+        { type: 'note', midiNote: 64, track: 0, time: 0, duration: 0.5, measure: 1 },
+        { type: 'note', midiNote: 67, track: 0, time: 0, duration: 0.5, measure: 1 },
+      ],
+    })
+    const model = buildScoreModel(song, {
+      keySignature: 'C',
+      transpose: 0,
+      hand: 'both',
+      hands: { 0: { hand: 'right' }, 1: { hand: 'left' } },
+    })
+
+    expect(model.measures.length).toBe(2)
+    // Measure 1 treble starts with a C major quarter-note chord followed by rests
+    const firstEvent = model.measures[0].treble.events[0] as ScoreChordEvent
+    expect(firstEvent.kind).toBe('chord')
+    expect(firstEvent.durationType).toBe('quarter')
+    expect(firstEvent.notes.map((n) => n.midiNote)).toEqual([60, 64, 67])
+
+    // Measure 1 bass is empty -> single whole-measure rest
+    const bassEvents = model.measures[0].bass.events
+    expect(bassEvents.length).toBe(1)
+    expect((bassEvents[0] as ScoreRestEvent).isWholeMeasureRest).toBe(true)
+  })
+
+  test('beams consecutive eighth notes within the same beat and splits across beats', () => {
+    // At 120 BPM, 1 quarter = 0.5s, 1 eighth = 0.25s
+    const song = makeTestSong({
+      notes: [
+        { type: 'note', midiNote: 60, track: 0, time: 0.0, duration: 0.25, measure: 1 },
+        { type: 'note', midiNote: 62, track: 0, time: 0.25, duration: 0.25, measure: 1 },
+        { type: 'note', midiNote: 64, track: 0, time: 0.5, duration: 0.25, measure: 1 },
+        { type: 'note', midiNote: 65, track: 0, time: 0.75, duration: 0.25, measure: 1 },
+      ],
+    })
+    const model = buildScoreModel(song, {
+      keySignature: 'C',
+      transpose: 0,
+      hand: 'both',
+      hands: { 0: { hand: 'right' }, 1: { hand: 'left' } },
+    })
+
+    const beamGroups = model.measures[0].treble.beamGroups
+    expect(beamGroups.length).toBe(2)
+    expect(beamGroups[0].eventIndices).toEqual([0, 1])
+    expect(beamGroups[1].eventIndices).toEqual([2, 3])
+  })
+
+  test('splits notes crossing barlines with ties', () => {
+    // Note starts on beat 4 of measure 1 (1.5s) and lasts 1.0s (into beat 1 of measure 2)
+    const song = makeTestSong({
+      notes: [{ type: 'note', midiNote: 60, track: 0, time: 1.5, duration: 1.0, measure: 1 }],
+    })
+    const model = buildScoreModel(song, {
+      keySignature: 'C',
+      transpose: 0,
+      hand: 'both',
+      hands: { 0: { hand: 'right' }, 1: { hand: 'left' } },
+    })
+
+    const m1Chords = model.measures[0].treble.events.filter(
+      (e): e is ScoreChordEvent => e.kind === 'chord',
+    )
+    const m2Chords = model.measures[1].treble.events.filter(
+      (e): e is ScoreChordEvent => e.kind === 'chord',
+    )
+    expect(m1Chords[0].notes[0].tieToNext).toBe(true)
+    expect(m2Chords[0].notes[0].tieFromPrev).toBe(true)
+  })
+
+  test('tracks per-measure accidental state and omits redundant accidentals', () => {
+    const song = makeTestSong({
+      notes: [
+        // Two F#4s in measure 1, then F4 natural in measure 1
+        { type: 'note', midiNote: 66, track: 0, time: 0.0, duration: 0.5, measure: 1 },
+        { type: 'note', midiNote: 66, track: 0, time: 0.5, duration: 0.5, measure: 1 },
+        { type: 'note', midiNote: 65, track: 0, time: 1.0, duration: 0.5, measure: 1 },
+      ],
+    })
+    const model = buildScoreModel(song, {
+      keySignature: 'C',
+      transpose: 0,
+      hand: 'both',
+      hands: { 0: { hand: 'right' }, 1: { hand: 'left' } },
+    })
+
+    const chords = model.measures[0].treble.events.filter(
+      (e): e is ScoreChordEvent => e.kind === 'chord',
+    )
+    expect(chords[0].notes[0].accidental).toBe('sharp')
+    expect(chords[1].notes[0].accidental).toBeUndefined()
+    expect(chords[2].notes[0].accidental).toBe('natural')
+  })
+})
