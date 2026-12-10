@@ -1,7 +1,7 @@
 import Toast from '@/components/Toast'
 import { useSong } from '@/features/data'
 import { useSongMetadata } from '@/features/data/library'
-import midiState, { muteMidiInputAtom } from '@/features/midi'
+import midiState, { midiInputVolumeAtom, muteMidiInputAtom } from '@/features/midi'
 import {
   applySongEdits,
   clearSongEdits,
@@ -163,6 +163,43 @@ export default function PlaySongPage() {
   const [toastKey, setToastKey] = useState<string>('')
   const toastKeyRef = useRef(toastKey)
 
+  const resumeTime = Number(searchParams.get('t') || 0)
+  const didResumeRef = useRef(false)
+
+  useEffect(() => {
+    didResumeRef.current = false
+  }, [id, source])
+
+  useEffect(() => {
+    if (didResumeRef.current || !song || !playerState.canPlay) return
+    if (!Number.isFinite(resumeTime) || resumeTime <= 0) return
+    didResumeRef.current = true
+    player.seek(resumeTime)
+  }, [song, playerState.canPlay, resumeTime, player])
+
+  useEffect(() => {
+    if (!id || !source || !song) return
+    const saveSession = () => {
+      try {
+        localStorage.setItem(
+          'leitmotif-last-session',
+          JSON.stringify({
+            id,
+            source,
+            title: songMeta?.title ?? id,
+            time: Math.max(0, player.getTime()),
+          }),
+        )
+      } catch {}
+    }
+    saveSession()
+    const interval = window.setInterval(saveSession, 1000)
+    return () => {
+      saveSession()
+      window.clearInterval(interval)
+    }
+  }, [id, source, song, songMeta?.title, player])
+
   const [songConfig, setSongConfig] = useSongSettings(id)
   const masteryMap = useAtomValue(masteryMapAtom)
   const practiceOptions = useMemo(
@@ -270,8 +307,8 @@ export default function PlaySongPage() {
         tempoPercent: ev.tempoPercent,
       })
       if (practiceOptions.toastAfterBar) {
-        const suffix = result.newlyMastered ? ' — Mastered!' : ''
-        showToast(`Bar ${ev.measureNumber}: ${ev.accuracy}% @ ${ev.tempoPercent}%${suffix}`)
+        const suffix = result.newlyMastered ? ' - Mastered!' : ''
+        showToast(`Bar ${ev.measureNumber}: ${ev.accuracy}%${suffix}`)
       }
     })
     const unsubRun = player.onRunCompleted((ev) => {
@@ -431,6 +468,7 @@ export default function PlaySongPage() {
   })
 
   const muteMidiInput = useAtomValue(muteMidiInputAtom)
+  const midiInputVolume = useAtomValue(midiInputVolumeAtom)
 
   useEffect(() => {
     const handleMidiEvent = ({ type, note, velocity, sustain }: MidiStateEvent) => {
@@ -444,7 +482,8 @@ export default function PlaySongPage() {
         return
       }
       if (type === 'down') {
-        synth.playNote(note, velocity)
+        const scaledVel = Math.max(1, Math.min(127, Math.round((velocity ?? 80) * midiInputVolume)))
+        synth.playNote(note, scaledVel)
       } else {
         synth.stopNote(note, velocity)
       }
@@ -454,7 +493,7 @@ export default function PlaySongPage() {
     return function cleanup() {
       midiState.unsubscribe(handleMidiEvent)
     }
-  }, [synth, song, songConfig, muteMidiInput])
+  }, [synth, song, songConfig, muteMidiInput, midiInputVolume])
 
   const handleLoopingToggle = (enable: boolean) => {
     const duration = player.getDuration()
@@ -502,25 +541,29 @@ export default function PlaySongPage() {
     )
   }
 
+  const isDarkScore = Boolean(songConfig.scoreOptions?.darkScore)
+
   return (
     <>
-      <title>{songMeta?.title ? `${songMeta.title} — Leitmotif` : 'Playing — Leitmotif'}</title>
+      <title>{songMeta?.title ?? 'Playing'}</title>
       <div
         className={clsx(
           'fixed grid h-screen w-screen grid-rows-[auto_1fr_auto] outline-none',
           songConfig.visualization === 'score'
-            ? songConfig.scoreOptions?.darkScore
-              ? 'bg-[#141417]'
+            ? isDarkScore
+              ? 'bg-black'
               : 'bg-paper'
             : songConfig.visualization === 'sheet'
-              ? 'bg-white'
+              ? isDarkScore
+                ? 'bg-black'
+                : 'bg-[#faf7f0]'
               : 'bg-[#0f1014]',
         )}
         {...midiState.getListenerProps()}
         autoFocus
       >
         {!isRecording && (
-          <div className="z-20 px-3 pt-2.5">
+          <div className="z-20">
             <TopBar
               title={songMeta?.title}
               song={song}
@@ -528,7 +571,11 @@ export default function PlaySongPage() {
               onChangeConfig={setSongConfig}
               onClickBack={() => {
                 player.stop()
-                navigate('/songs')
+                if (window.history.length > 1) {
+                  navigate(-1)
+                } else {
+                  navigate('/songs')
+                }
               }}
               onClickMidi={(e) => {
                 e.stopPropagation()
@@ -552,11 +599,13 @@ export default function PlaySongPage() {
           className={clsx(
             'relative h-full min-h-0 min-w-0',
             songConfig.visualization === 'score'
-              ? songConfig.scoreOptions?.darkScore
-                ? 'bg-[#141417]'
+              ? isDarkScore
+                ? 'bg-black'
                 : 'bg-paper'
               : songConfig.visualization === 'sheet'
-                ? 'bg-white'
+                ? isDarkScore
+                  ? 'bg-black'
+                  : 'bg-[#faf7f0]'
                 : 'bg-[#0f1014]',
           )}
         >

@@ -1,6 +1,7 @@
 import { Sizer } from '@/components'
 import {
   addFolder,
+  importMusicFiles,
   isFileSystemAccessSupported,
   isScanningAtom,
   localDirsAtom,
@@ -10,7 +11,7 @@ import {
   scanFolders,
 } from '@/features/persist/persistence'
 import { useAtomValue } from 'jotai'
-import { AlertCircle, Folder, Music, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertCircle, Folder, Music, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 export default function ManageFoldersForm({ onClose }: { onClose: () => void }) {
@@ -21,6 +22,9 @@ export default function ManageFoldersForm({ onClose }: { onClose: () => void }) 
   const isScanningActive = isScanning !== false
   const [showSpinner, setShowSpinner] = useState(false)
   const spinnerStartRef = useRef<number | null>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
+  const [isImportingFolder, setIsImportingFolder] = useState(false)
+  const [importStatus, setImportStatus] = useState<string | null>(null)
 
   useEffect(() => {
     let isCancelled = false
@@ -63,28 +67,71 @@ export default function ManageFoldersForm({ onClose }: { onClose: () => void }) 
 
   if (!isFileSystemAccessSupported()) {
     return (
-      <div className="relative flex flex-col gap-5 px-6 pt-6 pb-6 text-base">
-        <h1 className="text-2xl font-semibold text-gray-900">Add Music Folder</h1>
-        <Sizer height={0} />
+      <div className="relative flex flex-col gap-5 px-6 pt-6 pb-6 text-base text-zinc-100">
+        <div>
+          <h1 className="text-xl font-semibold text-zinc-100">Import Music Folder</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Import all supported sheet music &amp; MIDI files from a local folder.
+          </p>
+        </div>
 
-        <div className="flex items-center gap-3 rounded-md border border-red-300 bg-red-50 p-4 text-red-700">
-          <AlertCircle size={20} />
-          <div>
-            <p className="font-medium">Browser Not Supported</p>
-            <p className="text-sm">
-              Syncing folders is only supported in Chromium-based browsers like Chrome and Edge due
-              to lack of support for the File System Access API. Please switch to a supported
-              browser.
-            </p>
+        <div className="flex items-start gap-3 rounded-md border border-zinc-700/80 bg-zinc-900/70 p-4 text-zinc-300">
+          <AlertCircle size={18} className="mt-0.5 shrink-0 text-zinc-400" />
+          <div className="text-sm leading-relaxed">
+            Live folder syncing requires a Chromium-based browser (File System Access API), but you
+            can still select a folder to import its files into your library.
           </div>
         </div>
 
-        <button
-          onClick={onClose}
-          className="w-full cursor-pointer rounded-md bg-violet-600 py-2 text-white transition hover:bg-violet-700"
-        >
-          Close
-        </button>
+        {importStatus && (
+          <p className="text-sm text-zinc-300" role="status">
+            {importStatus}
+          </p>
+        )}
+
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+          onChange={async (e) => {
+            const files = e.target.files
+            if (!files || files.length === 0) return
+            setIsImportingFolder(true)
+            setImportStatus(null)
+            try {
+              const imported = await importMusicFiles(files)
+              setImportStatus(
+                imported.length > 0
+                  ? `Imported ${imported.length} ${imported.length === 1 ? 'piece' : 'pieces'}.`
+                  : 'No supported music files were found in that folder.',
+              )
+            } finally {
+              setIsImportingFolder(false)
+              e.target.value = ''
+            }
+          }}
+        />
+
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-md border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:bg-zinc-700"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            disabled={isImportingFolder}
+            onClick={() => folderInputRef.current?.click()}
+            className="flex cursor-pointer items-center gap-2 rounded-md bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Upload size={15} />
+            {isImportingFolder ? 'Importing…' : 'Select Folder'}
+          </button>
+        </div>
       </div>
     )
   }

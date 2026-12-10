@@ -17,7 +17,7 @@ const SHORTCUTS: Array<[string, string]> = [
 export default function AboutPage() {
   return (
     <>
-      <title>About — Leitmotif</title>
+      <title>About</title>
       <div className="flex min-h-screen w-full flex-col bg-sr-surface text-sr-ink">
         <AppBar />
 
@@ -30,7 +30,7 @@ export default function AboutPage() {
             <p className="text-[15px] leading-relaxed text-sr-ink-2">
               Leitmotif is an open-source, local-first piano practice studio. Connect any USB or
               Bluetooth MIDI keyboard and practice repertoire with traditional engraved sheet music,
-              Sheet Hero, or Piano Roll — with per-bar mastery tracking, live sustain pedal support,
+              Sheet Hero, or Piano Roll, with per-bar mastery tracking, live sustain pedal support,
               and zero accounts or subscriptions.
             </p>
           </section>
@@ -41,16 +41,16 @@ export default function AboutPage() {
             </h2>
             <ul className="space-y-2.5 text-sm leading-relaxed text-sr-ink-2">
               <li>
-                <strong className="font-semibold text-sr-ink">Score</strong> — Traditional
+                <strong className="font-semibold text-sr-ink">Score:</strong> Traditional
                 multi-system grand-staff engraving with continuous or snap-to-note playhead,
                 sounding-note emphasis, measure numbers, and an optional Dark score theme.
               </li>
               <li>
-                <strong className="font-semibold text-sr-ink">Sheet Hero</strong> — Scrolling grand
+                <strong className="font-semibold text-sr-ink">Sheet Hero:</strong> Scrolling grand
                 staff with horizontal duration tails and optional note labels.
               </li>
               <li>
-                <strong className="font-semibold text-sr-ink">Piano Roll</strong> — Falling notes
+                <strong className="font-semibold text-sr-ink">Piano Roll:</strong> Falling notes
                 aligned directly above an interactive 88-key keyboard.
               </li>
             </ul>

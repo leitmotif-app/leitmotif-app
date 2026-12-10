@@ -6,6 +6,7 @@ import {
   importMusicFiles,
   loadAllSongMastery,
   masteryMapAtom,
+  removeSongMastery,
 } from '@/features/persist'
 import { isInitializedAtom } from '@/features/persist/persistence'
 import { useEventListener } from '@/hooks'
@@ -14,9 +15,9 @@ import { SongMetadata } from '@/types'
 import { formatTime } from '@/utils'
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
-import { LayoutGrid, List, Play, Search, Target, Upload, X } from 'lucide-react'
+import { ExternalLink, HelpCircle, LayoutGrid, List, Play, Search, Target, Upload, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Table } from './components'
 import ManageFoldersForm from './components/AddFolderForm'
 import SongDetailsPane from './components/SongDetailsPane'
@@ -32,8 +33,63 @@ export default function SelectSongPage() {
   const masteryMap = useAtomValue(masteryMapAtom)
   const [isUploadFormOpen, setUploadForm] = useState(false)
   const [stageSongId, setStageSongId] = useState<string | null>(null)
+  const [showFirstVisitBox, setShowFirstVisitBox] = useState(false)
+  const [holdProgress, setHoldProgress] = useState(0)
+  const holdTimerRef = useRef<number | null>(null)
+
+  const stopHoldDismiss = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearInterval(holdTimerRef.current)
+      holdTimerRef.current = null
+    }
+    setHoldProgress(0)
+  }
+
+  const startHoldDismiss = () => {
+    stopHoldDismiss()
+    const start = performance.now()
+    holdTimerRef.current = window.setInterval(() => {
+      const elapsed = performance.now() - start
+      const pct = Math.min(100, (elapsed / 10000) * 100)
+      setHoldProgress(pct)
+      if (pct >= 100) {
+        stopHoldDismiss()
+        dismissFirstVisitBox()
+      }
+    }, 50)
+  }
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('leitmotif-library-welcome-seen') !== '1') {
+        setShowFirstVisitBox(true)
+      }
+    } catch {}
+  }, [])
+
+  const dismissFirstVisitBox = () => {
+    setShowFirstVisitBox(false)
+    try {
+      localStorage.setItem('leitmotif-library-welcome-seen', '1')
+    } catch {}
+  }
   const [search, setSearch] = useState('')
-  const [activeTab, setActiveTab] = useState<FilterTab>('all')
+  const [activeTab, setActiveTab] = useState<FilterTab>(() => {
+    if (typeof window === 'undefined') return 'all'
+    try {
+      const saved = sessionStorage.getItem('leitmotif-library-tab')
+      if (saved === 'all' || saved === 'builtin' || saved === 'local' || saved === 'practiced') {
+        return saved
+      }
+    } catch {}
+    return 'all'
+  })
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('leitmotif-library-tab', activeTab)
+    } catch {}
+  }, [activeTab])
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -66,7 +122,7 @@ export default function SelectSongPage() {
 
   return (
     <>
-      <title>Library — Leitmotif</title>
+      <title>Library</title>
 
       <Modal
         show={isUploadFormOpen}
@@ -180,6 +236,19 @@ export default function SelectSongPage() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      filteredSongs.length === 0 &&
+                      search.trim().length > 0
+                    ) {
+                      window.open(
+                        `https://musescore.com/sheetmusic?text=${encodeURIComponent(search.trim())}`,
+                        '_blank',
+                        'noopener,noreferrer',
+                      )
+                    }
+                  }}
                   placeholder="search pieces…"
                   className="w-44 rounded-full border border-sr-line bg-sr-surface-2 py-1.5 pr-3 pl-8 text-xs text-sr-ink placeholder:text-sr-ink-2 focus:border-sr-accent focus:outline-none sm:w-56"
                 />
@@ -234,6 +303,17 @@ export default function SelectSongPage() {
               <p className="mt-1 text-xs text-sr-ink-2">
                 Try another filter or import your own MIDI, MusicXML, ABC, or LilyPond file.
               </p>
+              {search.trim().length > 0 && (
+                <a
+                  href={`https://musescore.com/sheetmusic?text=${encodeURIComponent(search.trim())}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90"
+                >
+                  <span>Find &ldquo;{search.trim()}&rdquo; on MuseScore</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -254,22 +334,38 @@ export default function SelectSongPage() {
                         <span className="rounded-full border border-sr-line bg-sr-surface px-2 py-0.5 font-mono text-[10px] font-medium text-sr-ink-2">
                           {formatTime(song.duration)}
                         </span>
-                        {mastery ? (
-                          <span
-                            className={clsx(
-                              'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold',
-                              summary.percent >= 90
-                                ? 'bg-emerald-500/15 text-emerald-500'
-                                : 'bg-sr-accent/15 text-sr-accent',
-                            )}
-                          >
-                            {summary.percent}% mastered
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-sr-ink-3">
-                            {song.source === 'local' ? 'imported' : 'built-in'}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {mastery ? (
+                            <span
+                              className={clsx(
+                                'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold',
+                                summary.percent >= 90
+                                  ? 'bg-emerald-500/15 text-emerald-500'
+                                  : 'bg-sr-accent/15 text-sr-accent',
+                              )}
+                            >
+                              {summary.percent}% mastered
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-sr-ink-3">
+                              {song.source === 'local' ? 'imported' : 'built-in'}
+                            </span>
+                          )}
+                          {activeTab === 'practiced' && (
+                            <button
+                              type="button"
+                              aria-label="Remove from practiced"
+                              title="Remove from practiced"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                void removeSongMastery(song.id)
+                              }}
+                              className="cursor-pointer rounded-full p-1 text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <h2
@@ -329,7 +425,77 @@ export default function SelectSongPage() {
               })}
             </div>
           )}
+
+          <div className="mt-auto flex justify-center pt-8">
+            <Link
+              to="/frequently-asked-questions"
+              onClick={() => {
+                try {
+                  localStorage.setItem('leitmotif-library-songs-seen', '1')
+                } catch {}
+              }}
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-full border border-sr-accent/60 bg-sr-accent/20 px-4 py-2 text-xs font-semibold text-sr-ink shadow-[0_0_18px_rgba(139,92,246,0.3)] transition hover:bg-sr-accent/30',
+                typeof window !== 'undefined' &&
+                  localStorage.getItem('leitmotif-library-songs-seen') !== '1' &&
+                  'animate-pulse',
+              )}
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-sr-accent" />
+              <span>where to get songs</span>
+            </Link>
+          </div>
         </main>
+
+        {showFirstVisitBox && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 backdrop-blur-md">
+            <div className="relative flex w-full max-w-lg flex-col items-center gap-5 rounded-3xl border border-white/15 bg-[#141418] p-10 text-center text-white shadow-2xl">
+              <p className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                Want to find more songs?
+              </p>
+              <p className="max-w-sm text-sm leading-relaxed text-zinc-400">
+                {holdProgress > 0
+                  ? holdProgress < 25
+                    ? 'wow man, sure...'
+                    : holdProgress < 50
+                      ? 'really gonna skip the guide?'
+                      : holdProgress < 75
+                        ? "it's literally right there..."
+                        : 'ughh, whatever 🙄🙄🙄'
+                  : 'We put together a quick guide on where to get sheet music and MIDI files for Leitmotif.'}
+              </p>
+              <Link
+                to="/frequently-asked-questions"
+                onClick={() => {
+                  stopHoldDismiss()
+                  dismissFirstVisitBox()
+                }}
+                className="mt-1 inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-base font-semibold text-black shadow-lg transition hover:scale-[1.02] hover:bg-zinc-200"
+              >
+                <span>Read the guide →</span>
+              </Link>
+              <button
+                type="button"
+                onPointerDown={startHoldDismiss}
+                onPointerUp={stopHoldDismiss}
+                onPointerLeave={stopHoldDismiss}
+                onPointerCancel={stopHoldDismiss}
+                onContextMenu={(e) => e.preventDefault()}
+                className="relative mt-1 cursor-pointer touch-none overflow-hidden rounded-full border border-white/15 px-5 py-2 text-xs text-zinc-400 transition select-none [-webkit-touch-callout:none] hover:text-white"
+              >
+                <span
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-white/15 transition-none"
+                  style={{ width: `${holdProgress}%` }}
+                />
+                <span className="relative z-10">
+                  {holdProgress > 0
+                    ? `Hold to dismiss (${Math.ceil((100 - holdProgress) / 10)}s)`
+                    : 'Hold for 10s to dismiss'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
 
         <MarketingFooter />
       </div>

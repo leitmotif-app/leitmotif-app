@@ -54,9 +54,19 @@ function deriveState(state: GivenState) {
 // Optimization ideas:
 // - can use offdom canvas (not OffscreenCanvas API) for background since its repainting over and over.
 // - can also treat it all as one giant image that gets partially drawn each frame.
+const SHEET_PAGE_BG = '#faf7f0'
+const DARK_SHEET_PAGE_BG = '#000000'
+const DARK_SHEET_INK = '#ffffff'
+const DARK_SHEET_STAFF = '#52525b'
+
+function isDarkSheet(state: GivenState): boolean {
+  return Boolean(state.scoreOptions?.darkScore)
+}
+
 export function renderSheetVis(givenState: GivenState): void {
   const state = deriveState(givenState)
-  state.ctx.clearRect(0, 0, state.windowWidth, state.height)
+  state.ctx.fillStyle = isDarkSheet(state) ? DARK_SHEET_PAGE_BG : SHEET_PAGE_BG
+  state.ctx.fillRect(0, 0, state.windowWidth, state.height)
   drawStaticsUnderlay(state)
   const items = getSheetItemsInView(state)
   for (const item of items) {
@@ -83,26 +93,34 @@ function getSheetItemsInView(state: State): CanvasItem[] {
 
 function drawStaticsOverlay(state: State) {
   const { ctx, displayKeySignature } = state
+  const isDark = isDarkSheet(state)
+  const ink = isDark ? DARK_SHEET_INK : 'black'
+  const staffColor = isDark ? DARK_SHEET_STAFF : 'black'
   const overlayEnd = getPlayNotesLineX(state) - STAFF_SPACE * 2
-  ctx.clearRect(0, 0, overlayEnd, state.height)
-  ctx.fillStyle = 'black'
-  ctx.strokeStyle = 'black'
+  ctx.fillStyle = isDark ? DARK_SHEET_PAGE_BG : SHEET_PAGE_BG
+  ctx.fillRect(0, 0, overlayEnd, state.height)
+  ctx.fillStyle = staffColor
+  ctx.strokeStyle = staffColor
 
   const curlyBraceSize = STAFF_FIVE_LINES_HEIGHT * 2 + 100
   const curlyBraceY = state.height / 2 + curlyBraceSize / 2
+  ctx.fillStyle = ink
   drawCurlyBrace(state.ctx, STAFF_START_X - 25, curlyBraceY, curlyBraceSize)
 
   const staffHeight = STAFF_FIVE_LINES_HEIGHT
   const trebleTopY = getTrebleStaffTopY(state)
   const bassTopY = getBassStaffTopY(state)
+  ctx.strokeStyle = staffColor
   drawStaffLines(state.ctx, STAFF_START_X, trebleTopY, overlayEnd)
   drawStaffLines(state.ctx, STAFF_START_X, bassTopY, overlayEnd)
+  ctx.strokeStyle = ink
   drawStaffConnectingLine(state.ctx, STAFF_START_X, trebleTopY - 1, bassTopY + staffHeight + 1)
 
   const playLineTop = trebleTopY - PLAY_NOTES_LINE_OFFSET
   const playLineBottom = bassTopY + staffHeight + PLAY_NOTES_LINE_OFFSET
-  drawPlayNotesLine(ctx, getPlayNotesLineX(state) - 2, playLineTop, playLineBottom)
+  drawPlayNotesLine(ctx, getPlayNotesLineX(state) - 2, playLineTop, playLineBottom, isDark)
 
+  ctx.fillStyle = ink
   drawGClef(ctx, getClefX(), trebleTopY)
   drawFClef(ctx, getClefX(), bassTopY)
   if (displayKeySignature) {
@@ -119,8 +137,9 @@ function drawStaticsOverlay(state: State) {
 
 function drawStaticsUnderlay(state: State) {
   const { ctx } = state
-  ctx.fillStyle = 'black'
-  ctx.strokeStyle = 'black'
+  const staffColor = isDarkSheet(state) ? DARK_SHEET_STAFF : 'black'
+  ctx.fillStyle = staffColor
+  ctx.strokeStyle = staffColor
 
   const trebleTopY = getTrebleStaffTopY(state)
   const bassTopY = getBassStaffTopY(state)
@@ -228,7 +247,7 @@ function renderLedgerLines(state: State, note: SongNote): void {
     playNotesLineX,
     0,
   )
-  fadeColorToWhite('0,0,0', ledgerGradient)
+  fadeColorToWhite(isDarkSheet(state) ? '255,255,255' : '0,0,0', ledgerGradient)
 
   ctx.fillStyle = ledgerGradient
   ctx.strokeStyle = ledgerGradient
@@ -258,9 +277,11 @@ function renderSheetNote(state: State, note: SongNote): void {
   let canvasY = getNoteY(transposed, staff, staffTopY, keySignature)
 
   const key = getKey(transposed, state.keySignature)
-  const prefix = state.game
+  const isDark = isDarkSheet(state)
+  const rawPrefix = state.game
     ? getGameColorPrefix(state, note, canvasX, state.coloredNotes, key[0])
     : getLearnSongColorPrefix(state, note, canvasX, state.coloredNotes, key[0])
+  const prefix = isDark && rawPrefix === colorMap.black ? '255,255,255' : rawPrefix
 
   const trailLength = length - STAFF_SPACE
   const trailHeight = 10
@@ -291,12 +312,16 @@ function renderSheetNote(state: State, note: SongNote): void {
     drawSymbol(ctx, symbol, symbolX, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.8, noteGradient)
   }
   if (state.noteLabels !== 'none') {
-    ctx.font = `9px ${TEXT_FONT}`
-    ctx.fillStyle = 'white'
+    const labelY = Math.min(staffTopY - 12, canvasY - 12)
+    ctx.save()
+    ctx.font = `700 12px ${TEXT_FONT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'bottom'
+    ctx.fillStyle = state.coloredNotes ? `rgb(${prefix})` : isDark ? DARK_SHEET_INK : 'black'
     const step = key[0]
     const noteText = state.noteLabels === 'alphabetical' ? step : getFixedDoNoteFromKey(step)
-    const xOffset = state.noteLabels === 'alphabetical' ? 0 : 3
-    ctx.fillText(noteText, canvasX - xOffset, canvasY + 3)
+    ctx.fillText(noteText, canvasX, labelY)
+    ctx.restore()
   }
   ctx.restore()
 }

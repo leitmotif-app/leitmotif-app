@@ -16,6 +16,7 @@ export {
   masteryMapAtom,
   mergeBarResult,
   recordBarMasteryResult,
+  removeSongMastery,
 } from './mastery'
 export type {
   BarHandStats,

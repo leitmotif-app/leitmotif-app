@@ -144,6 +144,21 @@ export async function loadAllSongMastery(): Promise<Record<string, SongMasteryDa
   return store.get(masteryMapAtom)
 }
 
+export async function removeSongMastery(songId: string): Promise<void> {
+  const store = getDefaultStore()
+  const current = store.get(masteryMapAtom)
+  if (!(songId in current)) return
+  const next = { ...current }
+  delete next[songId]
+  store.set(masteryMapAtom, next)
+  if (!isBrowser()) return
+  try {
+    await idbSet(MASTERY_STORAGE_KEY, next)
+  } catch (err) {
+    console.error('Failed to remove bar mastery from IndexedDB', err)
+  }
+}
+
 export async function recordBarMasteryResult(input: {
   songId: string
   totalBars: number

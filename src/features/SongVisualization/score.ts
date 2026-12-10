@@ -1,4 +1,4 @@
-import { getKeyDetails, glyphs, KEY_SIGNATURE } from '@/features/theory'
+import { getFixedDoNoteFromKey, getKeyDetails, glyphs, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
 import { Clef, Hand, HandSettings, ScoreMeasureNumbersMode, ScoreOptions, Song } from '@/types'
 import { GivenState } from './canvas-renderer'
 import {
@@ -35,44 +35,35 @@ type ScorePalette = {
   ink: string
   staffLine: string
   measureNum: string
-  activeNote: string
-  activeHalo: string
   selectedNote: string
   selectedHalo: string
   cursorFill: string
-  cursorLine: string
   loopTint: string
   loopBorder: string
 }
 
 const LIGHT_SCORE_PALETTE: ScorePalette = {
-  pageBg: '#ffffff',
-  ink: '#000000',
+  pageBg: '#faf7f0',
+  ink: '#111111',
   staffLine: '#27272a',
-  measureNum: '#71717a',
-  activeNote: '#4f46e5',
-  activeHalo: 'rgba(79, 70, 229, 0.2)',
+  measureNum: '#52525b',
   selectedNote: '#d97706',
-  selectedHalo: 'rgba(217, 119, 6, 0.24)',
-  cursorFill: 'rgba(79, 70, 229, 0.2)',
-  cursorLine: 'rgba(79, 70, 229, 0.85)',
-  loopTint: 'rgba(79, 70, 229, 0.12)',
-  loopBorder: 'rgba(99, 102, 241, 0.55)',
+  selectedHalo: 'rgba(217, 119, 6, 0.28)',
+  cursorFill: 'rgba(121, 74, 227, 0.34)',
+  loopTint: 'rgba(24, 24, 27, 0.08)',
+  loopBorder: 'rgba(63, 63, 70, 0.45)',
 }
 
 const DARK_SCORE_PALETTE: ScorePalette = {
-  pageBg: '#141417',
-  ink: '#f5f5f7',
+  pageBg: '#000000',
+  ink: '#ffffff',
   staffLine: '#52525b',
-  measureNum: '#8e8e93',
-  activeNote: '#818cf8',
-  activeHalo: 'rgba(129, 140, 248, 0.25)',
+  measureNum: '#a1a1aa',
   selectedNote: '#f59e0b',
-  selectedHalo: 'rgba(245, 158, 11, 0.28)',
-  cursorFill: 'rgba(129, 140, 248, 0.22)',
-  cursorLine: 'rgba(129, 140, 248, 0.9)',
-  loopTint: 'rgba(129, 140, 248, 0.14)',
-  loopBorder: 'rgba(129, 140, 248, 0.55)',
+  selectedHalo: 'rgba(245, 158, 11, 0.32)',
+  cursorFill: 'rgba(139, 92, 246, 0.38)',
+  loopTint: 'rgba(244, 244, 245, 0.1)',
+  loopBorder: 'rgba(161, 161, 170, 0.45)',
 }
 
 let activePalette: ScorePalette = LIGHT_SCORE_PALETTE
@@ -440,12 +431,31 @@ function isNoteSounding(note: ScoreNoteHead, time: number): boolean {
   return time >= note.noteStartTime - 0.02 && time <= note.noteEndTime + 0.03
 }
 
+/** Draw a clean neutral playhead band across the grand staff. */
+function drawPlayheadCursor(
+  ctx: CanvasRenderingContext2D,
+  cursorX: number,
+  trebleTopY: number,
+  bottomY: number,
+) {
+  const barWidth = 20
+  const centerX = cursorX + SCORE_NOTEHEAD_WIDTH * 0.5
+  const top = trebleTopY - 12
+  const height = bottomY - trebleTopY + 24
+
+  ctx.save()
+  ctx.fillStyle = activePalette.cursorFill
+  ctx.beginPath()
+  ctx.roundRect(centerX - barWidth * 0.5, top, barWidth, height, 2)
+  ctx.fill()
+  ctx.restore()
+}
+
 function drawStaffMeasure(
   ctx: CanvasRenderingContext2D,
   staff: LayoutStaffMeasure,
   measure: LayoutMeasure,
-  time: number,
-  emphasizeSounding: boolean,
+  noteLabels: NOTE_LABELS,
   selectedNoteIndex?: number | null,
 ) {
   const { staffTopY, events, beams } = staff
@@ -468,20 +478,17 @@ function drawStaffMeasure(
 
     const chord = ev as ScoreChordEvent
     const noteheadGlyph = getNoteheadGlyph(chord.durationType)
-    const anySounding =
-      emphasizeSounding && chord.notes.some((n) => isNoteSounding(n, time))
-    const chordColor = anySounding ? activePalette.activeNote : activePalette.ink
 
     // Stem (for non-whole notes)
     if (chord.durationType !== 'whole') {
-      drawLine(ctx, lev.stemX, lev.stemBaseY, lev.stemX, lev.stemTipY, 1.35, chordColor)
+      drawLine(ctx, lev.stemX, lev.stemBaseY, lev.stemX, lev.stemTipY, 1.35, activePalette.ink)
 
       // Flag if beamable and not part of a beam group
       if (chord.beamCount > 0 && chord.beamGroupId === undefined) {
         const flagGlyph = getFlagGlyph(chord.durationType, lev.stemDir)
         if (flagGlyph) {
           ctx.font = `${GLYPH_FONT_SIZE}px ${MUSIC_FONT}`
-          ctx.fillStyle = chordColor
+          ctx.fillStyle = activePalette.ink
           ctx.fillText(flagGlyph, lev.stemX - 0.5, lev.stemTipY)
         }
       }
@@ -491,12 +498,7 @@ function drawStaffMeasure(
     for (let nIdx = 0; nIdx < chord.notes.length; nIdx++) {
       const note = chord.notes[nIdx]
       const isSelected = selectedNoteIndex != null && note.noteIndex === selectedNoteIndex
-      const noteSounding = emphasizeSounding && isNoteSounding(note, time)
-      const noteColor = isSelected
-        ? activePalette.selectedNote
-        : noteSounding
-          ? activePalette.activeNote
-          : activePalette.ink
+      const noteColor = isSelected ? activePalette.selectedNote : activePalette.ink
       const nx = lev.x + (lev.noteOffsetsX[nIdx] ?? 0)
       const ny = staffTopY + note.staffRow * SCORE_HALF_SPACE
 
@@ -508,15 +510,15 @@ function drawStaffMeasure(
         noteColor,
       )
 
-      if (isSelected || noteSounding) {
+      if (isSelected) {
         ctx.save()
-        ctx.fillStyle = isSelected ? activePalette.selectedHalo : activePalette.activeHalo
+        ctx.fillStyle = activePalette.selectedHalo
         ctx.beginPath()
         ctx.ellipse(
           nx + SCORE_NOTEHEAD_WIDTH * 0.5,
           ny,
-          SCORE_NOTEHEAD_WIDTH * (isSelected ? 1.05 : 0.85),
-          SCORE_HALF_SPACE * (isSelected ? 1.55 : 1.3),
+          SCORE_NOTEHEAD_WIDTH * 1.05,
+          SCORE_HALF_SPACE * 1.55,
           0,
           0,
           Math.PI * 2,
@@ -548,11 +550,31 @@ function drawStaffMeasure(
         drawTieCurve(ctx, nx + SCORE_NOTEHEAD_WIDTH + 1, targetX, tieY, curveDir, noteColor)
       }
     }
+
+    if (noteLabels !== 'none' && chord.notes.length > 0) {
+      const minNoteY = Math.min(
+        ...chord.notes.map((n) => staffTopY + n.staffRow * SCORE_HALF_SPACE),
+      )
+      const baseLabelY = Math.min(staffTopY - 12, minNoteY - 12)
+      ctx.save()
+      ctx.font = `700 ${noteLabels === 'alphabetical' ? 11 : 9.5}px ui-sans-serif, system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'bottom'
+      for (let nIdx = 0; nIdx < chord.notes.length; nIdx++) {
+        const note = chord.notes[nIdx]
+        const isSelected = selectedNoteIndex != null && note.noteIndex === selectedNoteIndex
+        const noteText =
+          noteLabels === 'alphabetical' ? note.step : getFixedDoNoteFromKey(note.step)
+        ctx.fillStyle = isSelected ? activePalette.selectedNote : activePalette.ink
+        ctx.fillText(noteText, lev.x + SCORE_NOTEHEAD_WIDTH * 0.5, baseLabelY - nIdx * 11)
+      }
+      ctx.restore()
+    }
   }
 
   // 2. Draw beam groups
   for (const beam of beams) {
-    drawBeamGroup(ctx, beam, staff, time, emphasizeSounding)
+    drawBeamGroup(ctx, beam, staff)
   }
 }
 
@@ -560,17 +582,9 @@ function drawBeamGroup(
   ctx: CanvasRenderingContext2D,
   beam: LayoutBeam,
   staff: LayoutStaffMeasure,
-  time: number,
-  emphasizeSounding: boolean,
 ) {
   const { startX, endX, startY, endY, stemDir, group } = beam
-  const anySounding =
-    emphasizeSounding &&
-    group.eventIndices.some((idx) => {
-      const ev = staff.events[idx].event
-      return ev.kind === 'chord' && ev.notes.some((n) => isNoteSounding(n, time))
-    })
-  const color = anySounding ? activePalette.activeNote : activePalette.ink
+  const color = activePalette.ink
 
   const beamThickness = 4.2
   const beamGap = 6.2
@@ -690,19 +704,7 @@ function drawSystem(
     // Playhead cursor inside the active measure
     if (activeMeasure && activeMeasure.data.index === m.data.index) {
       const cursorX = getMeasureCursorX(m, state.time, scoreOptions.cursor)
-      const cursorTop = sys.trebleTopY - 10
-      const cursorHeight = sys.bottomY - sys.trebleTopY + 20
-      ctx.fillStyle = activePalette.cursorFill
-      ctx.fillRect(cursorX - 6, cursorTop, 16, cursorHeight)
-      drawLine(
-        ctx,
-        cursorX + 2,
-        cursorTop,
-        cursorX + 2,
-        cursorTop + cursorHeight,
-        2,
-        activePalette.cursorLine,
-      )
+      drawPlayheadCursor(ctx, cursorX, sys.trebleTopY, sys.bottomY)
     }
 
     // Draw notes, rests, stems, beams, ties for treble & bass
@@ -710,16 +712,14 @@ function drawSystem(
       ctx,
       m.treble,
       m,
-      state.time,
-      scoreOptions.emphasizeSoundingNotes,
+      state.noteLabels,
       state.selectedNoteIndex,
     )
     drawStaffMeasure(
       ctx,
       m.bass,
       m,
-      state.time,
-      scoreOptions.emphasizeSoundingNotes,
+      state.noteLabels,
       state.selectedNoteIndex,
     )
 

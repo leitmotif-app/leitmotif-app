@@ -60,8 +60,21 @@ export default function TransportBar({
   const isBpmModified = Math.abs(bpmModifier - 1) > 0.001
 
   const [metronomeMenuOpen, setMetronomeMenuOpen] = useState(false)
+  const [customSpeedInput, setCustomSpeedInput] = useState('')
+  const [customSpeedUnit, setCustomSpeedUnit] = useState<'%' | 'bpm'>('%')
   const metronomeRef = useRef<HTMLDivElement>(null)
   useWhenClickedOutside(() => setMetronomeMenuOpen(false), metronomeRef)
+
+  const applyCustomSpeed = () => {
+    const num = Number(customSpeedInput.trim())
+    if (!Number.isFinite(num) || num <= 0) return
+    if (customSpeedUnit === '%') {
+      player.setBpmModifier(Math.max(0.1, Math.min(3, num / 100)))
+    } else if (baseBpm > 0) {
+      player.setBpmModifier(Math.max(0.1, Math.min(3, num / baseBpm)))
+    }
+    setCustomSpeedInput('')
+  }
 
   const speedOptions = getSpeedPresetOptions(bpmModifier)
   const baseBpm = bpmModifier > 0 ? bpm / bpmModifier : bpm
@@ -324,6 +337,34 @@ export default function TransportBar({
                 )
               })}
             </Menu>
+            <div className="mt-1 flex items-center gap-1 border-t border-sr-line/60 px-1.5 pt-1.5 pb-1">
+              <input
+                type="number"
+                min={1}
+                placeholder={customSpeedUnit === '%' ? 'e.g. 75' : `e.g. ${Math.round(baseBpm)}`}
+                value={customSpeedInput}
+                onChange={(e) => setCustomSpeedInput(e.target.value)}
+                onKeyDown={(e) => {
+                  e.stopPropagation()
+                  if (e.key === 'Enter') applyCustomSpeed()
+                }}
+                className="w-20 rounded border border-sr-line-2 bg-sr-surface-2 px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-accent"
+              />
+              <button
+                type="button"
+                onClick={() => setCustomSpeedUnit((u) => (u === '%' ? 'bpm' : '%'))}
+                className="cursor-pointer rounded border border-sr-line-2 bg-sr-surface-2 px-2 py-1 text-[11px] font-semibold text-sr-ink-2 hover:text-sr-ink"
+              >
+                {customSpeedUnit === '%' ? '%' : 'BPM'}
+              </button>
+              <button
+                type="button"
+                onClick={applyCustomSpeed}
+                className="cursor-pointer rounded bg-sr-ink px-2 py-1 text-[11px] font-semibold text-sr-surface hover:opacity-90"
+              >
+                Set
+              </button>
+            </div>
           </Popover>
         </MenuTrigger>
       </div>

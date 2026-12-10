@@ -1,4 +1,4 @@
-import { Canvas, Sizer } from '@/components'
+import { AppBar, Canvas, Sizer } from '@/components'
 import midiState from '@/features/midi'
 import { usePersistedState } from '@/features/persist'
 import { getSynthStub, Synth } from '@/features/synth'
@@ -9,7 +9,6 @@ import { round } from '@/utils'
 import React, { useEffect, useState } from 'react'
 import { playFailSound } from '../sound-effects'
 import { render } from './canvas'
-import { SettingsSidebar } from './components'
 
 export type Props = {}
 
@@ -63,81 +62,81 @@ export default function SpeedTraining({}: Props) {
   }, [synth, soundOff, setSpeedState, speedState])
 
   return (
-    <div>
+    <div className="flex min-h-screen flex-col bg-[#0b0b0e] text-zinc-100">
       <title>Speed Training</title>
-      <>
-        <div
-          style={{
-            position: 'absolute',
-            top: 55,
-            width: 300,
-            height: 'calc(100% - 55px)',
-            right: 0,
-            visibility: sidebar ? 'visible' : 'hidden',
-            zIndex: 2,
-          }}
-        >
-          <SettingsSidebar open={sidebar} onChange={setSpeedConfig} config={speedConfig} />
-        </div>
-      </>
-      <div
-        style={{
-          backgroundColor: 'white',
-          width: '100vw',
-          height: `calc(100vh - 55px)`,
-          position: 'fixed',
-          top: 55,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-        }}
-      >
-        <h2 style={{ fontSize: 48, alignSelf: 'center' }}> {speedState.title}</h2>
-        <div>
-          <div style={{ position: 'relative', height: 300 }}>
-            <Canvas
-              render={(ctx: CanvasRenderingContext2D, size: any) => {
-                const state = { ctx, canvasSize: size, speedState, speedConfig }
-                render(state)
-              }}
-            />
+      <AppBar />
+
+      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
+              {speedState.title}
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Play each note in sequence on your MIDI keyboard or microphone.
+            </p>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <ScoreInfo speedState={speedState} />
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              className="cursor-pointer rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black transition hover:bg-zinc-200"
+              onClick={() =>
+                setSpeedState({
+                  ...speedState,
+                  complete: false,
+                  currentNoteIndex: 0,
+                  startTime: new Date(),
+                  lastNoteHitTime: new Date(),
+                  correct: 0,
+                  speed: 0,
+                })
+              }
+            >
+              Restart
+            </button>
+            <button
+              type="button"
+              className="cursor-pointer rounded-full border border-white/15 px-4 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+              onClick={() =>
+                setSpeedState({
+                  complete: false,
+                  notes: generateRandomNotes(speedConfig.clef, speedConfig.keySignature),
+                  currentNoteIndex: 0,
+                  startTime: new Date(),
+                  lastNoteHitTime: new Date(),
+                  correct: 0,
+                  title: 'Random',
+                  speed: 0,
+                })
+              }
+            >
+              Next
+            </button>
+          </div>
+        </div>
+
+        <div className="relative h-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#faf7f0] shadow-xl">
+          <Canvas
+            render={(ctx: CanvasRenderingContext2D, size: any) => {
+              const state = { ctx, canvasSize: size, speedState, speedConfig }
+              render(state)
+            }}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#141418] p-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-zinc-400">Clef:</span>
+            {(['treble', 'bass'] as const).map((c) => (
               <button
-                style={{
-                  width: 150,
-                  height: 40,
-                  backgroundColor: '#C4C4C4',
-                  border: '1px solid black',
-                }}
-                onClick={() =>
-                  setSpeedState({
-                    ...speedState,
-                    complete: false,
-                    currentNoteIndex: 0,
-                    startTime: new Date(),
-                    lastNoteHitTime: new Date(),
-                    correct: 0,
-                    speed: 0,
-                  })
-                }
-              >
-                Restart
-              </button>
-              <Sizer height={20} />
-              <button
-                style={{
-                  width: 150,
-                  height: 40,
-                  backgroundColor: '#C4C4C4',
-                  border: '1px solid black',
-                }}
-                onClick={() =>
+                key={c}
+                type="button"
+                onClick={() => {
+                  const nextConfig = { ...speedConfig, clef: c }
+                  setSpeedConfig(nextConfig)
                   setSpeedState({
                     complete: false,
-                    notes: generateRandomNotes(speedConfig.clef, speedConfig.keySignature),
+                    notes: generateRandomNotes(c, nextConfig.keySignature),
                     currentNoteIndex: 0,
                     startTime: new Date(),
                     lastNoteHitTime: new Date(),
@@ -145,14 +144,53 @@ export default function SpeedTraining({}: Props) {
                     title: 'Random',
                     speed: 0,
                   })
-                }
+                }}
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium capitalize transition ${
+                  speedConfig.clef === c
+                    ? 'bg-white text-black'
+                    : 'border border-white/15 text-zinc-300 hover:bg-white/10'
+                }`}
               >
-                Next
+                {c}
               </button>
-            </div>
+            ))}
           </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-zinc-400">Mode:</span>
+            {(['random', 'excerpts'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setSpeedConfig({ ...speedConfig, generator: g })}
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
+                  speedConfig.generator === g
+                    ? 'bg-white text-black'
+                    : 'border border-white/15 text-zinc-300 hover:bg-white/10'
+                }`}
+              >
+                {g === 'random' ? 'Random' : 'Sheet'}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+            <input
+              type="checkbox"
+              checked={speedConfig.displayLetter}
+              onChange={() =>
+                setSpeedConfig({ ...speedConfig, displayLetter: !speedConfig.displayLetter })
+              }
+              className="h-3.5 w-3.5 accent-violet-400"
+            />
+            <span>Note letters</span>
+          </label>
         </div>
-      </div>
+
+        <div className="flex justify-center">
+          <ScoreInfo speedState={speedState} />
+        </div>
+      </main>
     </div>
   )
 }

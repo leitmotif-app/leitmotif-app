@@ -1,4 +1,4 @@
-import { Modal, Switch } from '@/components'
+import { Modal, Slider, Switch } from '@/components'
 import midiState, {
   disableInputMidiDevice,
   disableOutputMidiDevice,
@@ -9,10 +9,13 @@ import midiState, {
   KEYBOARD_PRESETS,
   KeyboardSize,
   keyboardSizeAtom,
+  midiInputVolumeAtom,
   muteMidiInputAtom,
   setKeyboardSize,
+  setMidiInputVolume,
   setMuteMidiInput,
 } from '@/features/midi'
+import { isMicInputActive, startMicInput, stopMicInput } from '@/features/midi/mic-input'
 import {
   audioContextEnabledAtom,
   disableAudioContext,
@@ -23,7 +26,7 @@ import { KeyboardMusic, RefreshCw, Speaker } from '@/icons'
 import { MidiStateEvent } from '@/types'
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
-import { X } from 'lucide-react'
+import { Mic, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
 interface MidiModalProps {
@@ -39,6 +42,8 @@ export function MidiModal(props: MidiModalProps) {
   const [detecting, setDetecting] = useState(false)
   const [detectedMin, setDetectedMin] = useState<number | null>(null)
   const [detectedMax, setDetectedMax] = useState<number | null>(null)
+  const [micEnabled, setMicEnabled] = useState(() => isMicInputActive())
+  const [micError, setMicError] = useState<string | null>(null)
 
   const refreshMidiDevices = () => {
     refreshInput()
@@ -50,6 +55,7 @@ export function MidiModal(props: MidiModalProps) {
   const enabledOutputIds = useAtomValue(enabledOutputIdsAtom)
   const keyboardSize = useAtomValue(keyboardSizeAtom)
   const muteMidiInput = useAtomValue(muteMidiInputAtom)
+  const midiInputVolume = useAtomValue(midiInputVolumeAtom)
 
   useEffect(() => {
     if (!detecting || !isOpen) return
@@ -156,6 +162,68 @@ export function MidiModal(props: MidiModalProps) {
                   : []
               }
             />
+
+            {/* Acoustic Piano (Microphone) */}
+            <div className="mt-2 flex items-center justify-between rounded-lg border border-sr-line bg-sr-surface-2/60 px-3 py-2.5">
+              <div className="flex items-center gap-2.5">
+                <Mic className="h-4 w-4 text-sr-ink-2" />
+                <div>
+                  <p className="text-xs font-semibold text-sr-ink">
+                    Microphone (Acoustic Piano)
+                  </p>
+                  <p className="text-[11px] text-sr-ink-2">
+                    {micError ?? 'Listen for single-note pitches via your device mic'}
+                  </p>
+                </div>
+              </div>
+              <Switch
+                aria-label="Microphone input"
+                isSelected={micEnabled}
+                onChange={async (checked) => {
+                  setMicError(null)
+                  if (checked) {
+                    try {
+                      await startMicInput()
+                      setMicEnabled(true)
+                      setMuteMidiInput(true)
+                    } catch (err) {
+                      setMicEnabled(false)
+                      setMicError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Microphone permission denied or unavailable',
+                      )
+                    }
+                  } else {
+                    stopMicInput()
+                    setMicEnabled(false)
+                  }
+                }}
+              >
+                {null}
+              </Switch>
+            </div>
+
+            {/* MIDI Input Volume */}
+            <div className="mt-2 flex items-center justify-between gap-4 rounded-lg border border-sr-line bg-sr-surface-2/60 px-3 py-2.5">
+              <div>
+                <p className="text-xs font-semibold text-sr-ink">MIDI Input Volume</p>
+                <p className="text-[11px] text-sr-ink-2">
+                  {Math.round(midiInputVolume * 100)}%
+                </p>
+              </div>
+              <div className="w-36">
+                <Slider
+                  orientation="horizontal"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={[midiInputVolume]}
+                  onValueChange={(val) => setMidiInputVolume(val[0])}
+                  className="h-2 w-full"
+                />
+              </div>
+            </div>
 
             {/* Mute MIDI input + Keyboard size */}
             <div className="mt-2 space-y-2.5 rounded-lg border border-sr-line bg-sr-surface-2/60 p-3">
