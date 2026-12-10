@@ -18,8 +18,6 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "downlevelIteration": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },

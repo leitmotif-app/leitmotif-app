@@ -1,4 +1,4 @@
-import crypto, { BinaryLike } from 'crypto'
+import crypto from 'crypto'
 import fs from 'fs'
 import { join as pathJoin } from 'path'
 import prettier from 'prettier'
@@ -17,7 +17,7 @@ const window = new jsdom.JSDOM().window
 globalThis.DOMParser = window.DOMParser
 globalThis.NodeFilter = window.NodeFilter
 
-function hash(bytes: BinaryLike): string {
+function hash(bytes: string | NodeJS.ArrayBufferView): string {
   return crypto.createHash('md5').update(bytes).digest('hex')
 }
 
