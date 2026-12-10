@@ -46,14 +46,14 @@ export default function AppBar() {
         paddingLeft: 'calc(100vw - 100%)',
       }}
     >
-      <div className="mx-auto flex h-[96px] w-full max-w-[980px] items-center justify-between px-6">
+      <div className="mx-auto flex h-[76px] w-full max-w-[980px] items-center justify-between px-6">
         {/* Left: Brand */}
         <Link
           to="/"
-          className="group flex items-center gap-3.5 text-sr-ink transition hover:opacity-80"
+          className="group flex items-center gap-2.5 text-sr-ink transition hover:opacity-80"
         >
-          <Logo height={72} width={72} className="transition-transform duration-300 group-hover:scale-105" />
-          <span className="font-serif text-[30px] font-bold tracking-[-0.02em]">Leitmotif</span>
+          <Logo height={28} width={28} className="transition-transform duration-300 group-hover:scale-105" />
+          <span className="font-serif text-[18px] font-bold tracking-[-0.02em]">Leitmotif</span>
         </Link>
 
         {/* Center: Clean lowercase inline nav links with active underline */}
