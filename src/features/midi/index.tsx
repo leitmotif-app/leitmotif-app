@@ -91,6 +91,7 @@ export function setKeyboardSize(size: KeyboardSize) {
     try {
       localStorage.setItem('sightread:keyboard-size', String(size))
     } catch {}
+    window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
   }
 }
 
@@ -100,6 +101,7 @@ export function setMuteMidiInput(muted: boolean) {
     try {
       localStorage.setItem('sightread:mute-midi-input', String(muted))
     } catch {}
+    window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
   }
 }
 
@@ -110,6 +112,7 @@ export function setMidiInputVolume(volume: number) {
     try {
       localStorage.setItem('sightread:midi-input-volume', String(clamped))
     } catch {}
+    window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
   }
 }
 

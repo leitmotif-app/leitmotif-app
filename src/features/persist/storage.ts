@@ -22,6 +22,10 @@ export default class LocalStorageWrapper {
     } catch (e) {
       console.error(e)
     }
+
+    if (key.endsWith('/settings')) {
+      window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
+    }
   }
 
   static has(key: string) {

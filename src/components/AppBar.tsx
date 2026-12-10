@@ -1,8 +1,19 @@
+import {
+  authLoadingAtom,
+  authModalOpenAtom,
+  authUserAtom,
+  signOut,
+  SYNC_DIRTY_EVENT,
+  syncStatusAtom,
+  THEME_CHANGE_EVENT,
+  usernameModalOpenAtom,
+  userProfileAtom,
+} from '@/features/auth'
 import { enabledInputIdsAtom } from '@/features/midi'
 import { LucideGithub as GitHub, Logo, Menu } from '@/icons'
 import clsx from 'clsx'
-import { useAtomValue } from 'jotai'
-import { Moon, Sun } from 'lucide-react'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { Check, Cloud, CloudOff, Loader2, LogOut, Moon, Pencil, Sun, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, MenuItem, MenuTrigger, Menu as RacMenu, Separator } from 'react-aria-components'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -28,6 +39,15 @@ export default function AppBar() {
     const dark = saved !== 'light'
     setIsDark(dark)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+
+    const handleThemeSync = (e: Event) => {
+      const theme = (e as CustomEvent<{ theme?: string }>).detail?.theme
+      if (theme === 'dark' || theme === 'light') {
+        setIsDark(theme === 'dark')
+      }
+    }
+    window.addEventListener(THEME_CHANGE_EVENT, handleThemeSync)
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeSync)
   }, [])
 
   const toggleTheme = () => {
@@ -37,6 +57,7 @@ export default function AppBar() {
     try {
       localStorage.setItem('leitmotif-theme', next ? 'dark' : 'light')
     } catch {}
+    window.dispatchEvent(new CustomEvent(SYNC_DIRTY_EVENT))
   }
 
   return (
@@ -93,6 +114,7 @@ export default function AppBar() {
           >
             <GitHub size={16} />
           </a>
+          <AccountButton />
           <Link
             to="/songs"
             className="lm-pill-cta ml-1 inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90 active:scale-95"
@@ -111,8 +133,125 @@ export default function AppBar() {
   )
 }
 
+function AccountButton() {
+  const user = useAtomValue(authUserAtom)
+  const profile = useAtomValue(userProfileAtom)
+  const loading = useAtomValue(authLoadingAtom)
+  const syncStatus = useAtomValue(syncStatusAtom)
+  const openAuthModal = useSetAtom(authModalOpenAtom)
+  const openUsernameModal = useSetAtom(usernameModalOpenAtom)
+
+  if (loading) {
+    return (
+      <div className="hidden h-8 w-8 items-center justify-center text-sr-ink-2 sm:flex" aria-hidden="true">
+        <Loader2 size={14} className="animate-spin" />
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <button
+        type="button"
+        onClick={() => openAuthModal(true)}
+        className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-3 text-xs font-medium text-sr-ink transition hover:border-sr-ink/30 sm:inline-flex"
+      >
+        <User size={13} />
+        <span>sign in</span>
+      </button>
+    )
+  }
+
+  const label = profile?.username ? `@${profile.username}` : 'account'
+  const initial = (profile?.username?.[0] ?? user.email?.[0] ?? 'U').toUpperCase()
+
+  return (
+    <MenuTrigger>
+      <Button
+        aria-label="Account menu"
+        className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 pr-2.5 pl-1 text-xs font-medium text-sr-ink transition hover:border-sr-ink/30 focus:outline-none sm:inline-flex"
+      >
+        {profile?.avatar_url ? (
+          <img
+            src={profile.avatar_url}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="h-6 w-6 rounded-full object-cover"
+          />
+        ) : (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sr-ink text-[11px] font-semibold text-sr-surface">
+            {initial}
+          </span>
+        )}
+        <span className="max-w-[110px] truncate">{label}</span>
+      </Button>
+      <Popover className="w-[230px] rounded-2xl border border-sr-line bg-sr-surface p-2 text-sr-ink shadow-2xl">
+        <div className="px-3 py-2">
+          <div className="flex items-center gap-1.5">
+            <p className="truncate text-sm font-semibold text-sr-ink">{label}</p>
+            {profile?.is_admin && (
+              <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300">
+                admin
+              </span>
+            )}
+          </div>
+          {user.email && <p className="truncate text-[11px] text-sr-ink-2">{user.email}</p>}
+          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-sr-ink-2">
+            {syncStatus === 'syncing' && (
+              <>
+                <Loader2 size={11} className="animate-spin" />
+                <span>Syncing…</span>
+              </>
+            )}
+            {syncStatus === 'synced' && (
+              <>
+                <Check size={11} className="text-emerald-400" />
+                <span>Cloud synced</span>
+              </>
+            )}
+            {syncStatus === 'error' && (
+              <>
+                <CloudOff size={11} className="text-amber-400" />
+                <span>Sync error</span>
+              </>
+            )}
+            {syncStatus === 'idle' && (
+              <>
+                <Cloud size={11} />
+                <span>Cloud sync ready</span>
+              </>
+            )}
+          </div>
+        </div>
+        <Separator className="mx-2 my-1 border-t border-sr-line" />
+        <RacMenu className="outline-none">
+          <MenuItem
+            onAction={() => openUsernameModal(true)}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+          >
+            <Pencil size={13} />
+            <span>Change username</span>
+          </MenuItem>
+          <MenuItem
+            onAction={() => void signOut()}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-red-400 transition outline-none data-[focused]:bg-sr-surface-2"
+          >
+            <LogOut size={13} />
+            <span>Sign out</span>
+          </MenuItem>
+        </RacMenu>
+      </Popover>
+    </MenuTrigger>
+  )
+}
+
 function SmallWindowNav() {
   const navigate = useNavigate()
+  const user = useAtomValue(authUserAtom)
+  const profile = useAtomValue(userProfileAtom)
+  const openAuthModal = useSetAtom(authModalOpenAtom)
+  const openUsernameModal = useSetAtom(usernameModalOpenAtom)
+
   return (
     <MenuTrigger>
       <Button
@@ -137,6 +276,32 @@ function SmallWindowNav() {
             </MenuItem>
           ))}
           <Separator className="mx-2 my-1 border-t border-sr-line" />
+          {!user ? (
+            <MenuItem
+              onAction={() => openAuthModal(true)}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+            >
+              <User size={15} />
+              <span>sign in</span>
+            </MenuItem>
+          ) : (
+            <>
+              <MenuItem
+                onAction={() => openUsernameModal(true)}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+              >
+                <Pencil size={15} />
+                <span>{profile?.username ? `@${profile.username}` : 'set username'}</span>
+              </MenuItem>
+              <MenuItem
+                onAction={() => void signOut()}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-red-400 transition outline-none data-[focused]:bg-sr-surface-2"
+              >
+                <LogOut size={15} />
+                <span>sign out</span>
+              </MenuItem>
+            </>
+          )}
           <MenuItem
             href={GITHUB_URL}
             target="_blank"

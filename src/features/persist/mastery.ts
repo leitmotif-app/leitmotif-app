@@ -154,8 +154,21 @@ export async function removeSongMastery(songId: string): Promise<void> {
   if (!isBrowser()) return
   try {
     await idbSet(MASTERY_STORAGE_KEY, next)
+    window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
   } catch (err) {
     console.error('Failed to remove bar mastery from IndexedDB', err)
+  }
+}
+
+export async function replaceAllSongMastery(next: Record<string, SongMasteryData>): Promise<void> {
+  const store = getDefaultStore()
+  hasLoadedFromIdb = true
+  store.set(masteryMapAtom, next)
+  if (!isBrowser()) return
+  try {
+    await idbSet(MASTERY_STORAGE_KEY, next)
+  } catch (err) {
+    console.error('Failed to replace bar mastery in IndexedDB', err)
   }
 }
 
@@ -182,6 +195,7 @@ export async function recordBarMasteryResult(input: {
   if (isBrowser()) {
     try {
       await idbSet(MASTERY_STORAGE_KEY, nextMap)
+      window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
     } catch (err) {
       console.error('Failed to save bar mastery to IndexedDB', err)
     }

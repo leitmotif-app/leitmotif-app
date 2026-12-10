@@ -68,6 +68,15 @@ export default function TopBar({
     const dark = saved !== 'light'
     setIsDark(dark)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+
+    const handleThemeSync = (e: Event) => {
+      const theme = (e as CustomEvent<{ theme?: string }>).detail?.theme
+      if (theme === 'dark' || theme === 'light') {
+        setIsDark(theme === 'dark')
+      }
+    }
+    window.addEventListener('leitmotif-theme-change', handleThemeSync)
+    return () => window.removeEventListener('leitmotif-theme-change', handleThemeSync)
   }, [])
 
   const toggleTheme = () => {
@@ -77,6 +86,7 @@ export default function TopBar({
     try {
       localStorage.setItem('leitmotif-theme', next ? 'dark' : 'light')
     } catch {}
+    window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
   }
 
   const scoreOptions: ScoreOptions = {

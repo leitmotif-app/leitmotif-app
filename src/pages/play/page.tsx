@@ -197,6 +197,7 @@ export default function PlaySongPage() {
     return () => {
       saveSession()
       window.clearInterval(interval)
+      window.dispatchEvent(new CustomEvent('leitmotif-sync-dirty'))
     }
   }, [id, source, song, songMeta?.title, player])
 
