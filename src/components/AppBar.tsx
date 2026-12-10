@@ -10,7 +10,7 @@ import {
   userProfileAtom,
 } from '@/features/auth'
 import { enabledInputIdsAtom } from '@/features/midi'
-import { LucideGithub as GitHub, Logo, Menu } from '@/icons'
+import { GitHub, Logo, Menu } from '@/icons'
 import clsx from 'clsx'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Check, Cloud, CloudOff, Loader2, LogOut, Moon, Pencil, Sun, User } from 'lucide-react'

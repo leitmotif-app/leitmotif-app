@@ -1,4 +1,4 @@
-import { LucideGithub as GitHub, Logo } from '@/icons'
+import { GitHub, Logo } from '@/icons'
 import { Link } from 'react-router'
 
 const GITHUB_URL = 'https://github.com/leitmotif-app/leitmotif-app'

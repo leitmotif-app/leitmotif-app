@@ -68,6 +68,10 @@ export const dropdownItemStyles = tv({
     isFocused: {
       true: 'bg-zinc-700 text-white',
     },
+    isOpen: {
+      true: '',
+      false: '',
+    },
   },
   compoundVariants: [
     {
