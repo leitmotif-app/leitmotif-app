@@ -1,4 +1,4 @@
-import { useInteractOutside } from '@react-aria/interactions'
+import { useInteractOutside } from 'react-aria'
 import { RefObject } from 'react'
 
 export default function useWhenClickedOutside(
