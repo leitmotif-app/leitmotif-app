@@ -26,6 +26,9 @@ jobs:
         run: bun install
 
       - name: Build SPA
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: bun run build
 
       - name: Add SPA 404 fallback
