@@ -119,3 +119,24 @@ export function mergeCloudSyncPayload(
     bar_mastery: mergeBarMastery(local.bar_mastery, remote?.bar_mastery),
   }
 }
+
+/**
+ * Recursively strips NUL (\u0000) characters from strings and object keys so
+ * Postgres jsonb never rejects payloads containing MIDI metadata NUL bytes.
+ */
+export function stripNullChars<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replace(/\u0000/g, '') as T
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripNullChars(item)) as T
+  }
+  if (value && typeof value === 'object') {
+    const cleaned: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      cleaned[k.replace(/\u0000/g, '')] = stripNullChars(v)
+    }
+    return cleaned as T
+  }
+  return value
+}

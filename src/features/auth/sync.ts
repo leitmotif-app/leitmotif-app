@@ -10,7 +10,7 @@ import Storage from '@/features/persist/storage'
 import type { SongConfig } from '@/types'
 import { isBrowser } from '@/utils'
 import { atom, getDefaultStore } from 'jotai'
-import { mergeCloudSyncPayload } from './merge'
+import { mergeCloudSyncPayload, stripNullChars } from './merge'
 import { supabase } from './supabase'
 import type { CloudSyncPayload, GlobalPrefs, SyncStatus } from './types'
 
@@ -139,12 +139,13 @@ export async function applyMergedSyncPayload(payload: CloudSyncPayload): Promise
 
 async function pushPayloadToCloud(userId: string, payload: CloudSyncPayload): Promise<boolean> {
   if (!supabase) return false
+  const clean = stripNullChars(payload)
   const { error } = await supabase.from('user_sync_data').upsert(
     {
       user_id: userId,
-      global_prefs: payload.global_prefs,
-      song_settings: payload.song_settings,
-      bar_mastery: payload.bar_mastery,
+      global_prefs: clean.global_prefs,
+      song_settings: clean.song_settings,
+      bar_mastery: clean.bar_mastery,
     },
     { onConflict: 'user_id' },
   )

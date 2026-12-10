@@ -1,6 +1,6 @@
 import type { SongMasteryData } from '@/features/persist/mastery'
 import { describe, expect, it } from 'bun:test'
-import { mergeBarMastery, mergeGlobalPrefs, mergeSongSettings } from './merge'
+import { mergeBarMastery, mergeGlobalPrefs, mergeSongSettings, stripNullChars } from './merge'
 import { validateUsername } from './types'
 
 describe('mergeGlobalPrefs', () => {
@@ -130,5 +130,18 @@ describe('validateUsername', () => {
       value: 'Owner Name!',
     })
     expect(validateUsername('   ', { isAdmin: true }).valid).toBe(false)
+  })
+})
+
+describe('stripNullChars', () => {
+  it('removes NUL bytes recursively from strings, arrays, and object keys', () => {
+    const input: Record<string, unknown> = {
+      'track\u0000name': 'Piano\u0000\u0000',
+      nested: [{ title: 'Nocturne\u0000 Op.9' }, 42, null],
+    }
+    expect(stripNullChars(input)).toEqual({
+      trackname: 'Piano',
+      nested: [{ title: 'Nocturne Op.9' }, 42, null],
+    })
   })
 })
