@@ -17,11 +17,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta property="og:title" content="Leitmotif" />
         <meta property="og:site_name" content="Leitmotif" />
         <meta property="og:description" content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll." />
-        <meta property="og:image" content="/images/leitmotif-logo.png" />
+        <meta property="og:image" content="/images/og-image.jpg" />
+        <meta name="twitter:image" content="/images/og-image.jpg" />
 
         {/* Favicons & PWA Manifest */}
-        <link rel="icon" type="image/png" href="/images/leitmotif-logo.png" />
-        <link rel="apple-touch-icon" href="/images/leitmotif-logo.png" />
+        <link rel="icon" type="image/png" href="/images/favicon.png" />
+        <link rel="apple-touch-icon" href="/images/favicon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <meta name="theme-color" content="#0c0c0e" />
         <script

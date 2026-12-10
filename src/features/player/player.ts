@@ -71,6 +71,23 @@ export type RunCompletedEvent = {
   barsCompleted: number
 }
 
+export function loadPref<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = localStorage.getItem(key)
+    return raw !== null ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function savePref(key: string, value: unknown) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {}
+}
+
 export class Player {
   store: JotaiStore
   state: PrimitiveAtom<PlayerState> = atom<PlayerState>('CannotPlay')
@@ -89,11 +106,11 @@ export class Player {
     return currSongBpm * get(this.bpmModifier)
   })
 
-  metronomeVolume = atom(0.6)
-  metronomeEnabled = atom(false)
-  metronomeSpeed = atom(1)
-  metronomeEmphasizeFirst = atom(true)
-  countdownEnabled = atom(true)
+  metronomeVolume = atom(loadPref('leitmotif:metronome-volume', 0.6))
+  metronomeEnabled = atom(loadPref('leitmotif:metronome-enabled', false))
+  metronomeSpeed = atom(loadPref('leitmotif:metronome-speed', 1))
+  metronomeEmphasizeFirst = atom(loadPref('leitmotif:metronome-accent', true))
+  countdownEnabled = atom(loadPref('leitmotif:countdown-enabled', true))
   countdownTotal = atom(0)
   transpose = atom(0)
   countdownRemaining = atom(0)
@@ -207,6 +224,22 @@ export class Player {
   constructor(store: JotaiStore) {
     this.store = store
     midi.subscribe((midiEvent) => this.processMidiEvent(midiEvent))
+    store.sub(this.metronomeVolume, () =>
+      savePref('leitmotif:metronome-volume', store.get(this.metronomeVolume)),
+    )
+    store.sub(this.metronomeEnabled, () =>
+      savePref('leitmotif:metronome-enabled', store.get(this.metronomeEnabled)),
+    )
+    store.sub(this.metronomeSpeed, () =>
+      savePref('leitmotif:metronome-speed', store.get(this.metronomeSpeed)),
+    )
+    store.sub(this.metronomeEmphasizeFirst, () =>
+      savePref('leitmotif:metronome-accent', store.get(this.metronomeEmphasizeFirst)),
+    )
+    store.sub(this.countdownEnabled, () =>
+      savePref('leitmotif:countdown-enabled', store.get(this.countdownEnabled)),
+    )
+    store.sub(this.volume, () => savePref('leitmotif:volume', store.get(this.volume)))
   }
 
   getSong() {
@@ -381,6 +414,7 @@ export class Player {
 
   async setTrackInstrument(track: number | string, instrument: InstrumentName) {
     const synth = await getSynth(instrument)
+    synth.setMasterVolume(this.store.get(this.volume))
     this.synths[+track] = synth
   }
 

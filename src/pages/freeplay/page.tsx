@@ -54,7 +54,7 @@ export default function FreePlay() {
 
   return (
     <>
-      <title>Free Play — Leitmotif</title>
+      <title>Free Play</title>
       <div
         className="flex h-screen w-screen flex-col outline-none"
         {...midiState.getListenerProps()}

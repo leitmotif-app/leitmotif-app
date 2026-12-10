@@ -42,6 +42,8 @@ const enabledOutputDevices: Map<string, MIDIOutput> = new Map()
 export const enabledInputIdsAtom = atom<Set<string>>(new Set<string>())
 export const enabledOutputIdsAtom = atom<Set<string>>(new Set<string>())
 export const sustainActiveAtom = atom<boolean>(false)
+export const softPedalActiveAtom = atom<boolean>(false)
+export const sostenutoActiveAtom = atom<boolean>(false)
 
 export type KeyboardSize = 88 | 76 | 61 | 49 | 37 | 25
 
@@ -73,8 +75,15 @@ function loadSavedMuteMidiInput(): boolean {
   return localStorage.getItem('sightread:mute-midi-input') === 'true'
 }
 
+function loadSavedMidiInputVolume(): number {
+  if (!isBrowser()) return 1
+  const raw = Number(localStorage.getItem('sightread:midi-input-volume'))
+  return Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : 1
+}
+
 export const keyboardSizeAtom = atom<KeyboardSize>(loadSavedKeyboardSize())
 export const muteMidiInputAtom = atom<boolean>(loadSavedMuteMidiInput())
+export const midiInputVolumeAtom = atom<number>(loadSavedMidiInputVolume())
 
 export function setKeyboardSize(size: KeyboardSize) {
   store.set(keyboardSizeAtom, size)
@@ -90,6 +99,16 @@ export function setMuteMidiInput(muted: boolean) {
   if (isBrowser()) {
     try {
       localStorage.setItem('sightread:mute-midi-input', String(muted))
+    } catch {}
+  }
+}
+
+export function setMidiInputVolume(volume: number) {
+  const clamped = Math.max(0, Math.min(1, volume))
+  store.set(midiInputVolumeAtom, clamped)
+  if (isBrowser()) {
+    try {
+      localStorage.setItem('sightread:midi-input-volume', String(clamped))
     } catch {}
   }
 }
@@ -186,11 +205,11 @@ function parseMidiMessage(event: MIDIMessageEvent): MidiEvent | null {
   let status = data[0]
   let command = status >>> 4
 
-  // 0xB = Control Change, controller 64 = Sustain (Damper) Pedal
-  if (command === 0xb && data[1] === 64) {
+  // 0xB = Control Change, controller 64 = Sustain (Damper), 66 = Sostenuto, 67 = Soft (Una Corda)
+  if (command === 0xb && (data[1] === 64 || data[1] === 66 || data[1] === 67)) {
     return {
       type: 'sustain',
-      note: 64,
+      note: data[1],
       velocity: data[2],
       sustain: data[2] >= 64,
       timeStamp: event.timeStamp,
@@ -368,7 +387,13 @@ function onMidiMessage(e: MIDIMessageEvent) {
   }
 
   if (msg.type === 'sustain') {
-    midiState.setSustain(Boolean(msg.sustain))
+    if (msg.note === 67) {
+      store.set(softPedalActiveAtom, Boolean(msg.sustain))
+    } else if (msg.note === 66) {
+      store.set(sostenutoActiveAtom, Boolean(msg.sustain))
+    } else {
+      midiState.setSustain(Boolean(msg.sustain))
+    }
     return
   }
 

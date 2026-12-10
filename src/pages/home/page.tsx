@@ -9,6 +9,7 @@ import {
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
 import {
+  Ear,
   FileMusic,
   Keyboard,
   Library,
@@ -92,7 +93,7 @@ export default function HomePage() {
 
   return (
     <>
-      <title>Leitmotif — Piano Practice, Refined</title>
+      <title>Leitmotif</title>
       <div className="flex min-h-screen w-full flex-col bg-sr-surface text-sr-ink">
         <AppBar />
 
@@ -148,7 +149,7 @@ export default function HomePage() {
                     score
                   </h2>
                   <p className="mt-3 text-[14px] leading-relaxed text-white/65">
-                    Engraved grand-staff sheet music, Sheet Hero, and Piano Roll — live with your
+                    Engraved grand-staff sheet music, Sheet Hero, and Piano Roll, live with your
                     MIDI keyboard.
                   </p>
                 </div>
@@ -239,9 +240,9 @@ export default function HomePage() {
               <MiniPlayableKeys />
             </Link>
 
-            {/* ROW 2, COL 3: Bar Mastery Live Progress Card */}
+            {/* ROW 2, COL 3: Sightread Game Card */}
             <Link
-              to="/play?id=ode-to-joy.mid&source=builtin&practice=1"
+              to="/sightread"
               className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
               style={{ animationDelay: '200ms' }}
             >
@@ -250,18 +251,63 @@ export default function HomePage() {
                   <Target className="h-5 w-5" strokeWidth={2.2} />
                 </div>
                 <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-300">
-                  90% @ 100%
+                  BPM &amp; range
+                </span>
+              </div>
+              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
+                sightread
+              </h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
+                Test your note reading speed with custom BPM and note ranges, live with MIDI or mic.
+              </p>
+              <div className="mt-4">
+                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
+                  <span>play sightread</span>
+                  <span className="lm-pill-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </span>
+              </div>
+
+              <div className="mt-auto rounded-2xl border border-white/10 bg-[#18181d] p-3.5">
+                <div className="flex items-center justify-between text-xs text-white/60">
+                  <span>Wait for note</span>
+                  <span className="font-mono text-emerald-400">ON</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-xs text-white/60">
+                  <span>BPM</span>
+                  <span className="font-mono text-white">20 – 140</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-xs text-white/60">
+                  <span>Range</span>
+                  <span className="font-mono text-white">C3 – C6</span>
+                </div>
+              </div>
+            </Link>
+
+            {/* ROW 2, COL 4: Speed / Mastery Training Card */}
+            <Link
+              to="/mastery"
+              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
+              style={{ animationDelay: '250ms' }}
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#f472b6] text-black">
+                  <Target className="h-5 w-5" strokeWidth={2.2} />
+                </div>
+                <span className="rounded-full border border-pink-400/20 bg-pink-400/10 px-2.5 py-0.5 font-mono text-[11px] text-pink-300">
+                  Speed &amp; accuracy
                 </span>
               </div>
               <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
                 mastery
               </h3>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                Per-bar accuracy &amp; tempo tracking for each hand, stored locally as you practice.
+                Dedicated speed &amp; accuracy drills to build muscle memory and clean execution.
               </p>
               <div className="mt-4">
                 <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
-                  <span>practice</span>
+                  <span>start drill</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
                   </span>
@@ -292,6 +338,36 @@ export default function HomePage() {
                     />
                   ))}
                 </div>
+              </div>
+            </Link>
+
+            {/* ROW 2, COL 3: Guess the Note Card */}
+            <Link
+              to="/guess"
+              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
+              style={{ animationDelay: '280ms' }}
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#a78bfa] text-black">
+                  <Ear className="h-5 w-5" strokeWidth={2.2} />
+                </div>
+                <span className="rounded-full border border-violet-400/20 bg-violet-400/10 px-2.5 py-0.5 font-mono text-[11px] text-violet-300">
+                  Audio &amp; sight
+                </span>
+              </div>
+              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
+                guess the note
+              </h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
+                Easy, medium, and hard note guessing with an Audio Only mode for perfect pitch.
+              </p>
+              <div className="mt-4">
+                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
+                  <span>play</span>
+                  <span className="lm-pill-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </span>
               </div>
             </Link>
 

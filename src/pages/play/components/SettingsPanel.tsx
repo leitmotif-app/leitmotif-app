@@ -278,35 +278,6 @@ export default function SettingsPanel(props: SidebarProps) {
       <div className="flex-1 overflow-y-auto pt-0">
         <Section title="Playback" icon={<AudioWaveform className="h-4 w-4 text-violet-300" />}>
           <SettingRow
-            icon={<Gauge className="h-4 w-4" />}
-            title="Speed"
-            subtitle={`BPM ${Math.round(bpm)}`}
-          >
-            <div className="flex items-center gap-2">
-              <Select
-                aria-label="Speed preset"
-                className="w-16"
-                size="sm"
-                selectedKey={presetValue.toString()}
-                onSelectionChange={(key) => {
-                  player.setBpmModifier(Number(key))
-                }}
-                items={speedPresetItems}
-              >
-                {(item) => <SelectItem>{item.name}</SelectItem>}
-              </Select>
-            </div>
-          </SettingRow>
-
-          <SettingRow
-            icon={<Repeat className="h-4 w-4" />}
-            title="Loop Section"
-            subtitle="Repeat selected bars"
-          >
-            <SidebarSwitch isSelected={isLooping} onChange={onLoopToggled} />
-          </SettingRow>
-
-          <SettingRow
             icon={<Hourglass className="h-4 w-4" />}
             title="Wait Mode"
             subtitle="Pause until correct note"
@@ -498,6 +469,12 @@ export default function SettingsPanel(props: SidebarProps) {
                   onChange={(value) => updateScoreOptions({ emphasizeSoundingNotes: value })}
                 />
               </SettingRow>
+              <SettingRow title="Dark score" subtitle="Black sheet background with white notes">
+                <SidebarSwitch
+                  isSelected={Boolean(scoreOptions.darkScore)}
+                  onChange={(value) => updateScoreOptions({ darkScore: value })}
+                />
+              </SettingRow>
               <SettingRow title="Key signature" subtitle="Affects sharps/flats display">
                 <Select
                   aria-label="Key signature"
@@ -519,6 +496,12 @@ export default function SettingsPanel(props: SidebarProps) {
             <div className="ml-2 flex flex-col gap-3 border-l border-[#2b2a33] pl-9">
               <SettingRow title="Colored notes" subtitle="Identify notes easier">
                 <SidebarSwitch isSelected={coloredNotes} onChange={handleColoredNotes} />
+              </SettingRow>
+              <SettingRow title="Dark score" subtitle="Black sheet background with white notes">
+                <SidebarSwitch
+                  isSelected={Boolean(scoreOptions.darkScore)}
+                  onChange={(value) => updateScoreOptions({ darkScore: value })}
+                />
               </SettingRow>
               <SettingRow title="Key signature" subtitle="Affects sharps/flats display">
                 <Select

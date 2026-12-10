@@ -1,7 +1,5 @@
-import { Sizer, Switch } from '@/components'
-import { palette as colors } from '@/styles/common'
+import { Switch } from '@/components'
 import { Clef } from '@/types'
-import React from 'react'
 import { SpeedTrainingConfig } from '../page'
 
 type SidebarProps = {
@@ -25,62 +23,66 @@ export default function SettingsSidebar(props: SidebarProps) {
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        backgroundColor: 'white',
-        flexDirection: 'column',
-        borderLeft: '1px solid black',
-        overflowY: 'auto',
-      }}
-    >
-      <Sizer height={32} />
-      <h3 style={{ fontSize: 32, color: colors.purple.primary, textAlign: 'center' }}>Settings</h3>
-      <Sizer height={36} />
-      <div style={{ fontSize: 18, flexDirection: 'column', textAlign: 'center' }}>
-        <h3 style={{ textAlign: 'center' }}>Generator</h3>
-        <Sizer height={10} />
-        <div style={{ fontSize: 14 }}>
-          <span> Random </span>
+    <div className="flex h-full w-full flex-col gap-6 border-l border-white/10 bg-[#141418] p-6 text-zinc-100">
+      <h2 className="text-lg font-semibold tracking-tight text-white">Settings</h2>
+
+      <div className="flex flex-col gap-2.5">
+        <span className="font-mono text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
+          Generator
+        </span>
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-zinc-200">
+          <span>Random</span>
           <input
             type="radio"
+            name="generator"
             checked={generator === 'random'}
             onChange={() => handleGenerator('random')}
+            className="accent-violet-400"
           />
-        </div>
-        <Sizer height={10} />
-        <div style={{ fontSize: 14 }}>
-          <span> Sheet</span>
+        </label>
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-zinc-200">
+          <span>Sheet</span>
           <input
             type="radio"
+            name="generator"
             checked={generator === 'excerpts'}
             onChange={() => handleGenerator('excerpts')}
+            className="accent-violet-400"
           />
-        </div>
-        <Sizer height={36} />
-        <div style={{ fontSize: 18, flexDirection: 'column', textAlign: 'center' }}>
-          <h3 style={{ textAlign: 'center' }}>Clef</h3>
-          <Sizer height={10} />
-          <div style={{ fontSize: 14 }}>
-            <span> Treble </span>
-            <input type="radio" checked={clef === 'treble'} onChange={() => handleClef('treble')} />
-          </div>
-          <Sizer height={10} />
-          <div style={{ fontSize: 14 }}>
-            <span> Bass</span>
-            <input type="radio" checked={clef === 'bass'} onChange={() => handleClef('bass')} />
-          </div>
-        </div>
-        <Sizer height={36} />
-        <div className="flex flex-col items-center text-xl">
-          <Sizer height={8} />
-          <Switch isSelected={displayLetter} onChange={handleDisplayLetter}>
-            Display Note Letter
-          </Switch>
-        </div>
+        </label>
+      </div>
+
+      <div className="flex flex-col gap-2.5">
+        <span className="font-mono text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
+          Clef
+        </span>
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-zinc-200">
+          <span>Treble</span>
+          <input
+            type="radio"
+            name="clef"
+            checked={clef === 'treble'}
+            onChange={() => handleClef('treble')}
+            className="accent-violet-400"
+          />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-zinc-200">
+          <span>Bass</span>
+          <input
+            type="radio"
+            name="clef"
+            checked={clef === 'bass'}
+            onChange={() => handleClef('bass')}
+            className="accent-violet-400"
+          />
+        </label>
+      </div>
+
+      <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2.5">
+        <span className="text-sm text-zinc-200">Display Note Letter</span>
+        <Switch isSelected={displayLetter} onChange={handleDisplayLetter}>
+          {null}
+        </Switch>
       </div>
     </div>
   )

@@ -8,7 +8,8 @@ export const STAFF_SPACE = STAFF_FIVE_LINES_HEIGHT / 4
 export const PIXELS_PER_ROW = STAFF_FIVE_LINES_HEIGHT / 8
 const STAFF_LINE_WIDTH = 2
 export const PLAY_NOTES_WIDTH = 20
-const PLAY_NOTES_LINE_COLOR = 'rgba(110, 40, 251, 0.43)' // '#7029fb'
+const PLAY_NOTES_LINE_COLOR = 'rgba(121, 74, 227, 0.34)'
+const DARK_PLAY_NOTES_LINE_COLOR = 'rgba(139, 92, 246, 0.38)'
 const STEP_NUM: any = {
   A: 5, // A and B start at 0, so C1 < A1
   B: 6,
@@ -99,16 +100,14 @@ export function drawPlayNotesLine(
   x: number,
   y1: number,
   y2: number,
+  isDark = false,
 ): void {
+  const barWidth = 20
   ctx.save()
-  ctx.strokeStyle = PLAY_NOTES_LINE_COLOR
-  ctx.shadowOffsetX = -4
-  ctx.shadowOffsetY = 1
-  ctx.shadowBlur = 5
-  ctx.shadowColor = 'black'
-
-  ctx.lineWidth = 4
-  line(ctx, x, y1, x, y2)
+  ctx.fillStyle = isDark ? DARK_PLAY_NOTES_LINE_COLOR : PLAY_NOTES_LINE_COLOR
+  ctx.beginPath()
+  ctx.roundRect(x - barWidth * 0.5, y1, barWidth, y2 - y1, 2)
+  ctx.fill()
   ctx.restore()
 }
 

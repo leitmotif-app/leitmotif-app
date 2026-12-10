@@ -1,3 +1,4 @@
+import { useSongManifest } from '@/features/data/library'
 import { usePlayer } from '@/features/player'
 import { SongPreview } from '@/features/SongPreview/SongPreview'
 import { useEventListener, useOnUnmount, usePlayerState } from '@/hooks'
@@ -5,8 +6,9 @@ import useDelayedFlag from '@/hooks/useDelayedFlag'
 import { Pause, Play } from '@/icons'
 import type { SongSource, VisualizationMode } from '@/types'
 import clsx from 'clsx'
-import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDown, ExternalLink } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
 
 const FEATURED_SONGS: { [id: string]: { source: SongSource; id: string; label: string } } = {
   ode: { source: 'builtin', id: 'ode-to-joy.mid', label: 'Ode to Joy' },
@@ -28,9 +30,43 @@ export function FeaturedSongsPreview({
   className?: string
 }) {
   const playerState = usePlayerState()
-  const [currentSong, setCurrentSong] = useState<keyof typeof FEATURED_SONGS>('ode')
+  const previewRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = previewRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+  const songs = useSongManifest()
+  const orderedSongs = useMemo(() => {
+    const local = songs.filter((s) => s.source === 'local')
+    const builtin = songs.filter((s) => s.source !== 'local')
+    return [...local, ...builtin]
+  }, [songs])
+
+  const [selectedSongId, setSelectedSongId] = useState<string>('ode-to-joy.mid')
+  const [resumeTime, setResumeTime] = useState<number>(0)
   const [mode, setMode] = useState<VisualizationMode>('score')
-  const { id: songId, source } = FEATURED_SONGS[currentSong]
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('leitmotif-last-session')
+      if (!raw) return
+      const parsed = JSON.parse(raw) as { id?: string; time?: number }
+      if (parsed?.id) {
+        setSelectedSongId(parsed.id)
+        setResumeTime(typeof parsed.time === 'number' && parsed.time > 0 ? parsed.time : 0)
+      }
+    } catch {}
+  }, [])
+  const activeSong =
+    orderedSongs.find((s) => s.id === selectedSongId) ?? orderedSongs[0] ?? null
+  const songId = activeSong?.id ?? 'ode-to-joy.mid'
+  const source: SongSource = activeSong?.source ?? 'builtin'
   const showPlaceholder = !playerState.canPlay
   const showSpinner = useDelayedFlag(showPlaceholder, 300)
   const player = usePlayer()
@@ -86,29 +122,51 @@ export function FeaturedSongsPreview({
             ))}
           </div>
         </div>
-        <div className="relative">
-          <select
-            aria-label="Preview song"
-            value={currentSong}
-            className="cursor-pointer appearance-none rounded-md border border-sr-line-2 bg-sr-surface py-1 pr-7 pl-2.5 text-xs font-medium text-sr-ink transition outline-none hover:bg-sr-surface-2 focus:border-sr-accent"
-            onChange={(e) => {
-              setCurrentSong(e.target.value as keyof typeof FEATURED_SONGS)
-            }}
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <select
+              aria-label="Preview song"
+              value={songId}
+              className="max-w-[170px] cursor-pointer appearance-none truncate rounded-md border border-sr-line-2 bg-sr-surface py-1 pr-7 pl-2.5 text-xs font-medium text-sr-ink transition outline-none hover:bg-sr-surface-2 focus:border-sr-accent"
+              onChange={(e) => {
+                setSelectedSongId(e.target.value)
+                player.stop()
+              }}
+            >
+              {orderedSongs.length > 0 ? (
+                orderedSongs.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.source === 'local' ? `★ ${s.title}` : s.title}
+                  </option>
+                ))
+              ) : (
+                <option value="ode-to-joy.mid">Ode to Joy</option>
+              )}
+            </select>
+            <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-sr-ink-2">
+              <ChevronDown className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <Link
+            to={`/play?id=${encodeURIComponent(songId)}&source=${encodeURIComponent(source)}${resumeTime > 0 ? `&t=${Math.floor(resumeTime)}` : ''}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open in new tab"
+            className="inline-flex items-center gap-1.5 rounded-md border border-sr-line-2 bg-sr-surface px-2.5 py-1 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-2"
           >
-            {Object.entries(FEATURED_SONGS).map(([key, item]) => (
-              <option key={key} value={key}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-sr-ink-2">
-            <ChevronDown className="h-3.5 w-3.5" />
-          </span>
+            <span>
+              {resumeTime > 0
+                ? `Resume where you stopped? (${Math.floor(resumeTime / 60)}:${String(Math.floor(resumeTime % 60)).padStart(2, '0')})`
+                : 'Open'}
+            </span>
+            <ExternalLink className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 
       {/* Preview Canvas Area */}
       <div
+        ref={previewRef}
         className={clsx(
           'relative min-h-0 flex-1',
           mode === 'score' ? 'bg-white' : mode === 'sheet' ? 'bg-white' : 'bg-[#0f1014]',

@@ -9,15 +9,15 @@ import {
   ScoreStaffMeasure,
 } from './score-model'
 
-export const SCORE_STAFF_SPACE = 10
+export const SCORE_STAFF_SPACE = 12
 export const SCORE_HALF_SPACE = SCORE_STAFF_SPACE / 2
-export const SCORE_STAFF_HEIGHT = SCORE_STAFF_SPACE * 4 // 40px
-export const SCORE_TREBLE_BASS_GAP = 56
-export const SCORE_GRAND_STAFF_HEIGHT = SCORE_STAFF_HEIGHT * 2 + SCORE_TREBLE_BASS_GAP // 136px
-export const SCORE_SYSTEM_GAP = 68
+export const SCORE_STAFF_HEIGHT = SCORE_STAFF_SPACE * 4 // 48px
+export const SCORE_TREBLE_BASS_GAP = 64
+export const SCORE_GRAND_STAFF_HEIGHT = SCORE_STAFF_HEIGHT * 2 + SCORE_TREBLE_BASS_GAP // 160px
+export const SCORE_SYSTEM_GAP = 76
 export const SCORE_PAGE_TOP = 36
 export const SCORE_PAGE_BOTTOM = 120
-export const SCORE_MAX_PAGE_WIDTH = 1120
+export const SCORE_MAX_PAGE_WIDTH = 1240
 export const SCORE_NOTEHEAD_WIDTH = SCORE_STAFF_SPACE * 1.18
 export const SCORE_STEM_LENGTH = SCORE_STAFF_SPACE * 3.4
 
@@ -492,6 +492,17 @@ export function computeScoreLayout(model: ScoreModel, viewportWidth: number): Sc
       layoutMeasures.push(lm)
       allLayoutMeasures.push(lm)
       mX += mWidth
+    }
+
+    // Bridge each measure's final cursor anchor to the next measure's first beat
+    // on the same system so the playhead glides smoothly across barlines.
+    for (let j = 0; j < layoutMeasures.length - 1; j++) {
+      const curr = layoutMeasures[j]
+      const next = layoutMeasures[j + 1]
+      const lastAnchor = curr.slotAnchors[curr.slotAnchors.length - 1]
+      if (lastAnchor && next.slotAnchors.length > 0) {
+        lastAnchor.x = next.slotAnchors[0].x
+      }
     }
 
     const systemWidth = mX - pageX

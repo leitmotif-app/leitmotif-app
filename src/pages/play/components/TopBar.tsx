@@ -88,6 +88,7 @@ export default function TopBar({
     ...DEFAULT_PRACTICE_OPTIONS,
     ...config.practiceOptions,
   }
+  const isDarkScore = Boolean(scoreOptions.darkScore)
 
   const updateScoreOptions = (patch: Partial<ScoreOptions>) => {
     onChangeConfig({
@@ -111,7 +112,7 @@ export default function TopBar({
         : 'Piano roll options'
 
   return (
-    <header className="relative z-20 h-13 w-full rounded-2xl border border-sr-line bg-sr-surface/92 px-3.5 text-sr-ink shadow-lg backdrop-blur-md">
+    <header className="relative z-20 h-13 w-full border-b border-sr-line bg-sr-surface px-4 text-sr-ink">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_1fr] items-center gap-3">
         {/* Left cluster: Back + Title */}
         <div className="flex min-w-0 items-center gap-2.5">
@@ -245,16 +246,40 @@ export default function TopBar({
                     <span className="font-medium text-sr-ink-2">Dark score</span>
                     <input
                       type="checkbox"
-                      checked={Boolean(scoreOptions.darkScore)}
+                      checked={isDarkScore}
                       onChange={(e) => updateScoreOptions({ darkScore: e.target.checked })}
                       className="h-3.5 w-3.5 accent-sr-accent"
                     />
                   </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sr-ink-2">Note labels</span>
+                    <select
+                      aria-label="Note labels"
+                      value={config.noteLabels}
+                      onChange={(e) =>
+                        onChangeConfig({ ...config, noteLabels: e.target.value as NOTE_LABELS })
+                      }
+                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                    >
+                      <option value="none">None</option>
+                      <option value="alphabetical">Alphabetical</option>
+                      <option value="fixed-do">Fixed Do</option>
+                    </select>
+                  </div>
                 </>
               )}
 
               {config.visualization === 'sheet' && (
                 <>
+                  <label className="flex cursor-pointer items-center justify-between gap-2">
+                    <span className="font-medium text-sr-ink-2">Dark score</span>
+                    <input
+                      type="checkbox"
+                      checked={isDarkScore}
+                      onChange={(e) => updateScoreOptions({ darkScore: e.target.checked })}
+                      className="h-3.5 w-3.5 accent-sr-accent"
+                    />
+                  </label>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-sr-ink-2">Note labels</span>
                     <select
