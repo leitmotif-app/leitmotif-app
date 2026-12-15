@@ -7,6 +7,7 @@ export {
   importMusicFiles,
   isUploadedSongId,
   removeFolder,
+  renameUploadedSong,
   localDirsAtom,
   localSongsAtom,
 } from './persistence'
@@ -44,3 +45,13 @@ export {
   saveRecording,
 } from './recordings'
 export type { StoredRecording } from './recordings'
+export {
+  createPlaylist,
+  deletePlaylist,
+  loadPlaylists,
+  playlistsAtom,
+  removeSongFromAllPlaylists,
+  renamePlaylist,
+  toggleSongInPlaylist,
+} from './playlists'
+export type { SongPlaylist } from './playlists'

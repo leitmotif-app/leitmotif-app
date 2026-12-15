@@ -1,20 +1,29 @@
-import { AppBar, MarketingFooter, Modal } from '@/components'
+import { AppBar, MarketingFooter, Modal, Slider } from '@/components'
 import { fetchSong } from '@/features/data'
 import { useSongManifest } from '@/features/data/library'
 import { SUPPORTED_SONG_EXTENSIONS } from '@/features/parsers'
 import {
   computeSongMasterySummary,
+  createPlaylist,
+  deletePlaylist,
   deleteRecording,
   deleteUploadedSong,
   importMusicFiles,
   isUploadedSongId,
   loadAllSongMastery,
+  loadPlaylists,
   loadRecordings,
   masteryMapAtom,
+  playlistsAtom,
   recordingsAtom,
+  removeSongFromAllPlaylists,
   removeSongMastery,
+  renamePlaylist,
   renameRecording,
+  renameUploadedSong,
   StoredRecording,
+  toggleSongInPlaylist,
+  usePersistedState,
 } from '@/features/persist'
 import { isInitializedAtom } from '@/features/persist/persistence'
 import { getSynthStub } from '@/features/synth'
@@ -30,15 +39,18 @@ import {
   HelpCircle,
   LayoutGrid,
   List,
+  MoreHorizontal,
+  Pause,
   Pencil,
   Play,
+  Plus,
   Search,
   Shuffle,
-  Square,
   Target,
   Trash2,
   Upload,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -48,7 +60,7 @@ import ManageFoldersForm from './components/AddFolderForm'
 import SongDetailsPane from './components/SongDetailsPane'
 import { TableSkeleton } from './components/Table/Table'
 
-type FilterTab = 'all' | 'builtin' | 'local' | 'practiced' | 'replays'
+type FilterTab = 'all' | 'builtin' | 'local' | 'replays' | 'playlists'
 type ViewMode = 'grid' | 'list'
 type SortMode = 'title' | 'shortest' | 'longest'
 
@@ -86,20 +98,67 @@ const CARD_ACCENTS: CardAccent[] = [
   },
 ]
 
-const PREVIEW_DURATION_SEC = 10.5
+const PREVIEW_DURATION_SEC = 12
+
+/**
+ * Extract the top-voice skyline (>= C4 when available) and count how many separate
+ * sections (>= 6s apart) each 4-note melodic contour recurs across the piece.
+ * Recurring motifs pinpoint main themes/hooks cleanly without hardcoding titles.
+ */
+function buildSkylineMotifs(sorted: SongNote[]) {
+  const highCount = sorted.filter((n) => n.midiNote >= 60).length
+  const minMelodyMidi = highCount >= 8 ? 60 : 52
+  const skyline: Array<{ time: number; midi: number }> = []
+
+  for (const n of sorted) {
+    if (n.midiNote < minMelodyMidi) continue
+    const prev = skyline[skyline.length - 1]
+    if (prev && Math.abs(n.time - prev.time) < 0.09) {
+      if (n.midiNote > prev.midi) prev.midi = n.midiNote
+    } else {
+      skyline.push({ time: n.time, midi: n.midiNote })
+    }
+  }
+
+  const motifBuckets = new Map<string, number[]>()
+  const motifKeysByIdx: Array<string | null> = new Array(skyline.length).fill(null)
+
+  for (let i = 0; i + 4 <= skyline.length; i++) {
+    const a = skyline[i].midi
+    const b = skyline[i + 1].midi
+    const c = skyline[i + 2].midi
+    const d = skyline[i + 3].midi
+    if (new Set([a, b, c, d]).size < 2) continue
+    const d1 = b - a
+    const d2 = c - b
+    const d3 = d - c
+    if (Math.abs(d1) > 14 || Math.abs(d2) > 14 || Math.abs(d3) > 14) continue
+
+    const key = `${d1},${d2},${d3}`
+    motifKeysByIdx[i] = key
+    const times = motifBuckets.get(key) ?? []
+    if (times.length === 0 || skyline[i].time - times[times.length - 1] >= 6.0) {
+      times.push(skyline[i].time)
+      motifBuckets.set(key, times)
+    }
+  }
+
+  return { skyline, motifBuckets, motifKeysByIdx }
+}
 
 function selectHighlightPreview(song: Song): {
-  windowNotes: SongNote[]
-  windowSustain: SustainEvent[]
+  notes: SongNote[]
+  sustain: SustainEvent[]
   startTime: number
-  totalMs: number
+  durationSec: number
 } {
   const sorted = [...song.notes].sort((a, b) => a.time - b.time)
   if (sorted.length === 0) {
-    return { windowNotes: [], windowSustain: [], startTime: 0, totalMs: 0 }
+    return { notes: [], sustain: [], startTime: 0, durationSec: 0 }
   }
 
-  const totalDur = song.duration || sorted[sorted.length - 1].time + sorted[sorted.length - 1].duration
+  const totalDur =
+    song.duration || sorted[sorted.length - 1].time + sorted[sorted.length - 1].duration
   let bestStart = sorted[0].time
 
   if (totalDur > PREVIEW_DURATION_SEC + 1.5) {
@@ -110,8 +169,9 @@ function selectHighlightPreview(song: Song): {
     const candidates =
       measureStarts.length > 0
         ? measureStarts
-        : Array.from({ length: Math.max(1, Math.floor(maxStart / 2)) }, (_, i) => i * 2)
+        : Array.from({ length: Math.max(1, Math.floor(maxStart / 2) + 1) }, (_, i) => i * 2)
 
+    const { skyline, motifBuckets, motifKeysByIdx } = buildSkylineMotifs(sorted)
     let bestScore = -Infinity
     let leftIdx = 0
 
@@ -122,52 +182,70 @@ function selectHighlightPreview(song: Song): {
       const end = start + PREVIEW_DURATION_SEC
       let count = 0
       let trebleCount = 0
-      let velSum = 0
       const pitchClasses = new Set<number>()
 
       for (let i = leftIdx; i < sorted.length && sorted[i].time <= end; i++) {
         const n = sorted[i]
         count++
         if (n.midiNote >= 60) trebleCount++
-        velSum += typeof n.velocity === 'number' ? n.velocity : 80
         pitchClasses.add(((n.midiNote % 12) + 12) % 12)
       }
 
-      if (count < 4) continue
+      if (count < 6) continue
+
+      const seenInWindow = new Set<string>()
+      let recurStrength = 0
+      let skylineNotesInWindow = 0
+      for (let i = 0; i < skyline.length; i++) {
+        const t0 = skyline[i].time
+        if (t0 < start || t0 > end - 0.8) continue
+        skylineNotesInWindow++
+        const key = motifKeysByIdx[i]
+        if (!key || seenInWindow.has(key)) continue
+        const occ = motifBuckets.get(key)?.length ?? 0
+        if (occ >= 2) {
+          seenInWindow.add(key)
+          recurStrength += Math.min(5, occ - 1)
+        }
+      }
+
       const density = count / PREVIEW_DURATION_SEC
-      const densityScore = density <= 8 ? density * 1.4 : 8 * 1.4 - (density - 8) * 0.25
+      const densityScore =
+        density <= 6.5 ? density * 0.7 : Math.max(1.5, 6.5 * 0.7 - (density - 6.5) * 0.35)
       const trebleRatio = trebleCount / count
-      const avgVelNorm = velSum / count / 127
-      const varietyScore = Math.min(1, pitchClasses.size / 7)
-      const positionBonus = 1 - start / Math.max(1, totalDur)
+      const melodyPresence = Math.min(1, skylineNotesInWindow / 14) * 3.5
+      const recurScore = Math.min(16, recurStrength * 0.65)
+      const varietyScore = Math.min(1, pitchClasses.size / 7) * 2.0
+      const earlyThemeBias = (1 - start / Math.max(1, totalDur)) * 4.2
 
       const score =
+        recurScore +
+        melodyPresence +
+        trebleRatio * 4.0 +
         densityScore +
-        trebleRatio * 4.5 +
-        varietyScore * 3.5 +
-        avgVelNorm * 2.5 +
-        positionBonus * 1.2
+        varietyScore +
+        earlyThemeBias
 
       if (score > bestScore) {
         bestScore = score
         bestStart = start
       }
     }
+
+    // Preserve opening anacrusis / pickup notes when the best theme starts right at bar 2
+    if (bestStart > 0 && bestStart <= 2.2 && sorted[0].time <= 1.2) {
+      bestStart = sorted[0].time
+    }
   }
 
-  const windowEnd = bestStart + PREVIEW_DURATION_SEC
-  const windowNotes = sorted.filter((n) => n.time >= bestStart - 1e-4 && n.time <= windowEnd)
-  const effectiveStart = windowNotes.length > 0 ? windowNotes[0].time : bestStart
-  const windowSustain = (song.sustainEvents ?? []).filter(
-    (ev) => ev.time >= effectiveStart - 1e-4 && ev.time <= windowEnd,
+  const effectiveStart = bestStart
+  const sustain = [...(song.sustainEvents ?? [])].sort((a, b) => a.time - b.time)
+  const durationSec = Math.max(
+    totalDur,
+    sorted[sorted.length - 1].time + Math.max(0.5, sorted[sorted.length - 1].duration),
   )
-  const lastNoteEnd =
-    windowNotes.length > 0
-      ? Math.max(...windowNotes.map((n) => n.time - effectiveStart + Math.min(1.6, n.duration)))
-      : 0
-  const totalMs = Math.min(11500, Math.max(900, Math.round(lastNoteEnd * 1000) + 450))
 
-  return { windowNotes, windowSustain, startTime: effectiveStart, totalMs }
+  return { notes: sorted, sustain, startTime: effectiveStart, durationSec }
 }
 
 function hashTitle(str: string): number {
@@ -259,20 +337,43 @@ function SongPhraseMotif({
 export default function SelectSongPage() {
   const navigate = useNavigate()
   const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
+  const [previewVolume, setPreviewVolume] = usePersistedState<number>(
+    'leitmotif:library-preview-volume',
+    0.45,
+  )
+  const prevPreviewVolumeRef = useRef(0.45)
   const songs: SongMetadata[] = useSongManifest()
   const recordings = useAtomValue(recordingsAtom)
+  const playlists = useAtomValue(playlistsAtom)
   const isInitialized = useAtomValue(isInitializedAtom)
   const masteryMap = useAtomValue(masteryMapAtom)
   const [isUploadFormOpen, setUploadForm] = useState(false)
   const [stageSongId, setStageSongId] = useState<string | null>(null)
   const [previewSongId, setPreviewSongId] = useState<string | null>(null)
+  const [isPreviewPaused, setIsPreviewPaused] = useState(false)
   const [previewTick, setPreviewTick] = useState(0)
-  const previewTimersRef = useRef<number[]>([])
-  const previewActiveMidisRef = useRef<Set<number>>(new Set())
+  const previewIntervalRef = useRef<number | null>(null)
+  const previewSessionRef = useRef<{
+    notes: SongNote[]
+    sustain: SustainEvent[]
+    durationSec: number
+    songTimeSec: number
+    noteIdx: number
+    sustainIdx: number
+    lastTickAt: number
+    activeNotes: Map<number, number>
+  } | null>(null)
   const [search, setSearch] = useState('')
   const [sortMode, setSortMode] = useState<SortMode>('title')
-  const [editingReplayId, setEditingReplayId] = useState<string | null>(null)
-  const [draftReplayTitle, setDraftReplayTitle] = useState('')
+  const [editingSongId, setEditingSongId] = useState<string | null>(null)
+  const [draftSongTitle, setDraftSongTitle] = useState('')
+  const [cardMenuSongId, setCardMenuSongId] = useState<string | null>(null)
+  const [newCardPlaylistName, setNewCardPlaylistName] = useState('')
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
+  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false)
+  const [newPlaylistName, setNewPlaylistName] = useState('')
+  const [isRenamingPlaylist, setIsRenamingPlaylist] = useState(false)
+  const [draftPlaylistName, setDraftPlaylistName] = useState('')
   const [activeTab, setActiveTab] = useState<FilterTab>(() => {
     if (typeof window === 'undefined') return 'all'
     try {
@@ -281,8 +382,8 @@ export default function SelectSongPage() {
         saved === 'all' ||
         saved === 'builtin' ||
         saved === 'local' ||
-        saved === 'practiced' ||
-        saved === 'replays'
+        saved === 'replays' ||
+        saved === 'playlists'
       ) {
         return saved
       }
@@ -298,24 +399,123 @@ export default function SelectSongPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const clearPreviewAudio = useCallback(() => {
+    if (previewIntervalRef.current !== null) {
+      window.clearInterval(previewIntervalRef.current)
+      previewIntervalRef.current = null
+    }
+    synth.setSustain?.(false)
+    const session = previewSessionRef.current
+    if (session) {
+      for (const midiNote of session.activeNotes.keys()) {
+        synth.stopNote(midiNote)
+      }
+      session.activeNotes.clear()
+    }
+  }, [synth])
+
   useEffect(() => {
     loadAllSongMastery()
     void loadRecordings()
+    void loadPlaylists()
     return () => {
-      previewTimersRef.current.forEach((id) => window.clearTimeout(id))
+      clearPreviewAudio()
     }
-  }, [])
+  }, [clearPreviewAudio])
+
+  useEffect(() => {
+    if (playlists.length === 0) {
+      setSelectedPlaylistId(null)
+    } else if (!selectedPlaylistId || !playlists.some((p) => p.id === selectedPlaylistId)) {
+      setSelectedPlaylistId(playlists[0].id)
+    }
+  }, [playlists, selectedPlaylistId])
+
+  useEffect(() => {
+    if (!cardMenuSongId) return
+    const closeMenu = () => setCardMenuSongId(null)
+    window.addEventListener('click', closeMenu)
+    return () => window.removeEventListener('click', closeMenu)
+  }, [cardMenuSongId])
+
+  useEffect(() => {
+    synth.setMasterVolume(previewVolume)
+  }, [synth, previewVolume])
 
   const stopPreview = useCallback(() => {
-    previewTimersRef.current.forEach((id) => window.clearTimeout(id))
-    previewTimersRef.current = []
-    synth.setSustain?.(false)
-    for (const midiNote of previewActiveMidisRef.current) {
-      synth.stopNote(midiNote)
-    }
-    previewActiveMidisRef.current.clear()
+    clearPreviewAudio()
+    previewSessionRef.current = null
+    setIsPreviewPaused(false)
     setPreviewSongId(null)
-  }, [synth])
+  }, [clearPreviewAudio])
+
+  const startPreviewLoop = useCallback(() => {
+    const session = previewSessionRef.current
+    if (!session) return
+    clearPreviewAudio()
+    session.lastTickAt = performance.now()
+    setIsPreviewPaused(false)
+
+    previewIntervalRef.current = window.setInterval(() => {
+      const s = previewSessionRef.current
+      if (!s) return
+      const now = performance.now()
+      const dt = Math.min(0.1, Math.max(0, (now - s.lastTickAt) / 1000))
+      s.lastTickAt = now
+      s.songTimeSec += dt
+
+      // Wrap back cleanly to the beginning once the end of the piece finishes
+      if (s.songTimeSec >= s.durationSec) {
+        synth.setSustain?.(false)
+        for (const midiNote of s.activeNotes.keys()) {
+          synth.stopNote(midiNote)
+        }
+        s.activeNotes.clear()
+        s.songTimeSec = 0
+        s.noteIdx = 0
+        s.sustainIdx = 0
+      }
+
+      for (const [midiNote, stopAtSec] of s.activeNotes.entries()) {
+        if (s.songTimeSec >= stopAtSec) {
+          s.activeNotes.delete(midiNote)
+          synth.stopNote(midiNote)
+        }
+      }
+
+      while (s.sustainIdx < s.sustain.length && s.sustain[s.sustainIdx].time <= s.songTimeSec) {
+        synth.setSustain?.(s.sustain[s.sustainIdx].value)
+        s.sustainIdx++
+      }
+
+      let playedAny = false
+      while (s.noteIdx < s.notes.length && s.notes[s.noteIdx].time <= s.songTimeSec) {
+        const note = s.notes[s.noteIdx]
+        const vel =
+          typeof note.velocity === 'number'
+            ? Math.max(16, Math.min(127, Math.round(note.velocity)))
+            : 78
+        const durSec = Math.min(2.2, Math.max(0.14, note.duration))
+        synth.playNote(note.midiNote, vel)
+        s.activeNotes.set(note.midiNote, note.time + durSec)
+        s.noteIdx++
+        playedAny = true
+      }
+      if (playedAny) {
+        setPreviewTick((t) => t + 1)
+      }
+    }, 20)
+  }, [clearPreviewAudio, synth])
+
+  const pausePreview = useCallback(() => {
+    clearPreviewAudio()
+    setIsPreviewPaused(true)
+  }, [clearPreviewAudio])
+
+  const resumePreview = useCallback(() => {
+    if (!previewSessionRef.current) return
+    startPreviewLoop()
+  }, [startPreviewLoop])
 
   const replayMetaMap = useMemo(() => {
     const map = new Map<string, StoredRecording>()
@@ -352,90 +552,130 @@ export default function SelectSongPage() {
       } else {
         await deleteUploadedSong(songId)
       }
+      await removeSongFromAllPlaylists(songId)
       await removeSongMastery(songId)
     },
     [previewSongId, replayMetaMap, stageSongId, stopPreview],
   )
 
-  const handleCommitReplayRename = useCallback(
-    async (id: string) => {
-      const trimmed = draftReplayTitle.trim()
+  const handleCommitSongRename = useCallback(
+    async (song: SongMetadata) => {
+      const trimmed = draftSongTitle.trim()
       if (trimmed) {
-        await renameRecording(id, trimmed)
+        if (song.source === 'recording') {
+          await renameRecording(song.id, trimmed)
+        } else if (isUploadedSongId(song.id)) {
+          await renameUploadedSong(song.id, trimmed)
+        }
       }
-      setEditingReplayId(null)
-      setDraftReplayTitle('')
+      setEditingSongId(null)
+      setDraftSongTitle('')
     },
-    [draftReplayTitle],
+    [draftSongTitle],
   )
 
   const toggleSongPreview = useCallback(
     async (songMeta: SongMetadata, e: React.MouseEvent) => {
       e.stopPropagation()
       if (previewSongId === songMeta.id) {
-        stopPreview()
+        if (isPreviewPaused) {
+          resumePreview()
+        } else {
+          pausePreview()
+        }
         return
       }
       stopPreview()
       setPreviewSongId(songMeta.id)
+      setIsPreviewPaused(false)
       setPreviewTick(0)
       try {
         const song = await fetchSong(songMeta.id, songMeta.source)
-        const { windowNotes, windowSustain, startTime, totalMs } = selectHighlightPreview(song)
-        if (windowNotes.length === 0) {
+        const { notes, sustain, startTime, durationSec } = selectHighlightPreview(song)
+        if (notes.length === 0) {
           setPreviewSongId(null)
           return
         }
-
-        windowSustain.forEach((ev) => {
-          const delayMs = Math.max(0, Math.round((ev.time - startTime) * 1000))
-          const tSus = window.setTimeout(() => {
-            synth.setSustain?.(ev.value)
-          }, delayMs)
-          previewTimersRef.current.push(tSus)
-        })
-
-        windowNotes.forEach((note, i) => {
-          const startMs = Math.max(0, Math.round((note.time - startTime) * 1000))
-          const durMs = Math.min(1800, Math.max(140, Math.round(note.duration * 1000)))
-          const vel =
-            typeof note.velocity === 'number'
-              ? Math.max(16, Math.min(127, Math.round(note.velocity)))
-              : 78
-          const tOn = window.setTimeout(() => {
-            setPreviewTick(i + 1)
-            previewActiveMidisRef.current.add(note.midiNote)
-            synth.playNote(note.midiNote, vel)
-          }, startMs)
-          const tOff = window.setTimeout(() => {
-            previewActiveMidisRef.current.delete(note.midiNote)
-            synth.stopNote(note.midiNote)
-          }, startMs + durMs)
-          previewTimersRef.current.push(tOn, tOff)
-        })
-
-        const tDone = window.setTimeout(() => stopPreview(), totalMs)
-        previewTimersRef.current.push(tDone)
+        const firstNoteIdx = notes.findIndex((n) => n.time >= startTime - 1e-4)
+        const firstSusIdx = sustain.findIndex((ev) => ev.time >= startTime - 1e-4)
+        previewSessionRef.current = {
+          notes,
+          sustain,
+          durationSec,
+          songTimeSec: startTime,
+          noteIdx: firstNoteIdx === -1 ? notes.length : firstNoteIdx,
+          sustainIdx: firstSusIdx === -1 ? sustain.length : firstSusIdx,
+          lastTickAt: performance.now(),
+          activeNotes: new Map(),
+        }
+        startPreviewLoop()
       } catch {
         setPreviewSongId(null)
       }
     },
-    [previewSongId, stopPreview, synth],
+    [isPreviewPaused, pausePreview, previewSongId, resumePreview, startPreviewLoop, stopPreview],
   )
+
+  const activePlaylist = useMemo(
+    () =>
+      activeTab === 'playlists' && selectedPlaylistId
+        ? playlists.find((p) => p.id === selectedPlaylistId)
+        : undefined,
+    [activeTab, playlists, selectedPlaylistId],
+  )
+
+  const allSongsById = useMemo(() => {
+    const map = new Map<string, SongMetadata>()
+    for (const s of songs) map.set(s.id, s)
+    for (const r of replaySongs) map.set(r.id, r)
+    return map
+  }, [songs, replaySongs])
+
+  const { populatedTabs, emptyTabs } = useMemo(() => {
+    let builtinCount = 0
+    let localCount = 0
+    for (const s of songs) {
+      if (s.source === 'builtin') builtinCount++
+      else if (s.source === 'local') localCount++
+    }
+    const items: Array<{
+      id: Exclude<FilterTab, 'all'>
+      label: string
+      count: number
+      order: number
+      showBadge: boolean
+    }> = [
+      { id: 'builtin', label: 'Built-in', count: builtinCount, order: 0, showBadge: false },
+      { id: 'local', label: 'Imported', count: localCount, order: 1, showBadge: true },
+      { id: 'replays', label: 'Replays', count: recordings.length, order: 2, showBadge: true },
+      { id: 'playlists', label: 'Playlists', count: playlists.length, order: 3, showBadge: true },
+    ]
+    const populated = items
+      .filter((t) => t.count > 0)
+      .sort((a, b) => b.count - a.count || a.order - b.order)
+    const empty = items.filter((t) => t.count === 0).sort((a, b) => a.order - b.order)
+    return { populatedTabs: populated, emptyTabs: empty }
+  }, [songs, recordings.length, playlists.length])
 
   const filteredSongs = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const pool = activeTab === 'replays' ? replaySongs : songs
-    const list = pool.filter((s) => {
-      if (activeTab === 'builtin' && s.source !== 'builtin') return false
-      if (activeTab === 'local' && s.source !== 'local') return false
-      if (activeTab === 'practiced') {
-        const m = masteryMap[s.id]
-        if (!m || computeSongMasterySummary(m, 0, 'both').percent <= 0) return false
-      }
-      if (q && !s.title.toLowerCase().includes(q)) return false
-      return true
-    })
+    let list: SongMetadata[]
+    if (activeTab === 'playlists') {
+      list = activePlaylist
+        ? activePlaylist.songIds
+            .map((id) => allSongsById.get(id))
+            .filter((s): s is SongMetadata => Boolean(s))
+            .filter((s) => !q || s.title.toLowerCase().includes(q))
+        : []
+    } else {
+      const pool = activeTab === 'replays' ? replaySongs : songs
+      list = pool.filter((s) => {
+        if (activeTab === 'builtin' && s.source !== 'builtin') return false
+        if (activeTab === 'local' && s.source !== 'local') return false
+        if (q && !s.title.toLowerCase().includes(q)) return false
+        return true
+      })
+    }
     if (sortMode === 'shortest') {
       return [...list].sort((a, b) => a.duration - b.duration)
     }
@@ -446,7 +686,7 @@ export default function SelectSongPage() {
       return [...list].sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0))
     }
     return list
-  }, [songs, replaySongs, activeTab, masteryMap, search, sortMode])
+  }, [songs, replaySongs, activeTab, activePlaylist, allSongsById, masteryMap, search, sortMode])
 
   const stageSongMeta = useMemo(
     () =>
@@ -457,11 +697,24 @@ export default function SelectSongPage() {
     [songs, replaySongs, stageSongId],
   )
 
+  const previewSongMeta = useMemo(
+    () =>
+      previewSongId
+        ? (songs.find((s) => s.id === previewSongId) ??
+            replaySongs.find((s) => s.id === previewSongId))
+        : undefined,
+    [songs, replaySongs, previewSongId],
+  )
+
   useEventListener<KeyboardEvent>('keydown', (event) => {
     if (event.key === 'Escape') {
       setUploadForm(false)
       setStageSongId(null)
-      setEditingReplayId(null)
+      setEditingSongId(null)
+      setCardMenuSongId(null)
+      setIsCreatingPlaylist(false)
+      setIsRenamingPlaylist(false)
+      stopPreview()
     }
   })
 
@@ -563,15 +816,20 @@ export default function SelectSongPage() {
           {/* Filter Chips + Pill Search + View Switcher */}
           <div className="lm-fade-up flex flex-wrap items-center justify-between gap-3" style={{ animationDelay: '50ms' }}>
             <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'builtin', label: 'Built-in' },
-                  { id: 'local', label: 'Imported' },
-                  { id: 'practiced', label: 'Practiced' },
-                  { id: 'replays', label: 'Replays', count: recordings.length },
-                ] as const
-              ).map((chip) => (
+              <button
+                type="button"
+                onClick={() => setActiveTab('all')}
+                className={clsx(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95',
+                  activeTab === 'all'
+                    ? 'bg-sr-ink text-sr-surface shadow-xs'
+                    : 'border border-sr-line bg-sr-surface-2/80 text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3/70 hover:text-sr-ink',
+                )}
+              >
+                <span>All</span>
+              </button>
+
+              {populatedTabs.map((chip) => (
                 <button
                   key={chip.id}
                   type="button"
@@ -584,7 +842,7 @@ export default function SelectSongPage() {
                   )}
                 >
                   <span>{chip.label}</span>
-                  {'count' in chip && chip.count > 0 && (
+                  {chip.showBadge && chip.count > 0 && (
                     <span
                       className={clsx(
                         'rounded-full px-1.5 py-0.2 font-mono text-[10px]',
@@ -598,6 +856,27 @@ export default function SelectSongPage() {
                   )}
                 </button>
               ))}
+
+              {emptyTabs.length > 0 && (
+                <>
+                  <span className="mx-0.5 hidden h-4 w-px bg-sr-line sm:inline-block" aria-hidden="true" />
+                  {emptyTabs.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setActiveTab(chip.id)}
+                      className={clsx(
+                        'inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95',
+                        activeTab === chip.id
+                          ? 'bg-sr-ink text-sr-surface shadow-xs'
+                          : 'border border-dashed border-sr-line bg-transparent text-sr-ink-3 opacity-70 hover:border-sr-line-2 hover:text-sr-ink-2 hover:opacity-100',
+                      )}
+                    >
+                      <span>{chip.label}</span>
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -665,6 +944,148 @@ export default function SelectSongPage() {
             </div>
           </div>
 
+          {/* Compact Playlist Selector Strip (shown only inside Playlists tab) */}
+          {activeTab === 'playlists' && (
+            <div className="lm-fade-up flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sr-line bg-sr-surface-2/75 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {playlists.map((pl) => {
+                  const isSelected = activePlaylist?.id === pl.id
+                  if (isSelected && isRenamingPlaylist) {
+                    return (
+                      <form
+                        key={pl.id}
+                        className="inline-flex items-center gap-1"
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          void renamePlaylist(pl.id, draftPlaylistName)
+                          setIsRenamingPlaylist(false)
+                        }}
+                      >
+                        <input
+                          type="text"
+                          value={draftPlaylistName}
+                          onChange={(e) => setDraftPlaylistName(e.target.value)}
+                          autoFocus
+                          aria-label="Playlist name"
+                          className="w-32 rounded-full border border-sr-line bg-sr-surface px-3 py-1 text-xs font-medium text-sr-ink outline-none focus:border-sr-accent"
+                        />
+                        <button
+                          type="submit"
+                          aria-label="Save playlist name"
+                          className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+                        >
+                          <Check className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Cancel rename"
+                          onClick={() => setIsRenamingPlaylist(false)}
+                          className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-2"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </form>
+                    )
+                  }
+                  return (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      onClick={() => {
+                        setIsRenamingPlaylist(false)
+                        setSelectedPlaylistId(pl.id)
+                      }}
+                      className={clsx(
+                        'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
+                        isSelected
+                          ? 'border-sr-ink bg-sr-ink text-sr-surface'
+                          : 'border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink',
+                      )}
+                    >
+                      <span>{pl.name}</span>
+                      <span className="font-mono text-[10px] opacity-70">{pl.songIds.length}</span>
+                    </button>
+                  )
+                })}
+
+                {isCreatingPlaylist ? (
+                  <form
+                    className="inline-flex items-center gap-1"
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      const created = await createPlaylist(newPlaylistName)
+                      setSelectedPlaylistId(created.id)
+                      setNewPlaylistName('')
+                      setIsCreatingPlaylist(false)
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={newPlaylistName}
+                      onChange={(e) => setNewPlaylistName(e.target.value)}
+                      placeholder="Playlist name..."
+                      autoFocus
+                      className="w-36 rounded-full border border-sr-line bg-sr-surface px-3 py-1 text-xs text-sr-ink outline-none focus:border-sr-accent"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Create playlist"
+                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Cancel new playlist"
+                      onClick={() => {
+                        setIsCreatingPlaylist(false)
+                        setNewPlaylistName('')
+                      }}
+                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-2"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsCreatingPlaylist(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-sr-line-2 px-3 py-1 text-xs font-medium text-sr-ink-2 transition hover:border-sr-ink hover:text-sr-ink"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>New playlist</span>
+                  </button>
+                )}
+              </div>
+
+              {activePlaylist && !isRenamingPlaylist && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftPlaylistName(activePlaylist.name)
+                      setIsRenamingPlaylist(true)
+                    }}
+                    title="Rename playlist"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sr-line bg-sr-surface px-2.5 py-1 text-[11px] text-sr-ink-2 transition hover:text-sr-ink"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>Rename</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deletePlaylist(activePlaylist.id)}
+                    title="Delete playlist"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sr-line bg-sr-surface px-2.5 py-1 text-[11px] text-sr-ink-2 transition hover:border-red-500/40 hover:text-red-500"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Content: Reactive Song Card Grid or Sortable Table */}
           {!isInitialized ? (
             <TableSkeleton />
@@ -682,12 +1103,22 @@ export default function SelectSongPage() {
           ) : filteredSongs.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-sr-line-2 bg-sr-surface-2/40 py-16 text-center">
               <p className="text-sm font-medium text-sr-ink">
-                {activeTab === 'replays' ? 'No saved replays yet' : 'No matching pieces'}
+                {activeTab === 'replays'
+                  ? 'No saved replays yet'
+                  : activeTab === 'playlists'
+                    ? activePlaylist
+                      ? `${activePlaylist.name} is empty`
+                      : 'No playlists yet'
+                    : 'No matching pieces'}
               </p>
               <p className="mt-1 text-xs text-sr-ink-2">
                 {activeTab === 'replays'
                   ? 'Record in Free Play and click Save Replay to keep your takes here.'
-                  : 'Try another filter or import your own MIDI, MusicXML, ABC, or LilyPond file.'}
+                  : activeTab === 'playlists'
+                    ? activePlaylist
+                      ? 'Open the menu (•••) on any song to add it to this playlist.'
+                      : 'Create a playlist to group your favorite songs and replays.'
+                    : 'Try another filter or import your own MIDI, MusicXML, ABC, or LilyPond file.'}
               </p>
               {activeTab === 'replays' ? (
                 <Link
@@ -696,6 +1127,15 @@ export default function SelectSongPage() {
                 >
                   <span>Open Free Play</span>
                 </Link>
+              ) : activeTab === 'playlists' && !activePlaylist ? (
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingPlaylist(true)}
+                  className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create playlist</span>
+                </button>
               ) : (
                 search.trim().length > 0 && (
                   <a
@@ -718,11 +1158,12 @@ export default function SelectSongPage() {
                 const [pieceTitle, composer] = song.title.split(' - ')
                 const hash = hashTitle(song.id || song.title)
                 const accent = CARD_ACCENTS[hash % CARD_ACCENTS.length]
-                const isPreviewing = previewSongId === song.id
+                const isPreviewing = previewSongId === song.id && !isPreviewPaused
                 const replayInfo = replayMetaMap.get(song.id)
                 const isReplay = song.source === 'recording'
-                const isRenaming = isReplay && editingReplayId === song.id
-                const canDelete = isUploadedSongId(song.id) || isReplay
+                const canModify = isUploadedSongId(song.id) || isReplay
+                const isRenaming = canModify && editingSongId === song.id
+                const isMenuOpen = cardMenuSongId === song.id
 
                 const subtitle = replayInfo
                   ? `${formatInstrumentName(replayInfo.instrument)} · ${replayInfo.noteCount} notes`
@@ -732,7 +1173,7 @@ export default function SelectSongPage() {
                   <div
                     key={song.id}
                     onClick={() => {
-                      if (!isRenaming) setStageSongId(song.id)
+                      if (!isRenaming && !isMenuOpen) setStageSongId(song.id)
                     }}
                     onPointerMove={updateCardSpotlight}
                     style={{
@@ -740,28 +1181,40 @@ export default function SelectSongPage() {
                       borderColor: isPreviewing ? accent.border : undefined,
                     }}
                     className={clsx(
-                      'lm-fade-up lm-card lm-spotlight-card group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border p-5 text-left backdrop-blur-xl transition-all duration-300',
+                      'lm-fade-up lm-card lm-spotlight-card group relative flex cursor-pointer flex-col justify-between overflow-visible rounded-[22px] border p-5 text-left backdrop-blur-xl transition-all duration-300',
+                      isMenuOpen && 'z-20',
                       isPreviewing
                         ? 'bg-sr-surface-3/85'
                         : 'border-sr-line bg-sr-surface-2/90 hover:border-sr-line-2',
                     )}
                   >
-                    {/* Subtle reactive aura on hover or active preview */}
+                    {/* Clipped decorative backdrop layer so ••• menu never gets clipped */}
                     <div
                       aria-hidden="true"
-                      className={clsx(
-                        'pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full blur-2xl transition-opacity duration-500',
-                        isPreviewing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                      className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px]"
+                    >
+                      <div
+                        className={clsx(
+                          'absolute -top-16 -right-16 h-40 w-40 rounded-full blur-2xl transition-opacity duration-500',
+                          isPreviewing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                        )}
+                        style={{ background: accent.glow }}
+                      />
+                      <div
+                        className="absolute inset-x-6 top-0 h-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                        style={{
+                          background: `linear-gradient(90deg, transparent, ${accent.hex}66, transparent)`,
+                        }}
+                      />
+                      {summary.percent > 0 && (
+                        <div className="absolute right-5 bottom-0 left-5 h-[1.5px] overflow-hidden rounded-full bg-sr-line/35">
+                          <div
+                            className="h-full rounded-full bg-emerald-400/75 transition-all duration-300"
+                            style={{ width: `${summary.percent}%` }}
+                          />
+                        </div>
                       )}
-                      style={{ background: accent.glow }}
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-6 top-0 h-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                      style={{
-                        background: `linear-gradient(90deg, transparent, ${accent.hex}66, transparent)`,
-                      }}
-                    />
+                    </div>
 
                     <div className="relative z-10">
                       <div className="flex items-center justify-between gap-2">
@@ -790,8 +1243,8 @@ export default function SelectSongPage() {
 
                           <button
                             type="button"
-                            aria-label={isPreviewing ? 'Stop preview' : `Preview ${pieceTitle}`}
-                            title={isPreviewing ? 'Stop preview' : 'Listen to preview'}
+                            aria-label={isPreviewing ? 'Pause preview' : `Preview ${pieceTitle}`}
+                            title={isPreviewing ? 'Pause preview' : 'Listen to preview'}
                             onClick={(e) => void toggleSongPreview(song, e)}
                             className={clsx(
                               'flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border transition active:scale-90',
@@ -801,57 +1254,11 @@ export default function SelectSongPage() {
                             )}
                           >
                             {isPreviewing ? (
-                              <Square className="h-2.5 w-2.5 fill-current" />
+                              <Pause className="h-2.5 w-2.5 fill-current" />
                             ) : (
                               <Volume2 className="h-3 w-3" />
                             )}
                           </button>
-
-                          {isReplay && !isRenaming && (
-                            <button
-                              type="button"
-                              aria-label={`Rename ${pieceTitle}`}
-                              title="Rename replay"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setEditingReplayId(song.id)
-                                setDraftReplayTitle(song.title)
-                              }}
-                              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-3 transition hover:border-sr-line-2 hover:text-sr-ink"
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                          )}
-
-                          {activeTab === 'practiced' && (
-                            <button
-                              type="button"
-                              aria-label="Remove from practiced"
-                              title="Remove from practiced"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                void removeSongMastery(song.id)
-                              }}
-                              className="cursor-pointer rounded-full p-1 text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-
-                          {canDelete && (
-                            <button
-                              type="button"
-                              aria-label={`Delete ${pieceTitle}`}
-                              title={isReplay ? 'Delete replay' : 'Delete imported song'}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                void handleDeleteSong(song.id)
-                              }}
-                              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-3 transition hover:border-red-500/40 hover:text-red-500"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          )}
                         </div>
                       </div>
 
@@ -861,15 +1268,15 @@ export default function SelectSongPage() {
                           onClick={(e) => e.stopPropagation()}
                           onSubmit={(e) => {
                             e.preventDefault()
-                            void handleCommitReplayRename(song.id)
+                            void handleCommitSongRename(song)
                           }}
                         >
                           <input
                             type="text"
-                            value={draftReplayTitle}
-                            onChange={(e) => setDraftReplayTitle(e.target.value)}
+                            value={draftSongTitle}
+                            onChange={(e) => setDraftSongTitle(e.target.value)}
                             autoFocus
-                            aria-label="Replay name"
+                            aria-label="Song name"
                             className="min-w-0 flex-1 rounded-xl border border-sr-line bg-sr-surface px-2.5 py-1 text-sm font-semibold text-sr-ink outline-none focus:border-sr-accent"
                           />
                           <button
@@ -883,8 +1290,8 @@ export default function SelectSongPage() {
                             type="button"
                             aria-label="Cancel rename"
                             onClick={() => {
-                              setEditingReplayId(null)
-                              setDraftReplayTitle('')
+                              setEditingSongId(null)
+                              setDraftSongTitle('')
                             }}
                             className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-2"
                           >
@@ -941,20 +1348,117 @@ export default function SelectSongPage() {
                           <span>Practice</span>
                         </button>
                       </div>
-                      <span className="text-[10px] font-medium text-sr-ink-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                        Details
-                      </span>
-                    </div>
 
-                    {/* Whisper-thin hairline progress indicator along bottom edge */}
-                    {summary.percent > 0 && (
-                      <div className="pointer-events-none absolute right-5 bottom-0 left-5 h-[1.5px] overflow-hidden rounded-full bg-sr-line/35">
-                        <div
-                          className="h-full rounded-full bg-emerald-400/75 transition-all duration-300"
-                          style={{ width: `${summary.percent}%` }}
-                        />
+                      {/* Unified ••• menu keeps cards clean */}
+                      <div className="relative" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${pieceTitle}`}
+                          title="More actions"
+                          onClick={() => {
+                            setCardMenuSongId(isMenuOpen ? null : song.id)
+                            setNewCardPlaylistName('')
+                          }}
+                          className={clsx(
+                            'flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border transition',
+                            isMenuOpen
+                              ? 'border-sr-ink bg-sr-ink text-sr-surface'
+                              : 'border-sr-line bg-sr-surface text-sr-ink-3 hover:border-sr-line-2 hover:text-sr-ink',
+                          )}
+                        >
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </button>
+
+                        {isMenuOpen && (
+                          <div className="absolute right-0 bottom-9 z-30 w-52 rounded-2xl border border-sr-line bg-sr-surface p-1.5 text-xs shadow-2xl">
+                            {canModify && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCardMenuSongId(null)
+                                  setEditingSongId(song.id)
+                                  setDraftSongTitle(song.title)
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sr-ink transition hover:bg-sr-surface-2"
+                              >
+                                <Pencil className="h-3.5 w-3.5 text-sr-ink-2" />
+                                <span>Rename</span>
+                              </button>
+                            )}
+
+                            <div className="my-1 border-t border-sr-line/60 px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider text-sr-ink-3 uppercase">
+                              Playlists
+                            </div>
+                            {playlists.map((pl) => {
+                              const inPlaylist = pl.songIds.includes(song.id)
+                              return (
+                                <button
+                                  key={pl.id}
+                                  type="button"
+                                  onClick={() => void toggleSongInPlaylist(pl.id, song.id)}
+                                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-sr-ink transition hover:bg-sr-surface-2"
+                                >
+                                  <span className="truncate">{pl.name}</span>
+                                  {inPlaylist && <Check className="h-3.5 w-3.5 shrink-0 text-sr-accent" />}
+                                </button>
+                              )
+                            })}
+                            <form
+                              className="mt-1 flex items-center gap-1 px-1"
+                              onSubmit={async (e) => {
+                                e.preventDefault()
+                                if (!newCardPlaylistName.trim()) return
+                                await createPlaylist(newCardPlaylistName, [song.id])
+                                setNewCardPlaylistName('')
+                              }}
+                            >
+                              <input
+                                type="text"
+                                value={newCardPlaylistName}
+                                onChange={(e) => setNewCardPlaylistName(e.target.value)}
+                                placeholder="+ New playlist..."
+                                className="min-w-0 flex-1 rounded-lg border border-sr-line bg-sr-surface-2 px-2 py-1 text-[11px] text-sr-ink outline-none focus:border-sr-accent"
+                              />
+                              <button
+                                type="submit"
+                                aria-label="Add to new playlist"
+                                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-sr-ink text-sr-surface"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </form>
+
+                            {activePlaylist && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCardMenuSongId(null)
+                                  void toggleSongInPlaylist(activePlaylist.id, song.id)
+                                }}
+                                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl border-t border-sr-line/60 px-2.5 py-1.5 pt-2 text-left text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                <span>Remove from playlist</span>
+                              </button>
+                            )}
+
+                            {canModify && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCardMenuSongId(null)
+                                  void handleDeleteSong(song.id)
+                                }}
+                                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl border-t border-sr-line/60 px-2.5 py-1.5 pt-2 text-left text-red-500 transition hover:bg-red-500/10"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>{isReplay ? 'Delete replay' : 'Delete song'}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
                 )
               })}
@@ -971,6 +1475,87 @@ export default function SelectSongPage() {
             </Link>
           </div>
         </main>
+
+        {previewSongMeta && (
+          <div className="fixed bottom-5 left-1/2 z-30 flex w-[min(92vw,540px)] -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-sr-line bg-sr-surface-2/95 px-4 py-2.5 text-sr-ink shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={clsx(
+                  'h-2 w-2 shrink-0 rounded-full',
+                  isPreviewPaused ? 'bg-sr-ink-3' : 'animate-pulse bg-emerald-400',
+                )}
+              />
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-sr-ink">
+                  {previewSongMeta.title.split(' - ')[0]}
+                </div>
+                <div className="truncate text-[10px] text-sr-ink-2">
+                  {isPreviewPaused ? 'Paused' : 'Playing'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label={previewVolume === 0 ? 'Unmute preview audio' : 'Mute preview audio'}
+                onClick={() => {
+                  if (previewVolume === 0) {
+                    setPreviewVolume(
+                      prevPreviewVolumeRef.current > 0 ? prevPreviewVolumeRef.current : 0.45,
+                    )
+                  } else {
+                    prevPreviewVolumeRef.current = previewVolume
+                    setPreviewVolume(0)
+                  }
+                }}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
+              >
+                {previewVolume === 0 ? (
+                  <VolumeX className="h-3.5 w-3.5" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <div className="w-20 sm:w-24">
+                <Slider
+                  orientation="horizontal"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={[previewVolume]}
+                  onValueChange={(val) => setPreviewVolume(val[0])}
+                  className="h-1.5 w-full"
+                />
+              </div>
+              <span className="w-7 text-right font-mono text-[10px] font-medium text-sr-ink-2 tabular-nums">
+                {Math.round(previewVolume * 100)}%
+              </span>
+              <button
+                type="button"
+                aria-label={isPreviewPaused ? 'Resume preview' : 'Pause preview'}
+                title={isPreviewPaused ? 'Resume preview' : 'Pause preview'}
+                onClick={() => (isPreviewPaused ? resumePreview() : pausePreview())}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface transition hover:opacity-90 active:scale-95"
+              >
+                {isPreviewPaused ? (
+                  <Play className="ml-0.5 h-3 w-3 fill-current" />
+                ) : (
+                  <Pause className="h-3 w-3 fill-current" />
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label="Close preview player"
+                title="Close"
+                onClick={stopPreview}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <MarketingFooter />
       </div>

@@ -127,18 +127,7 @@ export async function scanFolders() {
     }
     const uploaded: StoredUploadedFile[] = (await idb.get(UPLOADED_FILES_KEY)) ?? []
     if (uploaded.length > 0) {
-      songs.set(
-        UPLOADED_DIR_ID,
-        uploaded.map((f) => ({
-          id: f.id,
-          title: f.name.replace(/\.[^.]+$/, ''),
-          file: f.name,
-          source: 'local' as const,
-          difficulty: 0,
-          duration: f.duration,
-          lastModified: f.lastModified,
-        })),
-      )
+      songs.set(UPLOADED_DIR_ID, uploaded.map(toUploadedSongMeta))
     }
     store.set(localSongsAtom, songs)
     resolve(undefined)
@@ -163,9 +152,22 @@ const UPLOADED_DIR_ID = '__uploaded__'
 type StoredUploadedFile = {
   id: string
   name: string
+  title?: string
   bytes: Uint8Array
   duration: number
   lastModified: number
+}
+
+function toUploadedSongMeta(f: StoredUploadedFile): SongMetadata {
+  return {
+    id: f.id,
+    title: f.title?.trim() || f.name.replace(/\.[^.]+$/, ''),
+    file: f.name,
+    source: 'local' as const,
+    difficulty: 0,
+    duration: f.duration,
+    lastModified: f.lastModified,
+  }
 }
 
 export async function importMusicFiles(files: FileList | File[]): Promise<SongMetadata[]> {
@@ -180,22 +182,17 @@ export async function importMusicFiles(files: FileList | File[]): Promise<SongMe
       const bytes = new Uint8Array(await file.arrayBuffer())
       const parsed = await parseSongFile(file.name, bytes)
       const id = `${UPLOADED_DIR_ID}/${file.name}`
-      byName.set(file.name, {
+      const prev = byName.get(file.name)
+      const entry: StoredUploadedFile = {
         id,
         name: file.name,
+        title: prev?.title,
         bytes,
         duration: parsed.duration,
         lastModified: file.lastModified || Date.now(),
-      })
-      addedMeta.push({
-        id,
-        title: file.name.replace(/\.[^.]+$/, ''),
-        file: file.name,
-        source: 'local',
-        difficulty: 0,
-        duration: parsed.duration,
-        lastModified: file.lastModified || Date.now(),
-      })
+      }
+      byName.set(file.name, entry)
+      addedMeta.push(toUploadedSongMeta(entry))
     } catch (err) {
       console.error(`Error importing music file ${file.name}:`, err)
     }
@@ -212,24 +209,24 @@ function syncUploadedSongsAtom(list: StoredUploadedFile[]) {
   if (list.length === 0) {
     nextMap.delete(UPLOADED_DIR_ID)
   } else {
-    nextMap.set(
-      UPLOADED_DIR_ID,
-      list.map((f) => ({
-        id: f.id,
-        title: f.name.replace(/\.[^.]+$/, ''),
-        file: f.name,
-        source: 'local' as const,
-        difficulty: 0,
-        duration: f.duration,
-        lastModified: f.lastModified,
-      })),
-    )
+    nextMap.set(UPLOADED_DIR_ID, list.map(toUploadedSongMeta))
   }
   store.set(localSongsAtom, nextMap)
 }
 
 export function isUploadedSongId(id: string): boolean {
   return id.startsWith(`${UPLOADED_DIR_ID}/`)
+}
+
+export async function renameUploadedSong(id: string, nextTitle: string): Promise<void> {
+  if (!isUploadedSongId(id)) return
+  await initialize()
+  const trimmed = nextTitle.trim()
+  if (!trimmed) return
+  const existing: StoredUploadedFile[] = (await idb.get(UPLOADED_FILES_KEY)) ?? []
+  const nextList = existing.map((f) => (f.id === id ? { ...f, title: trimmed } : f))
+  await idb.set(UPLOADED_FILES_KEY, nextList)
+  syncUploadedSongsAtom(nextList)
 }
 
 export async function deleteUploadedSong(id: string): Promise<void> {

@@ -1,16 +1,22 @@
 import { useSong } from '@/features/data'
 import {
   computeSongMasterySummary,
+  createPlaylist,
+  isUploadedSongId,
   masteryMapAtom,
+  playlistsAtom,
   PracticeHand,
+  renameRecording,
+  renameUploadedSong,
+  toggleSongInPlaylist,
 } from '@/features/persist'
 import { SongPreview } from '@/features/SongPreview'
 import { SongMetadata, VisualizationMode } from '@/types'
 import { formatTime } from '@/utils'
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
-import { ChevronDown, Play, Target } from 'lucide-react'
-import { useState } from 'react'
+import { Check, ChevronDown, Pencil, Play, Plus, Target, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 type SongDetailsPaneProps = {
@@ -34,7 +40,38 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
   const [previewMode, setPreviewMode] = useState<VisualizationMode>('score')
   const [selectedHand, setSelectedHand] = useState<PracticeHand>('both')
   const [showBarTable, setShowBarTable] = useState(false)
+  const [isRenamingTitle, setIsRenamingTitle] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(songMeta.title)
+  const [isAddingPlaylist, setIsAddingPlaylist] = useState(false)
+  const [newPlaylistName, setNewPlaylistName] = useState('')
   const masteryMap = useAtomValue(masteryMapAtom)
+  const playlists = useAtomValue(playlistsAtom)
+  const canRename = isUploadedSongId(songMeta.id) || songMeta.source === 'recording'
+
+  useEffect(() => {
+    setIsRenamingTitle(false)
+    setDraftTitle(songMeta.title)
+  }, [songMeta.id, songMeta.title])
+
+  async function commitRename() {
+    const trimmed = draftTitle.trim()
+    if (trimmed) {
+      if (songMeta.source === 'recording') {
+        await renameRecording(songMeta.id, trimmed)
+      } else if (isUploadedSongId(songMeta.id)) {
+        await renameUploadedSong(songMeta.id, trimmed)
+      }
+    }
+    setIsRenamingTitle(false)
+  }
+
+  async function handleCreatePlaylistForSong() {
+    const trimmed = newPlaylistName.trim()
+    if (!trimmed) return
+    await createPlaylist(trimmed, [songMeta.id])
+    setNewPlaylistName('')
+    setIsAddingPlaylist(false)
+  }
 
   const { data: song } = useSong(songMeta.id, songMeta.source)
 
@@ -65,10 +102,63 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
   return (
     <div className="flex h-full flex-col overflow-y-auto rounded-lg border border-sr-line bg-sr-surface p-4 text-sr-ink">
       {/* Header */}
-      <div className="mb-3 flex flex-col gap-1">
-        <h3 className="truncate text-base font-semibold text-sr-ink" title={songMeta.title}>
-          {songMeta.title}
-        </h3>
+      <div className="mb-3 flex flex-col gap-1 pr-9">
+        {isRenamingTitle ? (
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void commitRename()
+            }}
+          >
+            <input
+              type="text"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              autoFocus
+              aria-label="Song title"
+              className="min-w-0 flex-1 rounded-lg border border-sr-line bg-sr-surface-2 px-2.5 py-1 text-sm font-semibold text-sr-ink outline-none focus:border-sr-accent"
+            />
+            <button
+              type="submit"
+              aria-label="Save name"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-sr-ink text-sr-surface"
+            >
+              <Check className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Cancel rename"
+              onClick={() => {
+                setIsRenamingTitle(false)
+                setDraftTitle(songMeta.title)
+              }}
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-sr-line bg-sr-surface-2 text-sr-ink-2"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <h3 className="truncate text-base font-semibold text-sr-ink" title={songMeta.title}>
+              {songMeta.title}
+            </h3>
+            {canRename && (
+              <button
+                type="button"
+                aria-label="Rename song"
+                title="Rename"
+                onClick={() => {
+                  setDraftTitle(songMeta.title)
+                  setIsRenamingTitle(true)
+                }}
+                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-sr-ink-3 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sr-ink-2">
           <span>Key: <strong className="font-medium text-sr-ink">{keySig}</strong></span>
           <span>Time: <strong className="font-medium text-sr-ink">{timeSig}</strong></span>
@@ -135,6 +225,73 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
           <Target className="h-3.5 w-3.5" />
           Practice
         </button>
+      </div>
+
+      {/* Playlists Assignment */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-sr-ink-3">Playlists:</span>
+        {playlists.map((pl) => {
+          const active = pl.songIds.includes(songMeta.id)
+          return (
+            <button
+              key={pl.id}
+              type="button"
+              onClick={() => void toggleSongInPlaylist(pl.id, songMeta.id)}
+              className={clsx(
+                'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition',
+                active
+                  ? 'border-sr-accent/50 bg-sr-accent/15 text-sr-accent'
+                  : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink',
+              )}
+            >
+              {active && <Check className="h-2.5 w-2.5" />}
+              <span>{pl.name}</span>
+            </button>
+          )
+        })}
+        {isAddingPlaylist ? (
+          <form
+            className="inline-flex items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void handleCreatePlaylistForSong()
+            }}
+          >
+            <input
+              type="text"
+              value={newPlaylistName}
+              onChange={(e) => setNewPlaylistName(e.target.value)}
+              placeholder="Name..."
+              autoFocus
+              className="w-24 rounded-full border border-sr-line bg-sr-surface-2 px-2.5 py-0.5 text-[11px] text-sr-ink outline-none focus:border-sr-accent"
+            />
+            <button
+              type="submit"
+              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+            >
+              <Check className="h-2.5 w-2.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsAddingPlaylist(false)
+                setNewPlaylistName('')
+              }}
+              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface-2 text-sr-ink-2"
+            >
+              <X className="h-2.5 w-2.5" />
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsAddingPlaylist(true)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-sr-line-2 px-2 py-0.5 text-[11px] text-sr-ink-2 transition hover:border-sr-ink hover:text-sr-ink"
+          >
+            <Plus className="h-2.5 w-2.5" />
+            <span>New</span>
+          </button>
+        )}
       </div>
 
       {/* Bar Mastery Progress Section */}
