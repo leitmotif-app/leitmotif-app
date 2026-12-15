@@ -29,6 +29,7 @@ import {
   transposeMidi,
 } from '../theory'
 import { GivenState } from './canvas-renderer'
+import { computeTrackDominantClefs } from './score-model'
 import { CanvasItem, getItemsInView, Viewport } from './utils'
 
 const TEXT_FONT = 'Arial'
@@ -45,10 +46,15 @@ function getViewport(state: Readonly<GivenState>): Viewport {
 
 type State = GivenState & {
   viewport: Viewport
+  trackClefs: Map<number, Clef | 'split'>
 }
 
-function deriveState(state: GivenState) {
-  return { ...state, viewport: getViewport(state) }
+function deriveState(state: GivenState): State {
+  return {
+    ...state,
+    viewport: getViewport(state),
+    trackClefs: computeTrackDominantClefs(state.song?.notes ?? [], state.transpose),
+  }
 }
 
 // Optimization ideas:
@@ -232,10 +238,16 @@ function getLearnSongColorPrefix(
   return getNoteColor(coloredNotes, step)
 }
 
+function getTrackClef(state: State, note: SongNote): Clef {
+  const mode = state.trackClefs.get(note.track)
+  if (mode === 'treble' || mode === 'bass') return mode
+  return getTransposedMidi(state, note) >= 60 ? 'treble' : 'bass'
+}
+
 function renderLedgerLines(state: State, note: SongNote): void {
   const { ctx, pps, keySignature } = state
   const posX = getItemStartEnd(state, note).start
-  const staff = state.hands?.[note.track].hand === 'right' ? 'treble' : 'bass'
+  const staff = getTrackClef(state, note)
   const staffTopY = staff === 'treble' ? getTrebleStaffTopY(state) : getBassStaffTopY(state)
   const playNotesLineX = getPlayNotesLineX(state)
   let canvasX = posX + playNotesLineX + PLAY_NOTES_WIDTH / 2
@@ -269,7 +281,7 @@ function renderSheetNote(state: State, note: SongNote): void {
   const length = Math.round(pps * note.duration)
   const posX = getItemStartEnd(state, note).start
   const color = sheetNoteColor(posX, length)
-  const staff = state.hands?.[note.track].hand === 'right' ? 'treble' : 'bass'
+  const staff = getTrackClef(state, note)
   const staffTopY = staff === 'treble' ? getTrebleStaffTopY(state) : getBassStaffTopY(state)
   const playNotesLineX = getPlayNotesLineX(state)
   let canvasX = posX + playNotesLineX + PLAY_NOTES_WIDTH / 2
@@ -351,7 +363,7 @@ function renderMidiPressedKeys(state: State, inRange: (SongNote | SongMeasure)[]
       (n) => n.type === 'note' && getTransposedMidi(state, n) === +note,
     ) as SongNote | undefined
     if (inRangeNote) {
-      staff = state.hands?.[inRangeNote.track].hand === 'right' ? 'treble' : 'bass'
+      staff = getTrackClef(state, inRangeNote)
     }
 
     if (state.game && isHitNote(state.player, inRangeNote)) {

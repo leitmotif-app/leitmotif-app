@@ -118,9 +118,14 @@ function getFallingNoteItemsInView<T>(state: State): CanvasItem[] {
   return getItemsInView(state, startPred, endPred)
 }
 
+function isLightTheme(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+}
+
 export function renderFallingVis(givenState: GivenState): void {
   const state: State = deriveState(givenState)
-  state.ctx.fillStyle = '#0f1014' // background color
+  const light = isLightTheme()
+  state.ctx.fillStyle = light ? '#f4f2ed' : '#12141b' // adaptive background color
   state.ctx.fillRect(0, 0, state.windowWidth, state.height)
 
   const items = getFallingNoteItemsInView(state)
@@ -212,10 +217,11 @@ function renderRange(state: State) {
 
 function renderGreyBar(state: State) {
   const { pianoTopY, redFeltHeight, greyBarHeight, ctx } = state
+  const light = isLightTheme()
 
   ctx.save()
-  ctx.fillStyle = '#1b1d25'
-  ctx.strokeStyle = '#0c0d12'
+  ctx.fillStyle = light ? '#e5e1d8' : '#1b1d25'
+  ctx.strokeStyle = light ? '#d4cfc4' : '#0c0d12'
   const greyBarY = pianoTopY - redFeltHeight - greyBarHeight
   ctx.fillRect(0, greyBarY + 0.2, state.windowWidth, greyBarHeight)
   ctx.strokeRect(0, greyBarY, state.windowWidth, greyBarHeight)
@@ -224,16 +230,17 @@ function renderGreyBar(state: State) {
 
 function renderOctaveRuler(state: State) {
   const { ctx } = state
+  const light = isLightTheme()
   ctx.save()
-  ctx.lineWidth = 2
+  ctx.lineWidth = 1.5
   for (let [midiNote, { left }] of Object.entries(state.pianoMeasurements.lanes)) {
     const key = getKey(+midiNote)
     if (key === 'C') {
-      ctx.strokeStyle = colors.octaveLine
+      ctx.strokeStyle = light ? 'rgba(0, 0, 0, 0.14)' : colors.octaveLine
       line(ctx, left - 2, 0, left, state.height)
     }
     if (key === 'F') {
-      ctx.strokeStyle = colors.measure
+      ctx.strokeStyle = light ? 'rgba(0, 0, 0, 0.06)' : colors.measure
       line(ctx, left - 2, 0, left, state.height)
     }
   }
@@ -289,14 +296,15 @@ function getTransposedMidi(state: GivenState, note: SongNote) {
 
 function renderMeasure(measure: SongMeasure, state: State): void {
   const { ctx, windowWidth: width } = state
+  const light = isLightTheme()
   ctx.save()
   const posY = getItemStartEnd(measure, state).start - (state.height - state.noteHitY)
 
-  ctx.strokeStyle = ctx.fillStyle = colors.measure
+  ctx.strokeStyle = ctx.fillStyle = light ? 'rgba(0, 0, 0, 0.08)' : colors.measure
   ctx.lineWidth = 2
   line(ctx, 0, posY, width, posY)
-  ctx.strokeStyle = 'rgb(130,130,130)'
-  ctx.fillStyle = 'rgb(130,130,130)'
+  ctx.strokeStyle = light ? 'rgba(0, 0, 0, 0.35)' : 'rgb(130,130,130)'
+  ctx.fillStyle = light ? 'rgba(0, 0, 0, 0.35)' : 'rgb(130,130,130)'
   ctx.font = `16px ${TEXT_FONT}`
   ctx.fillText(measure.number.toString(), width / 100, Math.floor(posY - 5))
   ctx.restore()

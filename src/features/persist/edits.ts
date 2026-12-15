@@ -7,6 +7,7 @@ export type NoteEdit = {
   midiNote?: number
   track?: number
   deleted?: boolean
+  finger?: 1 | 2 | 3 | 4 | 5 | null
 }
 
 export type SongEdits = Record<number, NoteEdit>
@@ -32,6 +33,7 @@ export function applySongEdits(song: Song, edits: SongEdits | undefined): Song {
         midiNote:
           edit.midiNote !== undefined ? Math.max(21, Math.min(108, edit.midiNote)) : note.midiNote,
         track: edit.track !== undefined ? edit.track : note.track,
+        finger: edit.finger !== undefined ? (edit.finger ?? undefined) : note.finger,
       }
     })
     .filter((n): n is NonNullable<typeof n> => n !== null)

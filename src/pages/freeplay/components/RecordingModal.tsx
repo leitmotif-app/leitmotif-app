@@ -1,6 +1,7 @@
 import { Modal } from '@/components'
 import { renderMidiToMp3 } from '@/features/audio/render-midi'
 import { SongScrubBar, useSongScrubTimes } from '@/features/controls'
+import { renameRecording, saveRecording } from '@/features/persist'
 import { usePlayer } from '@/features/player'
 import { SongPreview } from '@/features/SongPreview/SongPreview'
 import { loadInstrument, soundfonts } from '@/features/synth/loadInstrument'
@@ -8,22 +9,14 @@ import { InstrumentName } from '@/features/synth/types'
 import { useEventListener, usePlayerState } from '@/hooks'
 import { Download, Loader, Share } from '@/icons'
 import { SongSource } from '@/types'
-import { base64ToBytes, formatInstrumentName } from '@/utils'
+import { base64ToBytes, bytesToBase64, formatInstrumentName } from '@/utils'
 import { useAtomValue } from 'jotai'
-import { Pause, Play } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { BookmarkPlus, Check, ExternalLink, Pause, Play } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from 'react-aria-components'
+import { useNavigate } from 'react-router'
 
-// A function to copy a string to the clipboard
-function copyToClipboard(text: string) {
-  navigator.clipboard?.writeText(text)
-}
-
-function downloadBase64Midi(midiBase64: string) {
-  const midiBytes: Uint8Array = base64ToBytes(midiBase64)
-  const midiBlob = new Blob([midiBytes as BlobPart], { type: 'audio/midi' })
-  downloadBlob(midiBlob, 'recording.mid')
-}
+const MAX_SHARE_URL_LENGTH = 4000
 
 function downloadBlob(blob: Blob, filename: string) {
   const downloadLink = document.createElement('a')
@@ -33,30 +26,86 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(downloadLink.href)
 }
 
+function sanitizeFileName(name: string): string {
+  const trimmed = name.trim().replace(/[<>:"/\\|?*]+/g, '')
+  return trimmed || 'recording'
+}
+
 type ModalProps = {
   show: boolean
   onClose: () => void
   songMeta?: { source: SongSource; id: string }
+  midiBytes?: Uint8Array
   instrument?: InstrumentName
+  existingRecordingId?: string
+  initialTitle?: string
 }
+
 export default function SongPreviewModal({
   show = true,
   onClose = () => {},
   songMeta = undefined,
+  midiBytes,
   instrument,
+  existingRecordingId,
+  initialTitle,
 }: ModalProps) {
+  const navigate = useNavigate()
   const { id, source } = songMeta ?? {}
   const player = usePlayer()
   const playerState = usePlayerState()
   const { currentTime, duration } = useSongScrubTimes()
   const song = useAtomValue(player.song)
+
+  const [title, setTitle] = useState('My Recording')
+  const [savedSongId, setSavedSongId] = useState<string | null>(null)
+  const [savedTitle, setSavedTitle] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'too-long'>('idle')
   const [isMp3Rendering, setIsMp3Rendering] = useState(false)
   const [isSoundfontLoading, setIsSoundfontLoading] = useState(false)
   const [isSoundfontReady, setIsSoundfontReady] = useState(false)
+
   const noteCount = song?.notes.length
   const previewInstrument = player.synths?.[0]?.getInstrument?.()
-  const instrumentLabel = previewInstrument ? formatInstrumentName(previewInstrument) : '--'
-  const noteCountLabel = noteCount === undefined ? '--' : noteCount.toLocaleString()
+  const instrumentLabel = previewInstrument ? formatInstrumentName(previewInstrument) : '-'
+  const noteCountLabel = noteCount === undefined ? '-' : noteCount.toLocaleString()
+
+  const rawBytes = useMemo(() => {
+    if (midiBytes && midiBytes.length > 0) return midiBytes
+    if (id && source === 'base64') return base64ToBytes(id)
+    return null
+  }, [midiBytes, id, source])
+
+  const shareUrl = useMemo(() => {
+    if (typeof window === 'undefined') return ''
+    if (id && source === 'base64') {
+      return `${window.location.origin}/play/?source=base64&id=${encodeURIComponent(id)}`
+    }
+    if (rawBytes && rawBytes.length <= 2900) {
+      return `${window.location.origin}/play/?source=base64&id=${encodeURIComponent(bytesToBase64(rawBytes))}`
+    }
+    return ''
+  }, [id, source, rawBytes])
+
+  const shareUrlTooLong = !shareUrl || shareUrl.length > MAX_SHARE_URL_LENGTH
+
+  useEffect(() => {
+    if (!show) return
+    if (existingRecordingId && initialTitle) {
+      setTitle(initialTitle)
+      setSavedSongId(existingRecordingId)
+      setSavedTitle(initialTitle)
+    } else {
+      const now = new Date()
+      const hh = String(now.getHours()).padStart(2, '0')
+      const mm = String(now.getMinutes()).padStart(2, '0')
+      setTitle(`Recording ${hh}-${mm}`)
+      setSavedSongId(null)
+      setSavedTitle(null)
+    }
+    setShareState('idle')
+  }, [show, existingRecordingId, initialTitle])
 
   useEffect(() => {
     if (!show || !instrument) {
@@ -88,9 +137,11 @@ export default function SongPreviewModal({
 
   useEventListener<KeyboardEvent>('keydown', (event) => {
     if (!show) return
-
+    const tag = (event.target as HTMLElement | null)?.tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return
     if (event.key === ' ') {
       event.preventDefault()
+      player.toggle()
     }
   })
 
@@ -99,39 +150,88 @@ export default function SongPreviewModal({
     return onClose()
   }
 
+  async function saveOrRenameReplay(openInPlayer = false) {
+    if (!rawBytes || isSaving) return
+    setIsSaving(true)
+    const nextTitle = title.trim() || 'Recording'
+    try {
+      let targetId = savedSongId
+      if (targetId) {
+        if (nextTitle !== savedTitle) {
+          await renameRecording(targetId, nextTitle)
+          setSavedTitle(nextTitle)
+        }
+      } else {
+        const saved = await saveRecording({
+          title: nextTitle,
+          bytes: rawBytes,
+          instrument: instrument ?? 'acoustic_grand_piano',
+        })
+        targetId = saved.id
+        setSavedSongId(saved.id)
+        setSavedTitle(saved.title)
+      }
+
+      if (openInPlayer && targetId) {
+        player.stop()
+        onClose()
+        navigate(`/play?id=${encodeURIComponent(targetId)}&source=recording`)
+      }
+    } catch (err) {
+      console.error('Failed to save recording', err)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   if (!show || !id || !source) {
     return null
   }
+
+  const safeName = sanitizeFileName(title)
+  const normalizedTitle = title.trim() || 'Recording'
+  const isUpToDate = !!savedSongId && savedTitle === normalizedTitle
 
   return (
     <Modal
       show={show && !!id}
       onClose={handleClose}
-      className="overflow-hidden rounded-2xl bg-transparent p-0"
-      modalClassName="max-w-[1100px] w-[min(96vw,1100px)]"
+      className="overflow-hidden rounded-[26px] border border-sr-line bg-sr-surface p-0 text-sr-ink shadow-2xl"
+      modalClassName="max-w-[1060px] w-[min(96vw,1060px)]"
     >
-      <div className="flex h-[min(90vh,700px)] w-full bg-white text-left">
+      <div className="flex h-[min(90vh,680px)] w-full flex-col bg-sr-surface text-left md:flex-row">
         <div
-          className="relative flex-1 overflow-hidden bg-[#21242b]"
+          className="relative min-h-[240px] flex-1 cursor-pointer overflow-hidden bg-[#16181f]"
           onClick={() => player.toggle()}
         >
           {!playerState.canPlay && (
             <div className="absolute inset-0 z-10 grid place-items-center bg-black/40">
-              <Loader width={48} height={48} className="animate-spin text-white" />
+              <Loader width={42} height={42} className="animate-spin text-white" />
             </div>
           )}
           {id && source && <SongPreview songId={id} source={source} />}
         </div>
-        <div className="flex w-[420px] flex-col border-l border-gray-200 bg-white">
-          <div className="px-6 pt-6 pb-3">
-            <span className="text-xl font-semibold text-gray-900">Preview your recording</span>
+
+        <div className="flex w-full flex-col border-t border-sr-line bg-sr-surface-2 md:w-[400px] md:border-t-0 md:border-l">
+          <div className="px-6 pt-6 pb-4">
+            <span className="text-[11px] font-medium tracking-wide text-sr-ink-3 uppercase">
+              Free Play Recording
+            </span>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-label="Recording title"
+              placeholder="Recording name"
+              className="mt-1.5 w-full rounded-xl border border-sr-line bg-sr-surface px-3 py-2 text-base font-semibold text-sr-ink outline-none focus:border-sr-accent"
+            />
           </div>
-          <div className="px-6 pb-6">
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <div className="grid grid-cols-[auto_1fr_1fr] grid-rows-[8px_auto_auto] items-center gap-x-3">
-                <div className="col-span-3 row-start-1" />
+
+          <div className="px-6 pb-4">
+            <div className="rounded-2xl border border-sr-line bg-sr-surface p-3">
+              <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1">
                 <Button
-                  className="col-start-1 row-start-2 flex h-8 w-8 items-center justify-center rounded-full text-gray-600 transition hover:bg-gray-200/60 hover:text-violet-600"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-sr-surface-2 text-sr-ink transition hover:bg-sr-surface-3"
                   onPress={() => player.toggle()}
                   aria-label={playerState.playing ? 'Pause preview' : 'Play preview'}
                 >
@@ -141,85 +241,131 @@ export default function SongPreviewModal({
                     <Play className="h-4 w-4" />
                   )}
                 </Button>
-                <div className="col-span-2 col-start-2 row-start-2 flex h-8 items-center">
-                  <SongScrubBar height={8} className="w-full" trackClassName="bg-gray-200" />
-                </div>
-                <div className="col-span-2 col-start-2 row-start-3 flex items-center justify-between font-mono text-[10px] text-gray-500">
-                  <span>{currentTime}</span>
-                  <span>{duration}</span>
+                <div className="flex flex-col gap-1">
+                  <SongScrubBar height={7} className="w-full" trackClassName="bg-sr-surface-3" />
+                  <div className="flex items-center justify-between font-mono text-[10px] text-sr-ink-2">
+                    <span>{currentTime}</span>
+                    <span>{duration}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-          <div className="flex-1 px-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-1.5 shadow-sm">
-                <span className="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">
-                  Total Notes
-                </span>
-                <span className="text-sm font-semibold text-gray-900">{noteCountLabel}</span>
-              </div>
-              <div className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-1.5 shadow-sm">
-                <span className="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">
-                  Instrument
-                </span>
-                <span className="text-sm font-semibold text-gray-900">{instrumentLabel}</span>
-              </div>
+
+          <div className="flex flex-wrap gap-2 px-6">
+            <div className="rounded-xl border border-sr-line bg-sr-surface px-3 py-1.5">
+              <span className="block text-[10px] font-medium text-sr-ink-3">Notes</span>
+              <span className="font-mono text-xs font-semibold text-sr-ink">{noteCountLabel}</span>
             </div>
+            <div className="rounded-xl border border-sr-line bg-sr-surface px-3 py-1.5">
+              <span className="block text-[10px] font-medium text-sr-ink-3">Sound</span>
+              <span className="text-xs font-semibold text-sr-ink">{instrumentLabel}</span>
+            </div>
+            {rawBytes && (
+              <div className="rounded-xl border border-sr-line bg-sr-surface px-3 py-1.5">
+                <span className="block text-[10px] font-medium text-sr-ink-3">Size</span>
+                <span className="font-mono text-xs font-semibold text-sr-ink">
+                  {(rawBytes.length / 1024).toFixed(1)} KB
+                </span>
+              </div>
+            )}
           </div>
-          <div className="mt-auto border-t border-gray-100 px-6 py-6">
-            <div className="flex w-full gap-3">
+
+          <div className="mt-auto flex flex-col gap-2.5 border-t border-sr-line px-6 py-5">
+            {/* Unlimited-length local replay actions */}
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-violet-300 bg-white text-sm font-semibold text-violet-700 transition hover:bg-violet-50 active:bg-violet-100"
+                isDisabled={!rawBytes || isSaving || isUpToDate}
+                onPress={() => void saveOrRenameReplay(false)}
+                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-sr-surface text-xs font-semibold text-sr-ink transition hover:bg-sr-surface-3 disabled:opacity-50"
+              >
+                {isUpToDate ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    <span>Saved</span>
+                  </>
+                ) : (
+                  <>
+                    <BookmarkPlus className="h-3.5 w-3.5" />
+                    <span>{isSaving ? 'Saving...' : savedSongId ? 'Save Name' : 'Save Replay'}</span>
+                  </>
+                )}
+              </Button>
+
+              <Button
+                isDisabled={!rawBytes || isSaving}
+                onPress={() => void saveOrRenameReplay(true)}
+                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-sr-ink text-xs font-semibold text-sr-surface transition hover:opacity-90 disabled:opacity-50"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Open in Player</span>
+              </Button>
+            </div>
+
+            {/* Downloads & Share */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button
+                isDisabled={!rawBytes}
                 onPress={() => {
-                  const origin = window.location.origin
-                  const url = `${origin}/play/?source=base64&id=${encodeURIComponent(id)}`
-                  copyToClipboard(url)
+                  if (!rawBytes) return
+                  const blob = new Blob([rawBytes as BlobPart], { type: 'audio/midi' })
+                  downloadBlob(blob, `${safeName}.mid`)
                 }}
+                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-sr-surface text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3 disabled:opacity-50"
               >
-                <Share />
-                Copy Share URL
+                <Download className="h-3.5 w-3.5" />
+                <span>MIDI</span>
               </Button>
+
               <Button
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-violet-600 text-sm font-semibold text-white shadow-md transition hover:bg-violet-500 active:bg-violet-700"
-                onPress={() => downloadBase64Midi(id)}
-              >
-                <Download />
-                Download MIDI
-              </Button>
-            </div>
-            <div className="mt-3 flex w-full">
-              <Button
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:bg-gray-50 active:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
-                isDisabled={
-                  !instrument || isMp3Rendering || isSoundfontLoading || !isSoundfontReady
-                }
+                isDisabled={!rawBytes || !instrument || isMp3Rendering || isSoundfontLoading || !isSoundfontReady}
                 onPress={async () => {
-                  if (!instrument) return
+                  if (!rawBytes || !instrument) return
                   setIsMp3Rendering(true)
                   try {
-                    const midiBytes = base64ToBytes(id)
-                    const mp3Blob = await renderMidiToMp3(midiBytes, instrument)
-                    downloadBlob(mp3Blob, 'recording.mp3')
+                    const mp3Blob = await renderMidiToMp3(rawBytes, instrument)
+                    downloadBlob(mp3Blob, `${safeName}.mp3`)
                   } catch (error) {
                     console.error('Failed to render MP3', error)
                   } finally {
                     setIsMp3Rendering(false)
                   }
                 }}
+                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-sr-surface text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3 disabled:opacity-50"
               >
                 {isMp3Rendering || isSoundfontLoading ? (
-                  <Loader width={16} height={16} className="animate-spin" />
+                  <Loader width={14} height={14} className="animate-spin" />
                 ) : (
-                  <Download />
+                  <Download className="h-3.5 w-3.5" />
                 )}
-                {isSoundfontLoading
-                  ? 'Loading Soundfont'
-                  : isMp3Rendering
-                    ? 'Rendering MP3'
-                    : 'Download MP3'}
+                <span>
+                  {isSoundfontLoading ? 'Loading...' : isMp3Rendering ? 'Rendering...' : 'MP3'}
+                </span>
               </Button>
             </div>
+
+            <Button
+              isDisabled={shareUrlTooLong}
+              onPress={() => {
+                if (shareUrlTooLong || !shareUrl) {
+                  setShareState('too-long')
+                  return
+                }
+                navigator.clipboard?.writeText(shareUrl)
+                setShareState('copied')
+                window.setTimeout(() => setShareState('idle'), 2000)
+              }}
+              className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-transparent text-xs font-medium text-sr-ink-2 transition hover:border-sr-line-2 hover:text-sr-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Share className="h-3.5 w-3.5" />
+              <span>
+                {shareUrlTooLong
+                  ? 'Too long for URL (save Replay or download instead)'
+                  : shareState === 'copied'
+                    ? 'Link copied!'
+                    : 'Copy Share Link'}
+              </span>
+            </Button>
           </div>
         </div>
       </div>

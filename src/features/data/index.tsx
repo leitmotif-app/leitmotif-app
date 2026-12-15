@@ -1,4 +1,5 @@
 import { parseMidi, parseSongFile } from '@/features/parsers'
+import { getRecordingById } from '@/features/persist/recordings'
 import { Song, SongSource } from '@/types'
 import { base64ToBytes } from '@/utils'
 import type { SWRResponse } from 'swr'
@@ -18,12 +19,18 @@ function getBase64Song(data: string): Song {
   return parseMidi(binaryMidi)
 }
 
-async function fetchSong(id: string, source: SongSource): Promise<Song> {
+export async function fetchSong(id: string, source: SongSource): Promise<Song> {
   if (source === 'builtin') {
     const url = getBuiltinSongUrl(id)
     return fetch(url).then((res) => handleSong(id, res))
   } else if (source === 'base64') {
     return getBase64Song(id)
+  } else if (source === 'recording') {
+    const rec = await getRecordingById(id)
+    if (!rec) {
+      throw new Error(`Could not find recording ${id}`)
+    }
+    return parseMidi(rec.bytes)
   } else if (source === 'local') {
     await persistence.initialize()
 

@@ -3,7 +3,9 @@ export {
   getPersistedSongSettings,
   setPersistedSongSettings,
   addFolder,
+  deleteUploadedSong,
   importMusicFiles,
+  isUploadedSongId,
   removeFolder,
   localDirsAtom,
   localSongsAtom,
@@ -33,3 +35,12 @@ export {
   songEditsMapAtom,
 } from './edits'
 export type { NoteEdit, SongEdits } from './edits'
+export {
+  deleteRecording,
+  getRecordingById,
+  loadRecordings,
+  recordingsAtom,
+  renameRecording,
+  saveRecording,
+} from './recordings'
+export type { StoredRecording } from './recordings'

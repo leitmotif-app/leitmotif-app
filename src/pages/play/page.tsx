@@ -676,6 +676,34 @@ export default function PlaySongPage() {
                   >
                     +Oct
                   </button>
+                  <div className="h-4 w-px bg-sr-line" />
+                  <span className="text-sr-ink-2">Finger:</span>
+                  {([1, 2, 3, 4, 5] as const).map((f) => {
+                    const isCurrent = selectedNote.finger === f
+                    return (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={async () => {
+                          const nextFinger = isCurrent ? null : f
+                          await saveSongNoteEdit(id, selectedNote.noteIndex, { finger: nextFinger })
+                          setSelectedNote({
+                            ...selectedNote,
+                            finger: nextFinger ?? undefined,
+                          })
+                        }}
+                        className={clsx(
+                          'cursor-pointer rounded border px-1.5 py-0.5 font-mono font-semibold transition',
+                          isCurrent
+                            ? 'border-sr-accent bg-sr-accent/20 text-sr-accent'
+                            : 'border-sr-line-2 hover:bg-sr-surface-2',
+                        )}
+                      >
+                        {f}
+                      </button>
+                    )
+                  })}
+                  <div className="h-4 w-px bg-sr-line" />
                   <button
                     type="button"
                     onClick={async () => {

@@ -43,11 +43,11 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
   const summary = computeSongMasterySummary(songMastery, totalBars, selectedHand)
   const barNumbers = Array.from({ length: totalBars }, (_, i) => i + 1)
 
-  const keySig = song?.keySignature ?? '—'
+  const keySig = song?.keySignature ?? '-'
   const timeSig = song?.timeSignature
     ? `${song.timeSignature.numerator}/${song.timeSignature.denominator}`
     : '4/4'
-  const bpm = song?.bpms?.[0]?.bpm ? `${Math.round(song.bpms[0].bpm)} BPM` : '—'
+  const bpm = song?.bpms?.[0]?.bpm ? `${Math.round(song.bpms[0].bpm)} BPM` : '-'
   const trackCount = song ? Object.keys(song.tracks).length : 0
   const noteCount = song?.notes.length ?? 0
 
@@ -222,7 +222,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
                     {barNumbers.map((barNum) => {
                       const rec = songMastery?.bars[barNum]
                       const fmt = (h: PracticeHand) =>
-                        rec?.[h] ? `${rec[h]!.bestAccuracy}% @ ${rec[h]!.bestTempo}%` : '—'
+                        rec?.[h] ? `${rec[h]!.bestAccuracy}% @ ${rec[h]!.bestTempo}%` : '-'
                       return (
                         <tr key={barNum} className="text-sr-ink">
                           <td className="px-2 py-1 text-sr-ink-2">{barNum}</td>

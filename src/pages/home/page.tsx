@@ -1,88 +1,45 @@
 import { AppBar, MarketingFooter } from '@/components'
 import { useSongManifest } from '@/features/data/library'
 import { SUPPORTED_SONG_EXTENSIONS } from '@/features/parsers'
-import {
-  importMusicFiles,
-  loadAllSongMastery,
-  masteryMapAtom,
-} from '@/features/persist'
-import clsx from 'clsx'
-import { useAtomValue } from 'jotai'
-import {
-  Ear,
-  FileMusic,
-  Keyboard,
-  Library,
-  Music2,
-  Target,
-  Upload,
-} from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { importMusicFiles } from '@/features/persist'
+import { Calendar, Gamepad2, Gauge, Keyboard, Library, Timer, Upload } from 'lucide-react'
+import { PointerEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { BentoCardDeck } from './BentoCardDeck'
-import { FeaturedSongsPreview } from './FeaturedSongsPreview'
 import { MiniPlayableKeys } from './MiniPlayableKeys'
 
-const FORMAT_DETAILS: Array<{ ext: string; label: string; desc: string }> = [
-  { ext: '.mid', label: 'MIDI', desc: 'Standard piano MIDI with CC64 sustain.' },
-  { ext: '.musicxml', label: 'MusicXML', desc: 'Grand-staff scores, ties & pedal marks.' },
-  { ext: '.mxl', label: 'MXL', desc: 'Compressed MusicXML archives.' },
-  { ext: '.abc', label: 'ABC', desc: 'Text-based melody & multi-voice notation.' },
-  { ext: '.ly', label: 'LilyPond', desc: 'Relative-pitch & dual-staff .ly scores.' },
-]
+function updateCardSpotlight(e: PointerEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`)
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`)
+}
 
-const DEMO_MASTERY_CELLS = [
-  true, true, true, true,
-  true, true, false, true,
-  true, false, false, true,
-  true, true, false, false,
-]
+const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+
+function formatPitch(midi: number): string {
+  const oct = Math.floor(midi / 12) - 1
+  return `${NOTE_NAMES[((midi % 12) + 12) % 12]}${oct}`
+}
 
 export default function HomePage() {
   const navigate = useNavigate()
   const songs = useSongManifest()
-  const masteryMap = useAtomValue(masteryMapAtom)
-  const [selectedFormatIdx, setSelectedFormatIdx] = useState(0)
-  const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const [keyMidis, setKeyMidis] = useState<number[]>([])
+  const [gamesHovered, setGamesHovered] = useState(false)
+  const [demoBpm, setDemoBpm] = useState(72)
 
   useEffect(() => {
-    loadAllSongMastery()
-  }, [])
-
-  const masteryOverview = useMemo(() => {
-    const entries = Object.values(masteryMap)
-    let mastered = 0
-    let attempted = 0
-    const cells: Array<'mastered' | 'attempted' | 'empty'> = []
-    for (const song of entries) {
-      for (const bar of Object.values(song.bars)) {
-        const stat = bar.both ?? bar.right ?? bar.left
-        if (stat?.mastered) {
-          mastered++
-          cells.push('mastered')
-        } else if (stat && stat.attempts > 0) {
-          attempted++
-          cells.push('attempted')
-        }
-      }
+    if (!gamesHovered) {
+      setDemoBpm(72)
+      return
     }
-    if (cells.length === 0) {
-      return {
-        isDemo: true,
-        mastered: 10,
-        total: 16,
-        cells: DEMO_MASTERY_CELLS.map((m) => (m ? ('mastered' as const) : ('empty' as const))),
-      }
-    }
-    while (cells.length < 16) cells.push('empty')
-    return {
-      isDemo: false,
-      mastered,
-      total: mastered + attempted,
-      cells: cells.slice(0, 16),
-    }
-  }, [masteryMap])
+    const id = window.setInterval(() => {
+      setDemoBpm((b) => (b >= 96 ? 72 : b + 2))
+    }, 420)
+    return () => window.clearInterval(id)
+  }, [gamesHovered])
 
   const handleFiles = async (files: FileList | File[]) => {
     const imported = await importMusicFiles(files)
@@ -94,7 +51,27 @@ export default function HomePage() {
   return (
     <>
       <title>Leitmotif</title>
-      <div className="flex min-h-screen w-full flex-col bg-sr-surface text-sr-ink">
+      <div
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes('Files')) {
+            e.preventDefault()
+            setIsDraggingFile(true)
+          }
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) {
+            setIsDraggingFile(false)
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setIsDraggingFile(false)
+          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            void handleFiles(e.dataTransfer.files)
+          }
+        }}
+        className="lm-studio-bg relative flex min-h-screen w-full flex-col overflow-x-clip text-sr-ink"
+      >
         <AppBar />
 
         <input
@@ -105,102 +82,84 @@ export default function HomePage() {
           className="hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
-              handleFiles(e.target.files)
+              void handleFiles(e.target.files)
               e.target.value = ''
             }
           }}
         />
 
-        <main className="mx-auto flex w-full max-w-[980px] flex-1 flex-col px-6 pb-16">
-          {/* Compact Dialed.gg-style Editorial Intro */}
-          <section className="lm-fade-up flex flex-wrap items-baseline justify-between gap-3 pt-4 pb-6">
-            <h1 className="text-[18px] font-medium tracking-[-0.02em] text-sr-ink-2">
-              Piano practice, stripped to the essentials.
+        {/* Full-page Drop Overlay */}
+        {isDraggingFile && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-sr-surface/75 p-6 backdrop-blur-xl">
+            <div className="flex max-w-md flex-col items-center gap-3 rounded-[28px] border-2 border-dashed border-sr-accent bg-sr-surface-2 px-10 py-12 text-center shadow-2xl">
+              <Upload className="h-8 w-8 text-sr-accent" />
+              <p className="text-lg font-semibold text-sr-ink">Drop sheet music to open</p>
+              <p className="text-xs text-sr-ink-2">
+                Supports MIDI, MusicXML, MXL, ABC, and LilyPond files.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <main className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-6 pt-14 pb-20">
+          {/* Calm, Welcoming Hero */}
+          <section className="lm-fade-up mx-auto flex max-w-2xl flex-col items-center text-center">
+            <h1 className="text-4xl font-semibold tracking-[-0.035em] text-sr-ink sm:text-5xl">
+              Sit down and play.
             </h1>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="group inline-flex cursor-pointer items-center gap-1 text-[14px] font-medium text-sr-ink-2 transition hover:text-sr-ink"
-            >
-              <span>import a file</span>
-              <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
-            </button>
+            <p className="mt-3.5 max-w-lg text-[16px] leading-relaxed text-sr-ink-2">
+              Engraved sheet music, expressive free play, and focused rhythm &amp; reading games.
+              Built to feel effortless from the first note.
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                to="/songs"
+                className="lm-pill-cta inline-flex items-center gap-1.5 rounded-full bg-sr-ink px-5 py-2.5 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90 active:scale-95"
+              >
+                <span>Open Library</span>
+                <span className="lm-pill-arrow" aria-hidden="true">
+                  →
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2/85 px-4 py-2.5 text-xs font-medium text-sr-ink backdrop-blur-md transition hover:border-sr-line-2 hover:bg-sr-surface-3 active:scale-95"
+              >
+                <Upload className="h-3.5 w-3.5 text-sr-ink-2" />
+                <span>Import file</span>
+              </button>
+            </div>
           </section>
 
-          {/* Asymmetric Bento Grid */}
-          <section className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {/* ROW 1: Full-width Hero Score Stage Card */}
-            <div
-              className="lm-fade-up lm-card group relative col-span-1 grid grid-cols-1 overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] text-white shadow-xl md:col-span-3 lg:grid-cols-[minmax(0,320px)_1fr]"
-              style={{ animationDelay: '40ms' }}
-            >
-              {/* Subtle indigo corner ambient glow */}
-              <div
-                className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full opacity-25 blur-3xl"
-                style={{ background: 'radial-gradient(circle, #818cf8 0%, transparent 70%)' }}
-              />
-
-              <div className="relative z-10 flex flex-col justify-between p-7">
-                <div>
-                  <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-[13px] bg-[#818cf8] text-black shadow-md">
-                    <Music2 className="h-5 w-5" strokeWidth={2.2} />
-                  </div>
-                  <h2 className="text-[28px] leading-none font-semibold tracking-[-0.03em] text-white">
-                    score
-                  </h2>
-                  <p className="mt-3 text-[14px] leading-relaxed text-white/65">
-                    Engraved grand-staff sheet music, Sheet Hero, and Piano Roll, live with your
-                    MIDI keyboard.
-                  </p>
-                </div>
-
-                <div className="mt-7 flex flex-wrap items-center gap-2.5">
-                  <Link
-                    to="/play?id=ode-to-joy.mid&source=builtin"
-                    className="lm-pill-cta inline-flex items-center rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/90 active:scale-95"
-                  >
-                    <span>play score</span>
-                    <span className="lm-pill-arrow" aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
-                  <Link
-                    to="/songs"
-                    className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
-                  >
-                    library
-                  </Link>
-                </div>
-              </div>
-
-              <div className="relative z-10 p-4 lg:pl-0">
-                <FeaturedSongsPreview className="h-[340px] rounded-[16px] border-white/10 shadow-none" />
-              </div>
-            </div>
-
-            {/* ROW 2, COL 1: Library Card with Interactive 3D Card Deck */}
+          {/* 3 Interactive iOS Cards */}
+          <section className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {/* Library Card */}
             <Link
               to="/songs"
-              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
-              style={{ animationDelay: '100ms' }}
+              onPointerMove={updateCardSpotlight}
+              className="lm-fade-up lm-card lm-spotlight-card group relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-6 text-sr-ink"
+              style={{ animationDelay: '60ms' }}
             >
               <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#818cf8] text-black">
-                  <Library className="h-5 w-5" strokeWidth={2.2} />
+                <div className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#30b0c7] text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
+                  <Library className="h-5 w-5" strokeWidth={2.1} />
                 </div>
-                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-mono text-[11px] text-white/60">
+                <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
                   {songs.length} pieces
                 </span>
               </div>
-              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
-                library
-              </h3>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                Built-in repertoire and your imported local scores, ready to play or practice.
+              <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.025em] text-sr-ink">
+                Library
+              </h2>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-sr-ink-2">
+                Classical repertoire and your imported MIDI, MusicXML, ABC, and LilyPond scores.
               </p>
               <div className="mt-4">
-                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
-                  <span>browse</span>
+                <span className="inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface">
+                  <span>Browse</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
                   </span>
@@ -209,264 +168,124 @@ export default function HomePage() {
               <BentoCardDeck />
             </Link>
 
-            {/* ROW 2, COL 2: Free Play Card with Real Playable 1-Octave Piano */}
-            <Link
-              to="/freeplay"
-              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
-              style={{ animationDelay: '150ms' }}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#38bdf8] text-black">
-                  <Keyboard className="h-5 w-5" strokeWidth={2.2} />
-                </div>
-                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-white/60">
-                  try the keys
-                </span>
-              </div>
-              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
-                free play
-              </h3>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                Open canvas with live sustain pedal, 128 instruments, and instant MIDI recording.
-              </p>
-              <div className="mt-4">
-                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
-                  <span>play freely</span>
-                  <span className="lm-pill-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </span>
-              </div>
-              <MiniPlayableKeys />
-            </Link>
-
-            {/* ROW 2, COL 3: Sightread Game Card */}
-            <Link
-              to="/sightread"
-              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
-              style={{ animationDelay: '200ms' }}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#34d399] text-black">
-                  <Target className="h-5 w-5" strokeWidth={2.2} />
-                </div>
-                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-300">
-                  BPM &amp; range
-                </span>
-              </div>
-              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
-                sightread
-              </h3>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                Test your note reading speed with custom BPM and note ranges, live with MIDI or mic.
-              </p>
-              <div className="mt-4">
-                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
-                  <span>play sightread</span>
-                  <span className="lm-pill-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </span>
-              </div>
-
-              <div className="mt-auto rounded-2xl border border-white/10 bg-[#18181d] p-3.5">
-                <div className="flex items-center justify-between text-xs text-white/60">
-                  <span>Wait for note</span>
-                  <span className="font-mono text-emerald-400">ON</span>
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-white/60">
-                  <span>BPM</span>
-                  <span className="font-mono text-white">20 – 140</span>
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-white/60">
-                  <span>Range</span>
-                  <span className="font-mono text-white">C3 – C6</span>
-                </div>
-              </div>
-            </Link>
-
-            {/* ROW 2, COL 4: Speed / Mastery Training Card */}
-            <Link
-              to="/mastery"
-              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
-              style={{ animationDelay: '250ms' }}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#f472b6] text-black">
-                  <Target className="h-5 w-5" strokeWidth={2.2} />
-                </div>
-                <span className="rounded-full border border-pink-400/20 bg-pink-400/10 px-2.5 py-0.5 font-mono text-[11px] text-pink-300">
-                  Speed &amp; accuracy
-                </span>
-              </div>
-              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
-                mastery
-              </h3>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                Dedicated speed &amp; accuracy drills to build muscle memory and clean execution.
-              </p>
-              <div className="mt-4">
-                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
-                  <span>start drill</span>
-                  <span className="lm-pill-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </span>
-              </div>
-
-              <div className="mt-auto rounded-2xl border border-white/10 bg-[#18181d] p-3.5">
-                <div className="mb-2.5 flex items-baseline justify-between">
-                  <span className="font-mono text-xs font-semibold text-white">
-                    {masteryOverview.mastered} / {masteryOverview.total} bars
-                  </span>
-                  <span className="text-[10px] text-white/45">
-                    {masteryOverview.isDemo ? 'example' : 'your progress'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-8 gap-1.5">
-                  {masteryOverview.cells.map((status, idx) => (
-                    <div
-                      key={idx}
-                      className={clsx(
-                        'h-6 rounded-md transition-transform duration-200 group-hover:scale-[1.04]',
-                        status === 'mastered'
-                          ? 'bg-emerald-400/85'
-                          : status === 'attempted'
-                            ? 'bg-indigo-400/55'
-                            : 'bg-white/10',
-                      )}
-                    />
-                  ))}
-                </div>
-              </div>
-            </Link>
-
-            {/* ROW 2, COL 3: Guess the Note Card */}
-            <Link
-              to="/guess"
-              className="lm-fade-up lm-card group relative flex min-h-[390px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
-              style={{ animationDelay: '280ms' }}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#a78bfa] text-black">
-                  <Ear className="h-5 w-5" strokeWidth={2.2} />
-                </div>
-                <span className="rounded-full border border-violet-400/20 bg-violet-400/10 px-2.5 py-0.5 font-mono text-[11px] text-violet-300">
-                  Audio &amp; sight
-                </span>
-              </div>
-              <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
-                guess the note
-              </h3>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                Easy, medium, and hard note guessing with an Audio Only mode for perfect pitch.
-              </p>
-              <div className="mt-4">
-                <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black">
-                  <span>play</span>
-                  <span className="lm-pill-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </span>
-              </div>
-            </Link>
-
-            {/* ROW 3, COL 1: Interactive Formats Card */}
+            {/* Free Play Card (Multi-Key Interactive Keyboard) */}
             <div
-              className="lm-fade-up lm-card relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-white/10 bg-[#111114] p-6 text-white shadow-xl"
-              style={{ animationDelay: '250ms' }}
+              onPointerMove={updateCardSpotlight}
+              className="lm-fade-up lm-card lm-spotlight-card group relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-6 text-sr-ink"
+              style={{ animationDelay: '120ms' }}
             >
-              <div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#f59e0b] text-black">
-                  <FileMusic className="h-5 w-5" strokeWidth={2.2} />
-                </div>
-                <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em] text-white">
-                  formats
-                </h3>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
-                  {FORMAT_DETAILS[selectedFormatIdx].desc}
+              <div className="flex items-start justify-between">
+                <Link
+                  to="/freeplay"
+                  aria-label="Open Free Play"
+                  className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#007aff] text-white shadow-sm transition-transform duration-300 group-hover:scale-105"
+                >
+                  <Keyboard className="h-5 w-5" strokeWidth={2.1} />
+                </Link>
+                <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2 transition-colors">
+                  {keyMidis.length > 0
+                    ? keyMidis.slice(0, 4).map(formatPitch).join(' · ')
+                    : '128 sounds'}
+                </span>
+              </div>
+              <Link to="/freeplay" className="mt-5 block">
+                <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-sr-ink">
+                  Free Play
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-sr-ink-2">
+                  Open canvas with live sustain pedal, metronome, 128 instruments, and MIDI
+                  recording.
                 </p>
+              </Link>
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <Link
+                  to="/freeplay"
+                  className="lm-pill-cta inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface"
+                >
+                  <span>Play freely</span>
+                  <span className="lm-pill-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+                <span className="font-mono text-[10px] text-sr-ink-3">Keys A-K</span>
               </div>
-              <div className="mt-6 flex flex-wrap gap-1.5">
-                {FORMAT_DETAILS.map((f, idx) => (
-                  <button
-                    key={f.ext}
-                    type="button"
-                    onMouseEnter={() => setSelectedFormatIdx(idx)}
-                    onClick={() => setSelectedFormatIdx(idx)}
-                    className={clsx(
-                      'cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold transition',
-                      selectedFormatIdx === idx
-                        ? 'bg-white text-black shadow-sm'
-                        : 'border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white',
-                    )}
-                  >
-                    {f.ext}
-                  </button>
-                ))}
-              </div>
+              <MiniPlayableKeys onActiveNotesChange={setKeyMidis} />
             </div>
 
-            {/* ROW 3, COL 2-3: Drag-and-Drop Local-First Card (2-col span) */}
+            {/* Games Card (Individually Clickable Quick-Launch Rows + Live BPM Preview) */}
             <div
-              onDragOver={(e) => {
-                e.preventDefault()
-                setIsDragging(true)
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setIsDragging(false)
-                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                  handleFiles(e.dataTransfer.files)
-                }
-              }}
-              className={clsx(
-                'lm-fade-up lm-card group relative col-span-1 flex flex-col justify-between overflow-hidden rounded-[22px] border p-7 text-white shadow-xl md:col-span-2',
-                isDragging
-                  ? 'border-[#818cf8] bg-[#181826]'
-                  : 'border-white/10 bg-[#111114]',
-              )}
-              style={{ animationDelay: '300ms' }}
+              onPointerMove={updateCardSpotlight}
+              onMouseEnter={() => setGamesHovered(true)}
+              onMouseLeave={() => setGamesHovered(false)}
+              className="lm-fade-up lm-card lm-spotlight-card group relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-6 text-sr-ink"
+              style={{ animationDelay: '180ms' }}
             >
-              {/* Warm indigo ambient corner glow */}
-              <div
-                className="pointer-events-none absolute -right-20 -bottom-20 h-64 w-64 rounded-full opacity-25 blur-3xl"
-                style={{ background: 'radial-gradient(circle, #6366f1 0%, transparent 70%)' }}
-              />
-
-              <div className="relative z-10 flex items-start justify-between gap-4">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white/70">
-                    100% local · offline-ready
-                  </span>
-                  <h3 className="mt-4 text-[24px] leading-tight font-semibold tracking-[-0.025em] text-white">
-                    drop any sheet music file.
-                  </h3>
-                  <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-white/60">
-                    No accounts, no uploads, no subscriptions. Drag a MIDI, MusicXML, ABC, or
-                    LilyPond file right here to start playing immediately.
-                  </p>
-                </div>
-                <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/70 sm:flex">
-                  <Upload className="h-5 w-5" />
-                </div>
-              </div>
-
-              <div className="relative z-10 mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="lm-pill-cta inline-flex cursor-pointer items-center rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/90 active:scale-95"
+              <div className="flex items-start justify-between">
+                <Link
+                  to="/games"
+                  aria-label="Open Games Hub"
+                  className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#34c759] text-white shadow-sm transition-transform duration-300 group-hover:scale-105"
                 >
-                  <span>choose files</span>
+                  <Gamepad2 className="h-5 w-5" strokeWidth={2.1} />
+                </Link>
+                <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                  8 modes
+                </span>
+              </div>
+              <Link to="/games" className="mt-5 block">
+                <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-sr-ink">
+                  Games
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-sr-ink-2">
+                  Daily sight-reading, speed drills, scale sprints, and rhythm training.
+                </p>
+              </Link>
+              <div className="mt-4">
+                <Link
+                  to="/games"
+                  className="lm-pill-cta inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface"
+                >
+                  <span>Explore games</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
                   </span>
-                </button>
-                <span className="text-xs text-white/45">
-                  {isDragging ? 'Release to import & open…' : 'or drag & drop anywhere on this card'}
-                </span>
+                </Link>
+              </div>
+
+              {/* Interactive iOS Quick-Launch List */}
+              <div className="mt-auto flex flex-col divide-y divide-sr-line overflow-hidden rounded-2xl border border-sr-line bg-sr-surface">
+                <Link
+                  to="/daily"
+                  className="flex items-center justify-between px-3.5 py-2.5 text-xs transition hover:bg-sr-surface-2"
+                >
+                  <span className="flex items-center gap-2 font-medium text-sr-ink">
+                    <Calendar className="h-3.5 w-3.5 text-[#34c759]" />
+                    Daily Étude
+                  </span>
+                  <span className="text-[11px] text-sr-ink-2">Play →</span>
+                </Link>
+                <Link
+                  to="/tempo-climb"
+                  className="flex items-center justify-between px-3.5 py-2.5 text-xs transition hover:bg-sr-surface-2"
+                >
+                  <span className="flex items-center gap-2 font-medium text-sr-ink">
+                    <Gauge className="h-3.5 w-3.5 text-[#ff2d55]" />
+                    Tempo Climb
+                  </span>
+                  <span className="font-mono text-[11px] text-sr-ink-2 transition-all">
+                    {demoBpm} BPM
+                  </span>
+                </Link>
+                <Link
+                  to="/scale-sprint"
+                  className="flex items-center justify-between px-3.5 py-2.5 text-xs transition hover:bg-sr-surface-2"
+                >
+                  <span className="flex items-center gap-2 font-medium text-sr-ink">
+                    <Timer className="h-3.5 w-3.5 text-[#ff9500]" />
+                    Scale Sprint
+                  </span>
+                  <span className="text-[11px] text-sr-ink-2">60s →</span>
+                </Link>
               </div>
             </div>
           </section>

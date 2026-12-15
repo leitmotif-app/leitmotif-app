@@ -583,8 +583,6 @@ export class Player {
 
     this.lastIntervalFiredTime = performance.now()
     this.playInterval = setInterval(() => this.playLoop_(), 1)
-    // continue playing everything we were in the middle of, but at a lower vol
-    this.playing.forEach((note) => this.playNote(note))
   }
 
   playNote(note: SongNote) {

@@ -19,13 +19,30 @@ import { Button, MenuItem, MenuTrigger, Menu as RacMenu, Separator } from 'react
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Popover } from './Popover'
 
-type NavItemDef = { route: string; label: string; accent: string }
+type NavItemDef = { route: string; label: string; matchPrefixes?: string[] }
 const navItems: NavItemDef[] = [
-  { route: '/songs', label: 'library', accent: '#818cf8' },
-  { route: '/freeplay', label: 'free play', accent: '#38bdf8' },
-  { route: '/frequently-asked-questions', label: 'faq', accent: '#a78bfa' },
-  { route: '/about', label: 'about', accent: '#34d399' },
+  { route: '/', label: 'Home' },
+  { route: '/songs', label: 'Library' },
+  { route: '/freeplay', label: 'Free Play' },
+  {
+    route: '/games',
+    label: 'Games',
+    matchPrefixes: [
+      '/games',
+      '/daily',
+      '/tempo-climb',
+      '/beat-echo',
+      '/scale-sprint',
+      '/pulse-lab',
+      '/scale-studio',
+      '/chord-drill',
+      '/ear-quiz',
+    ],
+  },
+  { route: '/frequently-asked-questions', label: 'FAQ' },
 ]
+
+const mobileExtraItems: NavItemDef[] = [{ route: '/about', label: 'About' }]
 
 const GITHUB_URL = 'https://github.com/leitmotif-app/leitmotif-app'
 
@@ -62,23 +79,26 @@ export default function AppBar() {
 
   return (
     <header
-      className="relative w-full bg-sr-surface text-sr-ink"
+      className="sticky top-0 z-40 w-full border-b border-sr-line/80 bg-sr-surface/80 text-sr-ink backdrop-blur-xl"
       style={{
         paddingLeft: 'calc(100vw - 100%)',
       }}
     >
-      <div className="mx-auto flex h-[76px] w-full max-w-[980px] items-center justify-between px-6">
+      <div className="mx-auto flex h-[64px] w-full max-w-[1040px] items-center justify-between px-6">
         {/* Left: Brand */}
         <Link
           to="/"
           className="group flex items-center gap-2.5 text-sr-ink transition hover:opacity-80"
         >
-          <Logo height={28} width={28} className="transition-transform duration-300 group-hover:scale-105" />
-          <span className="font-serif text-[18px] font-bold tracking-[-0.02em]">Leitmotif</span>
+          <Logo height={26} width={26} className="transition-transform duration-300 group-hover:scale-105" />
+          <span className="text-[17px] font-semibold tracking-[-0.025em]">Leitmotif</span>
         </Link>
 
-        {/* Center: Clean lowercase inline nav links with active underline */}
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+        {/* Center: iOS Segmented Navigation Pill */}
+        <nav
+          className="hidden items-center gap-0.5 rounded-full border border-sr-line bg-sr-surface-2/85 p-1 md:flex"
+          aria-label="Main navigation"
+        >
           {navItems.map((nav) => (
             <NavItem key={nav.route} item={nav} />
           ))}
@@ -262,16 +282,12 @@ function SmallWindowNav() {
       </Button>
       <Popover className="w-[min(90vw,260px)] rounded-2xl border border-sr-line bg-sr-surface p-2 text-sr-ink shadow-2xl">
         <RacMenu className="outline-none">
-          {navItems.map((nav) => (
+          {[...navItems, ...mobileExtraItems].map((nav) => (
             <MenuItem
-              key={nav.label}
+              key={nav.route}
               onAction={() => navigate(nav.route)}
               className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
             >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: nav.accent }}
-              />
               {nav.label}
             </MenuItem>
           ))}
@@ -319,31 +335,21 @@ function SmallWindowNav() {
 
 function NavItem({ item }: { item: NavItemDef }) {
   const currentRoute = useLocation().pathname
-  const isActive = currentRoute === item.route
+  const isActive =
+    currentRoute === item.route ||
+    Boolean(item.matchPrefixes?.some((p) => currentRoute === p || currentRoute.startsWith(`${p}/`)))
+
   return (
     <Link
       to={item.route}
       className={clsx(
-        'group relative py-1 text-[14px] font-medium transition-colors',
-        isActive ? 'text-sr-ink' : 'text-sr-ink-2 hover:text-sr-ink',
+        'rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200',
+        isActive
+          ? 'bg-sr-surface text-sr-ink shadow-sm'
+          : 'text-sr-ink-2 hover:text-sr-ink',
       )}
     >
-      <span className="inline-flex items-center gap-1.5">
-        <span
-          className={clsx(
-            'h-1.5 w-1.5 rounded-full transition-all duration-200',
-            isActive ? 'scale-100 opacity-100' : 'scale-0 opacity-0 group-hover:scale-100 group-hover:opacity-100',
-          )}
-          style={{ backgroundColor: item.accent }}
-        />
-        {item.label}
-      </span>
-      <span
-        className={clsx(
-          'absolute right-0 -bottom-0.5 left-0 h-[1.5px] rounded-full bg-sr-ink transition-transform duration-200',
-          isActive ? 'scale-x-100' : 'scale-x-0',
-        )}
-      />
+      {item.label}
     </Link>
   )
 }

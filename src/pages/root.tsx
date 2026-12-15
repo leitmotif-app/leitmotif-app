@@ -14,17 +14,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="description" content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll." />
 
         {/* Open Graph */}
+        <meta property="og:type" content="website" />
         <meta property="og:title" content="Leitmotif" />
         <meta property="og:site_name" content="Leitmotif" />
         <meta property="og:description" content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll." />
-        <meta property="og:image" content="/images/og-image.jpg" />
-        <meta name="twitter:image" content="/images/og-image.jpg" />
+        <meta property="og:image" content="/images/og-image.jpg?v=3" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content="/images/og-image.jpg?v=3" />
 
         {/* Favicons & PWA Manifest */}
         <link rel="icon" type="image/png" href="/images/favicon.png" />
         <link rel="apple-touch-icon" href="/images/favicon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#0c0c0e" />
+        <meta name="theme-color" content="#0b0b0e" />
         <script
           dangerouslySetInnerHTML={{
             __html: `try { var t = localStorage.getItem('leitmotif-theme'); document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; } catch (e) {}`,
