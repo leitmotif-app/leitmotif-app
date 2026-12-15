@@ -35,15 +35,21 @@ export default function RhythmModePage() {
   const [isRunning, setIsRunning] = useState(false)
   const [targets, setTargets] = useState<number[]>(() => generateBar('eighths'))
   const [currentStep, setCurrentStep] = useState(-1)
+  const [countInBeatsLeft, setCountInBeatsLeft] = useState<number | null>(null)
   const [hitSteps, setHitSteps] = useState<number[]>([])
   const [lastJudgment, setLastJudgment] = useState<'Perfect' | 'Good' | 'Miss' | null>(null)
   const [stats, setStats] = useState({ hits: 0, misses: 0 })
   const barStartRef = useRef<number>(0)
+  const nextBarStartRef = useRef<number>(0)
+  const hitStepsRef = useRef<number[]>([])
+  const preArmedHitZeroRef = useRef<boolean>(false)
 
   const stepMs = ((60 / bpm) * 1000) / 4 // 16th-note duration
 
   const regenerate = useCallback(() => {
     setTargets(generateBar(difficulty))
+    hitStepsRef.current = []
+    preArmedHitZeroRef.current = false
     setHitSteps([])
     setLastJudgment(null)
   }, [difficulty])
@@ -55,18 +61,50 @@ export default function RhythmModePage() {
   useEffect(() => {
     if (!isRunning) {
       setCurrentStep(-1)
+      setCountInBeatsLeft(null)
+      preArmedHitZeroRef.current = false
       return
     }
-    let step = 0
-    barStartRef.current = performance.now()
+
+    // Alternate between a 4-beat (16-step) prep count-in bar (-16..-1) and an active bar (0..15)
+    // so after a bar finishes you always get a clean breath before the next Beat 1.
+    let step = -16
+    const now = performance.now()
+    nextBarStartRef.current = now + 16 * stepMs
+    barStartRef.current = nextBarStartRef.current
+    setCurrentStep(-1)
+    setCountInBeatsLeft(4)
     playMetronomeClick(true)
-    setCurrentStep(0)
 
     const id = setInterval(() => {
-      step = (step + 1) % 16
+      step++
+      if (step >= 16) {
+        step = -16
+        nextBarStartRef.current = performance.now() + 16 * stepMs
+        preArmedHitZeroRef.current = false
+        setCurrentStep(-1)
+        setCountInBeatsLeft(4)
+        playMetronomeClick(true)
+        return
+      }
+
+      if (step < 0) {
+        setCurrentStep(-1)
+        if ((step + 16) % 4 === 0) {
+          const beatsRemaining = Math.ceil(-step / 4)
+          setCountInBeatsLeft(beatsRemaining)
+          playMetronomeClick(false)
+        }
+        return
+      }
+
       if (step === 0) {
         barStartRef.current = performance.now()
-        setHitSteps([])
+        const carryZero = preArmedHitZeroRef.current ? [0] : []
+        preArmedHitZeroRef.current = false
+        hitStepsRef.current = carryZero
+        setHitSteps(carryZero)
+        setCountInBeatsLeft(null)
       }
       if (step % 4 === 0) {
         playMetronomeClick(step === 0)
@@ -80,8 +118,22 @@ export default function RhythmModePage() {
   const handleTap = useCallback(() => {
     if (!isRunning) return
     playPercussionHit(false)
-    const elapsed = performance.now() - barStartRef.current
-    const nearestStep = Math.round(elapsed / stepMs) % 16
+    const now = performance.now()
+
+    // Allow slightly early taps right before Beat 1 during the end of count-in
+    if (countInBeatsLeft !== null) {
+      const timeUntilBeatOne = nextBarStartRef.current - now
+      if (targets.includes(0) && !preArmedHitZeroRef.current && timeUntilBeatOne >= 0 && timeUntilBeatOne <= Math.max(180, stepMs * 1.1)) {
+        preArmedHitZeroRef.current = true
+        setHitSteps([0])
+        setStats((s) => ({ ...s, hits: s.hits + 1 }))
+        setLastJudgment(timeUntilBeatOne <= 75 ? 'Perfect' : 'Good')
+      }
+      return
+    }
+
+    const elapsed = now - barStartRef.current
+    const nearestStep = Math.max(0, Math.min(15, Math.round(elapsed / stepMs)))
 
     // Find closest target step
     let bestTarget = -1
@@ -95,15 +147,22 @@ export default function RhythmModePage() {
     }
 
     const timingDiffMs = Math.abs(elapsed - bestTarget * stepMs)
-    if (bestTarget !== -1 && timingDiffMs <= Math.max(135, stepMs * 0.9) && !hitSteps.includes(bestTarget)) {
-      setHitSteps((prev) => [...prev, bestTarget])
+    const toleranceMs = Math.max(145, Math.min(220, stepMs * 1.0))
+    if (
+      bestTarget !== -1 &&
+      timingDiffMs <= toleranceMs &&
+      !hitStepsRef.current.includes(bestTarget)
+    ) {
+      const nextHits = [...hitStepsRef.current, bestTarget]
+      hitStepsRef.current = nextHits
+      setHitSteps(nextHits)
       setStats((s) => ({ ...s, hits: s.hits + 1 }))
-      setLastJudgment(timingDiffMs <= 65 ? 'Perfect' : 'Good')
+      setLastJudgment(timingDiffMs <= 70 ? 'Perfect' : 'Good')
     } else {
       setStats((s) => ({ ...s, misses: s.misses + 1 }))
       setLastJudgment('Miss')
     }
-  }, [isRunning, stepMs, targets, hitSteps])
+  }, [isRunning, countInBeatsLeft, stepMs, targets])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -185,7 +244,11 @@ export default function RhythmModePage() {
           {/* 16-Step Visual Beat Grid */}
           <div className="rounded-[24px] border border-sr-line bg-sr-surface-2/90 p-6">
             <div className="mb-3 flex items-center justify-between text-xs text-sr-ink-2">
-              <span>4/4 Measure (16th grid)</span>
+              <span>
+                {countInBeatsLeft !== null
+                  ? `Get ready... ${countInBeatsLeft}`
+                  : '4/4 Measure (16th grid)'}
+              </span>
               {lastJudgment && (
                 <span
                   className={
@@ -240,7 +303,9 @@ export default function RhythmModePage() {
             disabled={!isRunning}
             className="mx-auto flex h-24 w-full max-w-sm cursor-pointer items-center justify-center rounded-[22px] border border-sr-line bg-sr-surface-2 text-sm font-semibold text-sr-ink shadow-sm transition hover:bg-sr-surface-3 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Tap Here (or Press Spacebar)
+            {countInBeatsLeft !== null
+              ? `Count-in: ${countInBeatsLeft} (prepare Beat 1)`
+              : 'Tap Here (or Press Spacebar)'}
           </button>
         </main>
       </div>
