@@ -108,11 +108,12 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
       </div>
 
       {/* Interactive Mini Preview */}
-      <div className="relative mb-3 h-52 w-full overflow-hidden rounded-md border border-sr-line bg-paper">
+      <div className="relative mb-3 h-56 w-full overflow-hidden rounded-md border border-sr-line bg-paper">
         <SongPreview
           songId={songMeta.id}
           source={songMeta.source}
           visualization={previewMode}
+          zoom={previewMode === 'sheet' ? 0.58 : previewMode === 'score' ? 0.72 : 1}
         />
       </div>
 

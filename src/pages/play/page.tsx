@@ -23,7 +23,7 @@ import {
   SongVisualizer,
 } from '@/features/SongVisualization'
 import type { ScoreNoteHit } from '@/features/SongVisualization/score'
-import { getSynthStub } from '@/features/synth'
+import { applyPedalEvent, getSynthStub } from '@/features/synth'
 import { getKey, getOctave } from '@/features/theory'
 import {
   useEventListener,
@@ -475,7 +475,7 @@ export default function PlaySongPage() {
     const handleMidiEvent = ({ type, note, velocity, sustain }: MidiStateEvent) => {
       if (type === 'sustain') {
         if (!muteMidiInput) {
-          synth.setSustain?.(Boolean(sustain))
+          applyPedalEvent(synth, note, Boolean(sustain))
         }
         return
       }

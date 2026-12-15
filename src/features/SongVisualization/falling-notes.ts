@@ -152,11 +152,13 @@ export function renderFallingVis(givenState: GivenState): void {
   renderRedFelt(state)
   renderGreyBar(state)
 
-  handlePianoRollMousePress(
-    state.pianoMeasurements,
-    state.pianoTopY,
-    getRelativePointerCoordinates(state.canvasRect.left, state.canvasRect.top),
-  )
+  if (state.interactive !== false) {
+    handlePianoRollMousePress(
+      state.pianoMeasurements,
+      state.pianoTopY,
+      getRelativePointerCoordinates(state.canvasRect.left, state.canvasRect.top),
+    )
+  }
   drawPianoRoll(
     state.ctx,
     state.pianoMeasurements,

@@ -257,6 +257,12 @@ function getKeyConfig() {
 
 const keyboardConfig: { [key: string]: [string, number] } = getKeyConfig()
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+}
+
 class MidiState {
   octaveDiff = 0
   pressedNotes = new Map<number, { time: number; vel: number }>()
@@ -264,6 +270,9 @@ class MidiState {
   listeners: Array<Function> = []
 
   handleKeyDown(e: KeyboardEvent) {
+    if (isEditableTarget(e.target)) {
+      return
+    }
     let { key, code, metaKey, ctrlKey, altKey } = e
 
     if (metaKey || ctrlKey || altKey) {
@@ -302,6 +311,9 @@ class MidiState {
   }
 
   handleKeyUp(e: KeyboardEvent) {
+    if (isEditableTarget(e.target)) {
+      return
+    }
     const code = e.code
     if (code in keyboardConfig) {
       const [note, octave] = keyboardConfig[code]
@@ -360,10 +372,32 @@ class MidiState {
     this.notify({ note: 64, type: 'sustain', sustain: active, time: Date.now() })
   }
 
+  setSoftPedal(active: boolean) {
+    store.set(softPedalActiveAtom, active)
+    this.notify({ note: 67, type: 'sustain', sustain: active, time: Date.now() })
+  }
+
+  setSostenuto(active: boolean) {
+    store.set(sostenutoActiveAtom, active)
+    this.notify({ note: 66, type: 'sustain', sustain: active, time: Date.now() })
+  }
+
   sendSustainOutput(active: boolean) {
+    this.sendControlChangeOutput(64, active ? 127 : 0)
+  }
+
+  sendSoftPedalOutput(active: boolean) {
+    this.sendControlChangeOutput(67, active ? 127 : 0)
+  }
+
+  sendSostenutoOutput(active: boolean) {
+    this.sendControlChangeOutput(66, active ? 127 : 0)
+  }
+
+  private sendControlChangeOutput(controller: number, value: number) {
     const midiCcCh1 = 0xb0
     for (const output of enabledOutputDevices) {
-      output[1]?.send([midiCcCh1, 64, active ? 127 : 0])
+      output[1]?.send([midiCcCh1, controller, value])
     }
   }
 
@@ -391,9 +425,9 @@ function onMidiMessage(e: MIDIMessageEvent) {
 
   if (msg.type === 'sustain') {
     if (msg.note === 67) {
-      store.set(softPedalActiveAtom, Boolean(msg.sustain))
+      midiState.setSoftPedal(Boolean(msg.sustain))
     } else if (msg.note === 66) {
-      store.set(sostenutoActiveAtom, Boolean(msg.sustain))
+      midiState.setSostenuto(Boolean(msg.sustain))
     } else {
       midiState.setSustain(Boolean(msg.sustain))
     }
@@ -418,7 +452,7 @@ function midiEventsToMidi(events: MidiEvent[]) {
     lastTimeStamp = Math.max(lastTimeStamp, event.timeStamp)
     if (event.type === 'sustain') {
       track.addCC({
-        number: 64,
+        number: event.note === 66 || event.note === 67 ? event.note : 64,
         time: event.timeStamp / 1000,
         value: event.sustain ? 1 : 0,
       })

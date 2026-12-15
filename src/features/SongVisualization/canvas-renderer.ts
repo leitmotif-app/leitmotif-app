@@ -30,6 +30,7 @@ export type GivenState = {
   // TODO: snap to measures
   selectedRange?: { start: number; end: number }
   game: boolean
+  interactive?: boolean
   player: Player
 }
 

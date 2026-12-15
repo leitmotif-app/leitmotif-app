@@ -117,6 +117,17 @@ export async function extractMxlToXmlString(bytes: Uint8Array): Promise<string> 
   throw new Error('No MusicXML document found inside .mxl archive')
 }
 
+const DYNAMIC_VELOCITY: Record<string, number> = {
+  ppp: 22,
+  pp: 36,
+  p: 50,
+  mp: 66,
+  mf: 82,
+  f: 98,
+  ff: 112,
+  fff: 124,
+}
+
 export default function parseMusicXml(txt: string): Song {
   const parser = new DOMParser()
   const xml = parser.parseFromString(txt, 'application/xml')
@@ -285,6 +296,7 @@ export default function parseMusicXml(txt: string): Song {
     }
 
     let divisions = 1
+    let currentVelocity = 80
     // Track open tied notes by `${trackId}:${midiNote}`
     const openTies = new Map<string, SongNote>()
 
@@ -310,6 +322,16 @@ export default function parseMusicXml(txt: string): Song {
           cursorBeat += dur / divisions
         } else if (tag === 'direction') {
           const dirType = getDirectChild(child, 'direction-type')
+          const dynamicsEl = dirType ? getDirectChild(dirType, 'dynamics') : null
+          if (dynamicsEl) {
+            for (const dynChild of Array.from(dynamicsEl.children)) {
+              const vel = DYNAMIC_VELOCITY[dynChild.tagName.toLowerCase()]
+              if (vel !== undefined) {
+                currentVelocity = vel
+                break
+              }
+            }
+          }
           const pedalEl = dirType ? getDirectChild(dirType, 'pedal') : null
           if (pedalEl) {
             const pType = pedalEl.getAttribute('type')
@@ -377,7 +399,7 @@ export default function parseMusicXml(txt: string): Song {
             track: trackId,
             time: startSec,
             duration: durSec,
-            velocity: 80,
+            velocity: currentVelocity,
             measure: mIdx + 1,
           }
           notes.push(songNote)

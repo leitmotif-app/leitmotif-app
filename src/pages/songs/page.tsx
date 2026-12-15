@@ -20,7 +20,7 @@ import { isInitializedAtom } from '@/features/persist/persistence'
 import { getSynthStub } from '@/features/synth'
 import { useEventListener, useLazyStableRef } from '@/hooks'
 import { FolderOpen } from '@/icons'
-import { SongMetadata } from '@/types'
+import { Song, SongMetadata, SongNote, SustainEvent } from '@/types'
 import { formatInstrumentName, formatTime } from '@/utils'
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
@@ -85,6 +85,90 @@ const CARD_ACCENTS: CardAccent[] = [
     border: 'rgba(251, 113, 133, 0.32)',
   },
 ]
+
+const PREVIEW_DURATION_SEC = 10.5
+
+function selectHighlightPreview(song: Song): {
+  windowNotes: SongNote[]
+  windowSustain: SustainEvent[]
+  startTime: number
+  totalMs: number
+} {
+  const sorted = [...song.notes].sort((a, b) => a.time - b.time)
+  if (sorted.length === 0) {
+    return { windowNotes: [], windowSustain: [], startTime: 0, totalMs: 0 }
+  }
+
+  const totalDur = song.duration || sorted[sorted.length - 1].time + sorted[sorted.length - 1].duration
+  let bestStart = sorted[0].time
+
+  if (totalDur > PREVIEW_DURATION_SEC + 1.5) {
+    const maxStart = Math.max(0, totalDur - PREVIEW_DURATION_SEC)
+    const measureStarts = (song.measures ?? [])
+      .map((m) => m.time)
+      .filter((t) => t <= maxStart)
+    const candidates =
+      measureStarts.length > 0
+        ? measureStarts
+        : Array.from({ length: Math.max(1, Math.floor(maxStart / 2)) }, (_, i) => i * 2)
+
+    let bestScore = -Infinity
+    let leftIdx = 0
+
+    for (const start of candidates) {
+      while (leftIdx < sorted.length && sorted[leftIdx].time < start - 1e-4) {
+        leftIdx++
+      }
+      const end = start + PREVIEW_DURATION_SEC
+      let count = 0
+      let trebleCount = 0
+      let velSum = 0
+      const pitchClasses = new Set<number>()
+
+      for (let i = leftIdx; i < sorted.length && sorted[i].time <= end; i++) {
+        const n = sorted[i]
+        count++
+        if (n.midiNote >= 60) trebleCount++
+        velSum += typeof n.velocity === 'number' ? n.velocity : 80
+        pitchClasses.add(((n.midiNote % 12) + 12) % 12)
+      }
+
+      if (count < 4) continue
+      const density = count / PREVIEW_DURATION_SEC
+      const densityScore = density <= 8 ? density * 1.4 : 8 * 1.4 - (density - 8) * 0.25
+      const trebleRatio = trebleCount / count
+      const avgVelNorm = velSum / count / 127
+      const varietyScore = Math.min(1, pitchClasses.size / 7)
+      const positionBonus = 1 - start / Math.max(1, totalDur)
+
+      const score =
+        densityScore +
+        trebleRatio * 4.5 +
+        varietyScore * 3.5 +
+        avgVelNorm * 2.5 +
+        positionBonus * 1.2
+
+      if (score > bestScore) {
+        bestScore = score
+        bestStart = start
+      }
+    }
+  }
+
+  const windowEnd = bestStart + PREVIEW_DURATION_SEC
+  const windowNotes = sorted.filter((n) => n.time >= bestStart - 1e-4 && n.time <= windowEnd)
+  const effectiveStart = windowNotes.length > 0 ? windowNotes[0].time : bestStart
+  const windowSustain = (song.sustainEvents ?? []).filter(
+    (ev) => ev.time >= effectiveStart - 1e-4 && ev.time <= windowEnd,
+  )
+  const lastNoteEnd =
+    windowNotes.length > 0
+      ? Math.max(...windowNotes.map((n) => n.time - effectiveStart + Math.min(1.6, n.duration)))
+      : 0
+  const totalMs = Math.min(11500, Math.max(900, Math.round(lastNoteEnd * 1000) + 450))
+
+  return { windowNotes, windowSustain, startTime: effectiveStart, totalMs }
+}
 
 function hashTitle(str: string): number {
   let h = 2166136261
@@ -184,6 +268,7 @@ export default function SelectSongPage() {
   const [previewSongId, setPreviewSongId] = useState<string | null>(null)
   const [previewTick, setPreviewTick] = useState(0)
   const previewTimersRef = useRef<number[]>([])
+  const previewActiveMidisRef = useRef<Set<number>>(new Set())
   const [search, setSearch] = useState('')
   const [sortMode, setSortMode] = useState<SortMode>('title')
   const [editingReplayId, setEditingReplayId] = useState<string | null>(null)
@@ -224,8 +309,13 @@ export default function SelectSongPage() {
   const stopPreview = useCallback(() => {
     previewTimersRef.current.forEach((id) => window.clearTimeout(id))
     previewTimersRef.current = []
+    synth.setSustain?.(false)
+    for (const midiNote of previewActiveMidisRef.current) {
+      synth.stopNote(midiNote)
+    }
+    previewActiveMidisRef.current.clear()
     setPreviewSongId(null)
-  }, [])
+  }, [synth])
 
   const replayMetaMap = useMemo(() => {
     const map = new Map<string, StoredRecording>()
@@ -291,28 +381,40 @@ export default function SelectSongPage() {
       setPreviewTick(0)
       try {
         const song = await fetchSong(songMeta.id, songMeta.source)
-        const notes = [...song.notes].sort((a, b) => a.time - b.time).slice(0, 14)
-        if (notes.length === 0) {
+        const { windowNotes, windowSustain, startTime, totalMs } = selectHighlightPreview(song)
+        if (windowNotes.length === 0) {
           setPreviewSongId(null)
           return
         }
-        const t0 = notes[0].time
-        let maxEndMs = 600
-        notes.forEach((note, i) => {
-          const startMs = Math.max(0, (note.time - t0) * 1000)
-          if (startMs > 3800) return
-          const durMs = Math.min(600, Math.max(160, note.duration * 1000))
-          maxEndMs = Math.max(maxEndMs, startMs + durMs)
+
+        windowSustain.forEach((ev) => {
+          const delayMs = Math.max(0, Math.round((ev.time - startTime) * 1000))
+          const tSus = window.setTimeout(() => {
+            synth.setSustain?.(ev.value)
+          }, delayMs)
+          previewTimersRef.current.push(tSus)
+        })
+
+        windowNotes.forEach((note, i) => {
+          const startMs = Math.max(0, Math.round((note.time - startTime) * 1000))
+          const durMs = Math.min(1800, Math.max(140, Math.round(note.duration * 1000)))
+          const vel =
+            typeof note.velocity === 'number'
+              ? Math.max(16, Math.min(127, Math.round(note.velocity)))
+              : 78
           const tOn = window.setTimeout(() => {
             setPreviewTick(i + 1)
-            synth.playNote(note.midiNote, 78)
+            previewActiveMidisRef.current.add(note.midiNote)
+            synth.playNote(note.midiNote, vel)
           }, startMs)
           const tOff = window.setTimeout(() => {
+            previewActiveMidisRef.current.delete(note.midiNote)
             synth.stopNote(note.midiNote)
           }, startMs + durMs)
           previewTimersRef.current.push(tOn, tOff)
         })
-        const tDone = window.setTimeout(() => setPreviewSongId(null), Math.min(4200, maxEndMs + 150))
+
+        const tDone = window.setTimeout(() => stopPreview(), totalMs)
         previewTimersRef.current.push(tDone)
       } catch {
         setPreviewSongId(null)

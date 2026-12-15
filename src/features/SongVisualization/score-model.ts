@@ -3,6 +3,18 @@ import { Clef, Hand, HandSettings, Song, SongMeasure, SongNote } from '@/types'
 
 export type DurationType = 'whole' | 'half' | 'quarter' | 'eighth' | '16th' | '32nd'
 export type AccidentalType = 'sharp' | 'flat' | 'natural'
+export type DynamicMarking = 'ppp' | 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' | 'fff'
+
+function velocityToDynamic(velocity: number): DynamicMarking {
+  if (velocity < 28) return 'ppp'
+  if (velocity < 44) return 'pp'
+  if (velocity < 60) return 'p'
+  if (velocity < 76) return 'mp'
+  if (velocity < 92) return 'mf'
+  if (velocity < 108) return 'f'
+  if (velocity < 120) return 'ff'
+  return 'fff'
+}
 
 export type ScoreNoteHead = {
   noteIndex: number
@@ -70,6 +82,7 @@ export type ScoreMeasureData = {
   totalSlots: number
   timeSignature: { numerator: number; denominator: number }
   timeSignatureChanged: boolean
+  dynamic?: DynamicMarking
   treble: ScoreStaffMeasure
   bass: ScoreStaffMeasure
 }
@@ -577,6 +590,8 @@ export function buildScoreModel(
   // Prepare per-measure buckets for treble and bass segments.
   const trebleBuckets: NoteSegment[][] = measures.map(() => [])
   const bassBuckets: NoteSegment[][] = measures.map(() => [])
+  const measureVelSums = new Array<number>(measures.length).fill(0)
+  const measureVelCounts = new Array<number>(measures.length).fill(0)
   const measureTimeSigs = measures.map((m) => getTimeSignatureAt(song, m.time))
   const measureTotalSlots = measureTimeSigs.map(getMeasureTotalSlots)
 
@@ -596,6 +611,10 @@ export function buildScoreModel(
     // Locate starting measure via binary search
     let mIdx = findMeasureIndex(measures, noteStart)
     if (mIdx < 0) mIdx = 0
+    if (typeof note.velocity === 'number' && Number.isFinite(note.velocity)) {
+      measureVelSums[mIdx] += note.velocity
+      measureVelCounts[mIdx]++
+    }
 
     let isFirstSegment = true
     while (mIdx < measures.length) {
@@ -648,6 +667,7 @@ export function buildScoreModel(
     }
   }
 
+  let lastEmittedDynamic: DynamicMarking | null = null
   const scoreMeasures: ScoreMeasureData[] = measures.map((m, idx) => {
     const ts = measureTimeSigs[idx]
     const prevTs = idx > 0 ? measureTimeSigs[idx - 1] : null
@@ -656,6 +676,16 @@ export function buildScoreModel(
       prevTs!.numerator !== ts.numerator ||
       prevTs!.denominator !== ts.denominator
     const totalSlots = measureTotalSlots[idx]
+
+    let dynamic: DynamicMarking | undefined
+    const velCount = measureVelCounts[idx]
+    if (velCount > 0) {
+      const candidate = velocityToDynamic(measureVelSums[idx] / velCount)
+      if (candidate !== lastEmittedDynamic) {
+        dynamic = candidate
+        lastEmittedDynamic = candidate
+      }
+    }
 
     return {
       number: m.number,
@@ -666,6 +696,7 @@ export function buildScoreModel(
       totalSlots,
       timeSignature: ts,
       timeSignatureChanged,
+      dynamic,
       treble: buildStaffMeasure('treble', trebleBuckets[idx], m, totalSlots, ts, keySignature),
       bass: buildStaffMeasure('bass', bassBuckets[idx], m, totalSlots, ts, keySignature),
     }

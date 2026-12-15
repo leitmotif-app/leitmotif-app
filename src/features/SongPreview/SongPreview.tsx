@@ -10,9 +10,10 @@ interface SongPreviewProps {
   songId: string
   source: SongSource
   visualization?: VisualizationMode
+  zoom?: number
 }
 
-function SongPreview({ songId, source, visualization }: SongPreviewProps) {
+function SongPreview({ songId, source, visualization, zoom = 1 }: SongPreviewProps) {
   const { data: song } = useSong(songId, source)
   const player = usePlayer()
   const songConfig = useMemo(() => {
@@ -39,6 +40,8 @@ function SongPreview({ songId, source, visualization }: SongPreviewProps) {
       getTime={() => player.getTime()}
       hand="both"
       handSettings={getHandSettings(songConfig)}
+      interactive={false}
+      zoom={zoom}
     />
   )
 }

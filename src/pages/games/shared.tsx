@@ -443,27 +443,28 @@ const BLACK_KEY_DEFS = [
   { offset: 10, afterIdx: 5 },
 ]
 
-const PIANO_KEYBOARD_REL: Record<string, number> = {
-  a: 0,
-  w: 1,
-  s: 2,
-  e: 3,
-  d: 4,
-  f: 5,
-  t: 6,
-  g: 7,
-  y: 8,
-  h: 9,
-  u: 10,
-  j: 11,
-  i: 11,
-  k: 12,
-  o: 13,
-  l: 14,
-  p: 15,
-  ';': 16,
-  "'": 17,
-  ']': 18,
+// Physical key codes keep piano fingerings identical across QWERTY, QWERTZ (DE), AZERTY (FR), etc.
+const PIANO_CODE_REL: Record<string, number> = {
+  KeyA: 0,
+  KeyW: 1,
+  KeyS: 2,
+  KeyE: 3,
+  KeyD: 4,
+  KeyF: 5,
+  KeyT: 6,
+  KeyG: 7,
+  KeyY: 8,
+  KeyH: 9,
+  KeyU: 10,
+  KeyJ: 11,
+  KeyI: 11,
+  KeyK: 12,
+  KeyO: 13,
+  KeyL: 14,
+  KeyP: 15,
+  Semicolon: 16,
+  Quote: 17,
+  BracketRight: 18,
 }
 
 export function OnScreenPiano({
@@ -541,31 +542,40 @@ export function OnScreenPiano({
   )
 
   useEffect(() => {
+    const releaseAllPressed = () => {
+      setPressedMidis((prev) => {
+        prev.forEach((m) => synth.stopNote(m))
+        return prev.size > 0 ? new Set() : prev
+      })
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      const key = e.key.toLowerCase()
-      if (key === 'z') {
+      if (e.code === 'KeyZ' || e.key === 'ArrowDown') {
+        if (e.key === 'ArrowDown') e.preventDefault()
+        releaseAllPressed()
         setBaseOctave((o) => Math.max(1, o - 1))
         return
       }
-      if (key === 'x') {
+      if (e.code === 'KeyX' || e.key === 'ArrowUp') {
+        if (e.key === 'ArrowUp') e.preventDefault()
+        releaseAllPressed()
         setBaseOctave((o) => Math.min(5, o + 1))
         return
       }
-      const rel = PIANO_KEYBOARD_REL[key]
+      const rel = PIANO_CODE_REL[e.code]
       if (rel !== undefined) {
         triggerDown(baseMidi + rel)
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
-      const rel = PIANO_KEYBOARD_REL[e.key.toLowerCase()]
+      const rel = PIANO_CODE_REL[e.code]
       if (rel !== undefined) {
         triggerUp(baseMidi + rel)
       }
     }
-    const onBlur = () => setPressedMidis(new Set())
+    const onBlur = () => releaseAllPressed()
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
@@ -574,14 +584,14 @@ export function OnScreenPiano({
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [baseMidi, triggerDown, triggerUp])
+  }, [baseMidi, synth, triggerDown, triggerUp])
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between px-1 text-[11px] text-sr-ink-2">
         <span>
-          Range: <strong className="font-mono text-sr-ink">C{baseOctave}-C{baseOctave + 2}</strong> (keys
-          Z/X shift octave)
+          Range: <strong className="font-mono text-sr-ink">C{baseOctave}-C{baseOctave + 2}</strong> (↑/↓
+          or bottom-left keys shift octave)
         </span>
         <div className="inline-flex items-center gap-1 rounded-full border border-sr-line bg-sr-surface-2 px-1.5 py-0.5">
           <button

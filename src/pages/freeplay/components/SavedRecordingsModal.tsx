@@ -73,24 +73,15 @@ export default function SavedRecordingsModal({
       show={show}
       onClose={onClose}
       className="overflow-hidden rounded-[26px] border border-sr-line bg-sr-surface p-0 text-sr-ink shadow-2xl"
-      modalClassName="max-w-[680px] w-[min(94vw,680px)]"
+      modalClassName="max-w-[680px] w-[min(94vw,680px)] rounded-[26px] border-none bg-transparent shadow-none"
+      overlayClassName="bg-black/60 backdrop-blur-sm"
     >
       <div className="flex max-h-[min(82vh,640px)] flex-col bg-sr-surface text-left">
-        <div className="flex items-center justify-between border-b border-sr-line px-6 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-sr-ink">Saved Replays</h2>
-            <p className="text-xs text-sr-ink-2">
-              Stored locally on this device, separate from your Library.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close saved replays"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface-2 text-sr-ink-2 transition hover:text-sr-ink"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <div className="border-b border-sr-line px-6 py-4 pr-14">
+          <h2 className="text-base font-semibold text-sr-ink">Saved Replays</h2>
+          <p className="text-xs text-sr-ink-2">
+            Stored locally on this device, separate from your Library.
+          </p>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-4">

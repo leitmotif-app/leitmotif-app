@@ -83,6 +83,16 @@ const glyphs = {
   accidentalSharp: '\uE262',
   accidentalDoubleSharp: '\uE263',
   accidentalDoubleFlat: '\uE264',
+
+  // Dynamics
+  dynamicPPP: '\uE52A',
+  dynamicPP: '\uE52B',
+  dynamicP: '\uE520',
+  dynamicMP: '\uE52C',
+  dynamicMF: '\uE52D',
+  dynamicF: '\uE522',
+  dynamicFF: '\uE52F',
+  dynamicFFF: '\uE530',
 }
 
 export default glyphs

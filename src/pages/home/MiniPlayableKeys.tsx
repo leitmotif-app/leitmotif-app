@@ -84,23 +84,24 @@ const BASE_BLACK_KEYS = [
 
 const SECRET_BLACK_KEY = { midi: 73, afterWhiteIndex: 7 }
 
-const KEYBOARD_MAP: Record<string, number> = {
-  a: 60,
-  w: 61,
-  s: 62,
-  e: 63,
-  d: 64,
-  f: 65,
-  t: 66,
-  g: 67,
-  y: 68,
-  h: 69,
-  u: 70,
-  j: 71,
-  i: 71,
-  k: 72,
-  o: 73,
-  l: 74,
+// Physical key codes keep fingerings consistent across QWERTY, QWERTZ (DE), AZERTY (FR), etc.
+const KEYBOARD_CODE_MAP: Record<string, number> = {
+  KeyA: 60,
+  KeyW: 61,
+  KeyS: 62,
+  KeyE: 63,
+  KeyD: 64,
+  KeyF: 65,
+  KeyT: 66,
+  KeyG: 67,
+  KeyY: 68,
+  KeyH: 69,
+  KeyU: 70,
+  KeyJ: 71,
+  KeyI: 71,
+  KeyK: 72,
+  KeyO: 73,
+  KeyL: 74,
 }
 
 export function MiniPlayableKeys({
@@ -172,13 +173,13 @@ export function MiniPlayableKeys({
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      const midi = KEYBOARD_MAP[e.key.toLowerCase()]
+      const midi = KEYBOARD_CODE_MAP[e.code]
       if (midi !== undefined) {
         triggerNoteDown(midi)
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
-      const midi = KEYBOARD_MAP[e.key.toLowerCase()]
+      const midi = KEYBOARD_CODE_MAP[e.code]
       if (midi !== undefined) {
         triggerNoteUp(midi)
       }

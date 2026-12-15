@@ -13,6 +13,16 @@ type SynthOptions = {
   metronome?: boolean
 }
 
+export function applyPedalEvent(synth: Synth, controllerOrNote: number, active: boolean) {
+  if (controllerOrNote === 67) {
+    synth.setSoftPedal?.(active)
+  } else if (controllerOrNote === 66) {
+    synth.setSostenuto?.(active)
+  } else {
+    synth.setSustain?.(active)
+  }
+}
+
 export async function getSynth(
   instrument: InstrumentName | number,
   options: SynthOptions = {},
@@ -22,6 +32,8 @@ export async function getSynth(
       playNote() {},
       stopNote() {},
       setSustain() {},
+      setSoftPedal() {},
+      setSostenuto() {},
       setMasterVolume() {},
       getInstrument() {
         return gmInstruments[0]
@@ -69,6 +81,12 @@ class SynthStub implements Synth {
   setSustain(active: boolean) {
     this.synth?.setSustain?.(active)
   }
+  setSoftPedal(active: boolean) {
+    this.synth?.setSoftPedal?.(active)
+  }
+  setSostenuto(active: boolean) {
+    this.synth?.setSostenuto?.(active)
+  }
   setMasterVolume(vol: number) {
     this.masterVolume = vol
     this.synth?.setMasterVolume(vol)
@@ -77,6 +95,14 @@ class SynthStub implements Synth {
   getInstrument(): InstrumentName {
     return this.synth?.getInstrument() ?? gmInstruments[0]
   }
+}
+
+function computeDynamicGain(velocity: number, masterVolume: number, softPedal: boolean): number {
+  const norm = Math.max(0, Math.min(1, velocity / 127))
+  // Musical exponential curve gives clear contrast between pp (~32), mf (~80), and ff (~120)
+  const curve = Math.pow(norm, 1.55)
+  const softFactor = softPedal ? 0.56 : 1
+  return curve * masterVolume * softFactor
 }
 
 class InstrumentSynth implements Synth {
@@ -89,10 +115,15 @@ class InstrumentSynth implements Synth {
   /** Map from note to currently BufferSource */
   playing: Map<
     number,
-    { gainNode: GainNode; velocity: number; sourceNode: AudioBufferSourceNode }
+    { gainNode: GainNode; velocity: number; softApplied: boolean; sourceNode: AudioBufferSourceNode }
   > = new Map()
+  activelyHeldNotes: Set<number> = new Set()
   sustainActive = false
   sustainedNotes: Set<number> = new Set()
+  softPedalActive = false
+  sostenutoActive = false
+  sostenutoCapturedNotes: Set<number> = new Set()
+  sostenutoHeldVoices: Set<number> = new Set()
 
   constructor(instrument: InstrumentName, options: SynthOptions) {
     const soundfont = soundfonts[instrument]
@@ -110,33 +141,56 @@ class InstrumentSynth implements Synth {
       midi.pressOutput(note, this.masterVolume)
     }
     if (!this.metronome && !isAudioContextEnabled()) {
+      this.activelyHeldNotes.add(note)
       return
     }
+    // Release any previous ringing instance of the same pitch cleanly before re-attacking
+    if (this.playing.has(note)) {
+      this.releaseNoteNow_(note)
+    }
+
     const key = getKeyForSoundfont(note)
     const audioContext = getAudioContext()
     const sourceNode = audioContext.createBufferSource()
     sourceNode.buffer = this.soundfont[key]
 
+    const softApplied = this.softPedalActive && !this.metronome
     const gainNode = audioContext.createGain()
-    gainNode.gain.value = (velocity / 127) * this.masterVolume
+    gainNode.gain.value = computeDynamicGain(velocity, this.masterVolume, softApplied)
 
-    sourceNode.connect(gainNode)
+    if (softApplied) {
+      const filter = audioContext.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 1650
+      filter.Q.value = 0.65
+      sourceNode.connect(filter)
+      filter.connect(gainNode)
+    } else {
+      sourceNode.connect(gainNode)
+    }
     gainNode.connect(audioContext.destination)
     sourceNode.start()
 
+    this.activelyHeldNotes.add(note)
     this.sustainedNotes.delete(note)
-    this.playing.set(note, { gainNode, velocity, sourceNode })
+    this.sostenutoHeldVoices.delete(note)
+    this.playing.set(note, { gainNode, velocity, softApplied, sourceNode })
   }
 
   stopNote(note: number) {
     if (!this.metronome) {
       midi.releaseOutput(note)
     }
+    this.activelyHeldNotes.delete(note)
     if (!this.playing.has(note)) {
       return
     }
     if (this.sustainActive && !this.metronome) {
       this.sustainedNotes.add(note)
+      return
+    }
+    if (this.sostenutoActive && this.sostenutoCapturedNotes.has(note) && !this.metronome) {
+      this.sostenutoHeldVoices.add(note)
       return
     }
     this.releaseNoteNow_(note)
@@ -152,6 +206,43 @@ class InstrumentSynth implements Synth {
       const toRelease = Array.from(this.sustainedNotes)
       this.sustainedNotes.clear()
       for (const note of toRelease) {
+        if (this.activelyHeldNotes.has(note)) continue
+        if (this.sostenutoActive && this.sostenutoCapturedNotes.has(note)) {
+          this.sostenutoHeldVoices.add(note)
+          continue
+        }
+        this.releaseNoteNow_(note)
+      }
+    }
+  }
+
+  setSoftPedal(active: boolean) {
+    if (this.softPedalActive === active) return
+    this.softPedalActive = active
+    if (!this.metronome) {
+      midi.sendSoftPedalOutput?.(active)
+    }
+  }
+
+  setSostenuto(active: boolean) {
+    if (this.sostenutoActive === active) return
+    this.sostenutoActive = active
+    if (!this.metronome) {
+      midi.sendSostenutoOutput?.(active)
+    }
+    if (active) {
+      // Snapshot ONLY notes already pressed at the moment middle pedal engages
+      this.sostenutoCapturedNotes = new Set(this.activelyHeldNotes)
+    } else {
+      this.sostenutoCapturedNotes.clear()
+      const toRelease = Array.from(this.sostenutoHeldVoices)
+      this.sostenutoHeldVoices.clear()
+      for (const note of toRelease) {
+        if (this.activelyHeldNotes.has(note)) continue
+        if (this.sustainActive) {
+          this.sustainedNotes.add(note)
+          continue
+        }
         this.releaseNoteNow_(note)
       }
     }
@@ -182,8 +273,8 @@ class InstrumentSynth implements Synth {
 
   setMasterVolume(volume: number) {
     this.masterVolume = volume
-    for (let { gainNode, velocity } of this.playing.values()) {
-      gainNode.gain.value = (velocity / 127) * this.masterVolume
+    for (let { gainNode, velocity, softApplied } of this.playing.values()) {
+      gainNode.gain.value = computeDynamicGain(velocity, this.masterVolume, softApplied)
     }
   }
 

@@ -31,6 +31,8 @@ type CanvasRendererProps = {
   selectedRange?: { start: number; end: number }
   enableTouchscroll?: boolean
   game?: boolean
+  interactive?: boolean
+  zoom?: number
   editMode?: boolean
   selectedNoteIndex?: number | null
   onSelectNote?: (hit: ScoreNoteHit | null) => void
@@ -46,6 +48,8 @@ function CanvasRenderer({
   constrictView = true,
   enableTouchscroll = false,
   game = false,
+  interactive = true,
+  zoom = 1,
   editMode = false,
   selectedNoteIndex = null,
   onSelectNote,
@@ -72,6 +76,7 @@ function CanvasRenderer({
     const baseKeySignature = config.keySignature ?? song.keySignature
     const transpose = config.transpose ?? 0
     const effectiveKeySignature = baseKeySignature ?? 'C'
+    const safeZoom = zoom > 0 ? zoom : 1
     const state: GivenState = {
       time: getTime(),
       visualization: config.visualization,
@@ -81,8 +86,8 @@ function CanvasRenderer({
       noteLabels: config.noteLabels,
       coloredNotes: config.coloredNotes,
       transpose,
-      windowWidth: width,
-      height,
+      windowWidth: width / safeZoom,
+      height: height / safeZoom,
       pps,
       hands: handSettings,
       hand,
@@ -97,9 +102,17 @@ function CanvasRenderer({
       canvasRect,
       selectedRange,
       game,
+      interactive,
       player,
     }
-    render(state)
+    if (safeZoom !== 1) {
+      ctx.save()
+      ctx.scale(safeZoom, safeZoom)
+      render(state)
+      ctx.restore()
+    } else {
+      render(state)
+    }
   }
 
   const isScoreMode = config.visualization === 'score'

@@ -1,19 +1,21 @@
 import midiState, { useRecordMidi } from '@/features/midi'
 import { loadRecordings, recordingsAtom, StoredRecording } from '@/features/persist'
 import { SongVisualizer } from '@/features/SongVisualization'
-import { InstrumentName, useSynth } from '@/features/synth'
-import { useLazyStableRef } from '@/hooks'
+import { applyPedalEvent, InstrumentName, useSynth } from '@/features/synth'
+import { useEventListener, useLazyStableRef } from '@/hooks'
 import { MidiModal } from '@/pages/play/components/MidiModal'
 import { MidiStateEvent, SongConfig } from '@/types'
 import { bytesToBase64 } from '@/utils'
 import { useAtomValue } from 'jotai'
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import RecordingModal from './components/RecordingModal'
 import SavedRecordingsModal from './components/SavedRecordingsModal'
 import TopBar from './components/TopBar'
 import FreePlayer from './utils/free-player'
 
 export default function FreePlay() {
+  const navigate = useNavigate()
   const [instrumentName, setInstrumentName] = useState<InstrumentName>('acoustic_grand_piano')
   const synthState = useSynth(instrumentName)
   const freePlayer = useLazyStableRef(() => new FreePlayer())
@@ -25,10 +27,30 @@ export default function FreePlay() {
   const [activeSavedReplay, setActiveSavedReplay] = useState<StoredRecording | null>(null)
   const [emptyNotice, setEmptyNotice] = useState(false)
   const recordings = useAtomValue(recordingsAtom)
+  const hasModalOpen =
+    isMidiModalOpen ||
+    isReplaysModalOpen ||
+    recordingPreview.length > 0 ||
+    activeSavedReplay !== null
 
   useEffect(() => {
     void loadRecordings()
   }, [])
+
+  useEventListener<KeyboardEvent>('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const target = event.target as HTMLElement | null
+    if (
+      target &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+    ) {
+      target.blur()
+      return
+    }
+    if (hasModalOpen) return
+    event.preventDefault()
+    navigate('/')
+  })
 
   const handleNoteDown = useCallback(
     (note: number, velocity: number = 80) => {
@@ -49,7 +71,7 @@ export default function FreePlay() {
   useEffect(() => {
     const handleMidiStateEvent = (e: MidiStateEvent) => {
       if (e.type === 'sustain') {
-        synthState.synth.setSustain?.(Boolean(e.sustain))
+        applyPedalEvent(synthState.synth, e.note, Boolean(e.sustain))
         return
       }
       if (e.type === 'up') {
@@ -161,6 +183,7 @@ export default function FreePlay() {
             handSettings={{ 1: { hand: 'right' } }}
             getTime={() => freePlayer.getTime()}
             constrictView={false}
+            interactive={!hasModalOpen}
           />
         </div>
       </div>

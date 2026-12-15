@@ -46,6 +46,7 @@ export default function TopBar({
   const recordTooltip = isRecordingAudio ? 'Stop recording' : 'Start recording audio'
   const [metronomeOn, setMetronomeOn] = useState(false)
   const [metronomeBpm, setMetronomeBpm] = useState(120)
+  const [bpmInput, setBpmInput] = useState('120')
   const [metronomeSpeed, setMetronomeSpeed] = useState<0.5 | 1 | 2>(1)
   const [accentEvery, setAccentEvery] = useState<AccentMeter>(4)
   const [metronomeVolume, setMetronomeVolume] = useState(0.65)
@@ -76,6 +77,10 @@ export default function TopBar({
       }, 40)
     }, 220)
   }
+
+  useEffect(() => {
+    setBpmInput(String(metronomeBpm))
+  }, [metronomeBpm])
 
   useEffect(() => stopBpmHold, [])
 
@@ -152,16 +157,35 @@ export default function TopBar({
                 -
               </button>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 aria-label="Metronome BPM"
-                min={20}
-                max={300}
-                value={metronomeBpm}
+                value={bpmInput}
                 onChange={(e) => {
-                  const v = Number(e.target.value)
-                  if (Number.isFinite(v)) setMetronomeBpm(v)
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 3)
+                  setBpmInput(digits)
+                  if (digits.length > 0) {
+                    const parsed = Number(digits)
+                    if (Number.isFinite(parsed) && parsed >= 20 && parsed <= 300) {
+                      setMetronomeBpm(parsed)
+                    }
+                  }
                 }}
-                className="w-9 bg-transparent text-center font-mono text-xs font-medium text-sr-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                onBlur={() => {
+                  const parsed = Number(bpmInput)
+                  const clamped =
+                    bpmInput.length > 0 && Number.isFinite(parsed)
+                      ? Math.max(20, Math.min(300, parsed))
+                      : metronomeBpm
+                  setMetronomeBpm(clamped)
+                  setBpmInput(String(clamped))
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    ;(e.currentTarget as HTMLInputElement).blur()
+                  }
+                }}
+                className="w-10 bg-transparent text-center font-mono text-xs font-medium text-sr-ink outline-none"
               />
               <button
                 type="button"

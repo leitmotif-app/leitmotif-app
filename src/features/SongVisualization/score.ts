@@ -14,18 +14,31 @@ import {
   SCORE_NOTEHEAD_WIDTH,
   SCORE_STAFF_HEIGHT,
   SCORE_STAFF_SPACE,
+  SCORE_TREBLE_BASS_GAP,
   ScoreLayout,
 } from './score-layout'
 import {
   AccidentalType,
   buildScoreModel,
   DurationType,
+  DynamicMarking,
   getStaffRow,
   ScoreChordEvent,
   ScoreNoteHead,
   ScoreRestEvent,
 } from './score-model'
 import { DEFAULT_SCORE_OPTIONS } from './utils'
+
+const DYNAMIC_GLYPHS: Record<DynamicMarking, string> = {
+  ppp: glyphs.dynamicPPP,
+  pp: glyphs.dynamicPP,
+  p: glyphs.dynamicP,
+  mp: glyphs.dynamicMP,
+  mf: glyphs.dynamicMF,
+  f: glyphs.dynamicF,
+  ff: glyphs.dynamicFF,
+  fff: glyphs.dynamicFFF,
+}
 
 const MUSIC_FONT = 'Leland'
 const GLYPH_FONT_SIZE = SCORE_STAFF_HEIGHT // 40px (4 staff spaces — standard SMuFL em)
@@ -734,6 +747,15 @@ function drawSystem(
       state.noteLabels,
       state.selectedNoteIndex,
     )
+
+    // Dynamic marking (pp, p, mp, mf, f, ff) centered between staves
+    if (m.data.dynamic) {
+      const firstEventX = m.treble.events[0]?.x ?? m.bass.events[0]?.x ?? m.contentStartX
+      const dynY = sys.trebleTopY + SCORE_STAFF_HEIGHT + SCORE_TREBLE_BASS_GAP * 0.56
+      ctx.font = `${SCORE_STAFF_SPACE * 2.5}px ${MUSIC_FONT}`
+      ctx.fillStyle = activePalette.ink
+      ctx.fillText(DYNAMIC_GLYPHS[m.data.dynamic], firstEventX - 4, dynY)
+    }
 
     // Measure right barline (final double barline on last measure of the song)
     const barX = m.x + m.width

@@ -197,7 +197,8 @@ export default function SongPreviewModal({
       show={show && !!id}
       onClose={handleClose}
       className="overflow-hidden rounded-[26px] border border-sr-line bg-sr-surface p-0 text-sr-ink shadow-2xl"
-      modalClassName="max-w-[1060px] w-[min(96vw,1060px)]"
+      modalClassName="max-w-[1060px] w-[min(96vw,1060px)] rounded-[26px] border-none bg-transparent shadow-none"
+      overlayClassName="bg-black/60 backdrop-blur-sm"
     >
       <div className="flex h-[min(90vh,680px)] w-full flex-col bg-sr-surface text-left md:flex-row">
         <div
