@@ -1,11 +1,11 @@
-import { Tooltip } from '@/components'
+import { Slider, Tooltip } from '@/components'
 import { PickInstrument } from '@/features/controls'
 import { getSynthStub, InstrumentName } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
 import { ArrowLeft, KeyboardMusic, Metronome, StartRecord, StopRecord } from '@/icons'
 import { ButtonWithTooltip } from '@/pages/play/components/TopBar'
 import clsx from 'clsx'
-import { ListMusic } from 'lucide-react'
+import { ListMusic, Volume2, VolumeX } from 'lucide-react'
 import React, { MouseEvent, useEffect, useRef, useState } from 'react'
 import { TooltipTrigger } from 'react-aria-components'
 import { Link } from 'react-router'
@@ -17,6 +17,8 @@ type TopBarProps = {
   replaysCount?: number
   value: InstrumentName
   onChange: (instrument: InstrumentName) => void
+  volume: number
+  onChangeVolume: (volume: number) => void
   onClickMidi: (e: MouseEvent<any>) => void
   onClickRecord: (e: MouseEvent<any>) => void
   onClickReplays: (e: MouseEvent<any>) => void
@@ -39,10 +41,13 @@ export default function TopBar({
   replaysCount = 0,
   value,
   onChange,
+  volume,
+  onChangeVolume,
   onClickMidi,
   onClickRecord,
   onClickReplays,
 }: TopBarProps) {
+  const prevVolumeRef = useRef(1)
   const recordTooltip = isRecordingAudio ? 'Stop recording' : 'Start recording audio'
   const [metronomeOn, setMetronomeOn] = useState(false)
   const [metronomeBpm, setMetronomeBpm] = useState(120)
@@ -266,6 +271,42 @@ export default function TopBar({
           >
             MIDI
           </PillActionButton>
+
+          <div
+            className="flex h-8 items-center gap-2 rounded-full border border-sr-line bg-sr-surface-2 px-3"
+            title={`Output volume: ${Math.round(volume * 100)}%`}
+          >
+            <button
+              type="button"
+              aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
+              onClick={() => {
+                if (volume === 0) {
+                  onChangeVolume(prevVolumeRef.current > 0 ? prevVolumeRef.current : 1)
+                } else {
+                  prevVolumeRef.current = volume
+                  onChangeVolume(0)
+                }
+              }}
+              className="flex cursor-pointer items-center justify-center text-sr-ink-2 transition hover:text-sr-ink"
+            >
+              {volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
+            <div className="w-16">
+              <Slider
+                orientation="horizontal"
+                min={0}
+                max={1}
+                step={0.01}
+                value={[volume]}
+                onValueChange={(val) => onChangeVolume(val[0])}
+                className="h-2 w-full"
+              />
+            </div>
+            <span className="w-8 text-right font-mono text-[11px] font-medium text-sr-ink-2 tabular-nums">
+              {Math.round(volume * 100)}%
+            </span>
+          </div>
+
           <PickInstrument
             className="w-auto min-w-[165px]"
             isLoading={isLoading}

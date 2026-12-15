@@ -1,5 +1,10 @@
 import midiState, { useRecordMidi } from '@/features/midi'
-import { loadRecordings, recordingsAtom, StoredRecording } from '@/features/persist'
+import {
+  loadRecordings,
+  recordingsAtom,
+  StoredRecording,
+  usePersistedState,
+} from '@/features/persist'
 import { SongVisualizer } from '@/features/SongVisualization'
 import { applyPedalEvent, InstrumentName, useSynth } from '@/features/synth'
 import { useEventListener, useLazyStableRef } from '@/hooks'
@@ -17,6 +22,7 @@ import FreePlayer from './utils/free-player'
 export default function FreePlay() {
   const navigate = useNavigate()
   const [instrumentName, setInstrumentName] = useState<InstrumentName>('acoustic_grand_piano')
+  const [volume, setVolume] = usePersistedState<number>('leitmotif:freeplay-volume', 1)
   const synthState = useSynth(instrumentName)
   const freePlayer = useLazyStableRef(() => new FreePlayer())
   const [isMidiModalOpen, setMidiModal] = useState(false)
@@ -36,6 +42,10 @@ export default function FreePlay() {
   useEffect(() => {
     void loadRecordings()
   }, [])
+
+  useEffect(() => {
+    synthState.synth.setMasterVolume(volume)
+  }, [synthState.synth, synthState.loading, volume])
 
   useEventListener<KeyboardEvent>('keydown', (event) => {
     if (event.key !== 'Escape') return
@@ -126,6 +136,8 @@ export default function FreePlay() {
           isError={synthState.error}
           value={instrumentName}
           onChange={(name) => setInstrumentName(name)}
+          volume={volume}
+          onChangeVolume={setVolume}
         />
         {emptyNotice && (
           <div className="pointer-events-none fixed top-16 left-1/2 z-40 -translate-x-1/2 rounded-full border border-sr-line bg-sr-surface-2 px-4 py-1.5 text-xs font-medium text-sr-ink shadow-lg backdrop-blur-md">
