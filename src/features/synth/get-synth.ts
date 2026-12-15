@@ -3,7 +3,12 @@ import midi from '../midi'
 import gmInstruments from './instruments'
 import { loadInstrument, soundfonts } from './loadInstrument'
 import { InstrumentName, SoundFont, Synth } from './types'
-import { getAudioContext, getKeyForSoundfont, isAudioContextEnabled } from './utils'
+import {
+  getAudioContext,
+  getKeyForSoundfont,
+  getOutputDestination,
+  isAudioContextEnabled,
+} from './utils'
 
 function isValidInstrument(instrument: InstrumentName | undefined) {
   return instrument && gmInstruments.find((s) => s === instrument)
@@ -97,12 +102,20 @@ class SynthStub implements Synth {
   }
 }
 
-function computeDynamicGain(velocity: number, masterVolume: number, softPedal: boolean): number {
+const INSTRUMENT_GAIN_SCALE = 3.0
+
+function computeDynamicGain(
+  velocity: number,
+  masterVolume: number,
+  softPedal: boolean,
+  isMetronome = false,
+): number {
   const norm = Math.max(0, Math.min(1, velocity / 127))
   // Musical exponential curve gives clear contrast between pp (~32), mf (~80), and ff (~120)
   const curve = Math.pow(norm, 1.55)
   const softFactor = softPedal ? 0.56 : 1
-  return curve * masterVolume * softFactor
+  const scale = isMetronome ? 1 : INSTRUMENT_GAIN_SCALE
+  return curve * masterVolume * softFactor * scale
 }
 
 class InstrumentSynth implements Synth {
@@ -156,7 +169,12 @@ class InstrumentSynth implements Synth {
 
     const softApplied = this.softPedalActive && !this.metronome
     const gainNode = audioContext.createGain()
-    gainNode.gain.value = computeDynamicGain(velocity, this.masterVolume, softApplied)
+    gainNode.gain.value = computeDynamicGain(
+      velocity,
+      this.masterVolume,
+      softApplied,
+      this.metronome,
+    )
 
     if (softApplied) {
       const filter = audioContext.createBiquadFilter()
@@ -168,7 +186,7 @@ class InstrumentSynth implements Synth {
     } else {
       sourceNode.connect(gainNode)
     }
-    gainNode.connect(audioContext.destination)
+    gainNode.connect(getOutputDestination())
     sourceNode.start()
 
     this.activelyHeldNotes.add(note)
@@ -274,7 +292,12 @@ class InstrumentSynth implements Synth {
   setMasterVolume(volume: number) {
     this.masterVolume = volume
     for (let { gainNode, velocity, softApplied } of this.playing.values()) {
-      gainNode.gain.value = computeDynamicGain(velocity, this.masterVolume, softApplied)
+      gainNode.gain.value = computeDynamicGain(
+        velocity,
+        this.masterVolume,
+        softApplied,
+        this.metronome,
+      )
     }
   }
 

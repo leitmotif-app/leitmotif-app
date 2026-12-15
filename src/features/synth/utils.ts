@@ -31,12 +31,31 @@ function decodeAudio(arrayBuf: ArrayBufferLike) {
 }
 
 let AudioContext: AudioContext | undefined
+let MasterLimiter: DynamicsCompressorNode | undefined
 function getAudioContext() {
   if (AudioContext === undefined) {
     const AC = window.AudioContext || (window as any).webkitAudioContext
     AudioContext = new AC()
   }
   return AudioContext
+}
+
+/**
+ * Shared soft-knee limiter before speakers so boosted synth gains (up to 300%)
+ * play cleanly without digital clipping on dense chords.
+ */
+function getOutputDestination(): AudioNode {
+  const ctx = getAudioContext()
+  if (!MasterLimiter || MasterLimiter.context !== ctx) {
+    MasterLimiter = ctx.createDynamicsCompressor()
+    MasterLimiter.threshold.value = -6
+    MasterLimiter.knee.value = 12
+    MasterLimiter.ratio.value = 6
+    MasterLimiter.attack.value = 0.003
+    MasterLimiter.release.value = 0.14
+    MasterLimiter.connect(ctx.destination)
+  }
+  return MasterLimiter
 }
 
 type JotaiStore = ReturnType<typeof getDefaultStore>
@@ -53,6 +72,7 @@ export function disableAudioContext() {
 function resetAudioContext() {
   getAudioContext().close()
   AudioContext = undefined
+  MasterLimiter = undefined
 }
 export function enableAudioContext() {
   store.set(audioContextEnabledAtom, true)
@@ -101,4 +121,4 @@ function iOSAudioContextFix() {
   document.removeEventListener('touchend', iOSAudioContextFix)
 }
 
-export { getAudioContext, parseMidiJsSoundfont, getKeyForSoundfont }
+export { getAudioContext, getOutputDestination, parseMidiJsSoundfont, getKeyForSoundfont }
