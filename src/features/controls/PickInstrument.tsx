@@ -15,15 +15,15 @@ type PickInstrumentProps = {
 }
 
 const comboFieldStyles = {
-  sm: 'h-7 rounded-md border border-zinc-700 bg-zinc-900/70 transition hover:bg-white/10 cursor-default outline-0 outline-offset-0 focus-within:outline-0 focus-visible:outline-0',
-  md: 'h-8 rounded-md border border-zinc-700 bg-zinc-900/70 transition hover:bg-white/10 cursor-default outline-0 outline-offset-0 focus-within:outline-0 focus-visible:outline-0',
-  lg: 'h-9 rounded-md border border-zinc-700 bg-zinc-900/70 transition hover:bg-white/10 cursor-default outline-0 outline-offset-0 focus-within:outline-0 focus-visible:outline-0',
+  sm: 'h-7 rounded-full border border-sr-line bg-sr-surface-2 transition hover:bg-sr-surface-3 cursor-default outline-0 outline-offset-0 focus-within:outline-0 focus-visible:outline-0',
+  md: 'h-8 rounded-full border border-sr-line bg-sr-surface-2 transition hover:bg-sr-surface-3 cursor-default outline-0 outline-offset-0 focus-within:outline-0 focus-visible:outline-0',
+  lg: 'h-9 rounded-full border border-sr-line bg-sr-surface-2 transition hover:bg-sr-surface-3 cursor-default outline-0 outline-offset-0 focus-within:outline-0 focus-visible:outline-0',
 }
 
 const comboInputStyles = {
-  sm: 'min-w-0 flex-1 bg-transparent px-2 py-0 text-[11px] font-medium text-zinc-200 outline-none cursor-default focus:cursor-text',
-  md: 'min-w-0 flex-1 bg-transparent px-2.5 py-0 text-sm font-medium text-zinc-200 outline-none cursor-default focus:cursor-text',
-  lg: 'min-w-0 flex-1 bg-transparent px-2.5 py-0 text-sm font-medium text-zinc-200 outline-none cursor-default focus:cursor-text',
+  sm: 'min-w-0 flex-1 bg-transparent px-2.5 py-0 text-[11px] font-medium text-sr-ink outline-none cursor-default focus:cursor-text',
+  md: 'min-w-0 flex-1 bg-transparent px-3 py-0 text-xs font-medium text-sr-ink outline-none cursor-default focus:cursor-text',
+  lg: 'min-w-0 flex-1 bg-transparent px-3 py-0 text-sm font-medium text-sr-ink outline-none cursor-default focus:cursor-text',
 }
 
 export function PickInstrument({
@@ -65,7 +65,7 @@ export function PickInstrument({
       isDisabled={isDisabled}
       fieldGroupClassName={clsx(comboFieldStyles[size], className)}
       inputClassName={comboInputStyles[size]}
-      buttonClassName="text-zinc-400 group-hover:text-zinc-200 transition-colors"
+      buttonClassName="text-sr-ink-2 group-hover:text-sr-ink transition-colors"
       selectedKey={value}
       inputValue={inputValue}
       onInputChange={setInputValue}

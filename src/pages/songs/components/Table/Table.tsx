@@ -1,8 +1,9 @@
-import { computeSongMasterySummary, SongMasteryData } from '@/features/persist'
+import { computeSongMasterySummary, isUploadedSongId, SongMasteryData } from '@/features/persist'
 import { ChevronDown } from '@/icons'
 import { SongMetadata } from '@/types'
 import { formatTime } from '@/utils'
 import clsx from 'clsx'
+import { Trash2 } from 'lucide-react'
 import * as React from 'react'
 import { useMemo, useState } from 'react'
 import { useCollator, useFilter } from 'react-aria'
@@ -14,6 +15,7 @@ type SongsTableProps = {
   selectedId?: string
   masteryMap?: Record<string, SongMasteryData>
   onSelectRow: (id: string) => void
+  onDeleteSong?: (id: string) => void
 }
 
 type SortState = {
@@ -22,7 +24,7 @@ type SortState = {
 }
 
 function formatRelativeDate(ts?: number): string {
-  if (!ts) return '—'
+  if (!ts) return '-'
   const diffMin = Math.floor((Date.now() - ts) / 60000)
   if (diffMin < 1) return 'Just now'
   if (diffMin < 60) return `${diffMin}m ago`
@@ -39,6 +41,7 @@ export default function Table({
   selectedId,
   masteryMap = {},
   onSelectRow,
+  onDeleteSong,
 }: SongsTableProps) {
   const { contains } = useFilter({ sensitivity: 'base' })
   const collator = useCollator({ numeric: true, sensitivity: 'base' })
@@ -182,14 +185,31 @@ export default function Table({
                         {progressPct}%
                       </span>
                     ) : (
-                      '—'
+                      '-'
                     )}
                   </Cell>
                   <Cell className="hidden w-32 px-3 py-2.5 text-right text-xs text-sr-ink-2 sm:table-cell">
                     {formatRelativeDate(mastery?.lastPlayedAt)}
                   </Cell>
                   <Cell className="w-24 px-4 py-2.5 text-right font-mono text-xs text-sr-ink-2">
-                    {formatTime(item.duration)}
+                    <div className="flex items-center justify-end gap-2">
+                      <span>{formatTime(item.duration)}</span>
+                      {onDeleteSong && (isUploadedSongId(item.id) || item.source === 'recording') && (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.title}`}
+                          title={item.source === 'recording' ? 'Delete replay' : 'Delete imported song'}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onDeleteSong(item.id)
+                          }}
+                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-3 transition hover:border-red-500/40 hover:text-red-500"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
                   </Cell>
                 </Row>
               )

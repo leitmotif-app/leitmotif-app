@@ -5,6 +5,7 @@ import { useLazyStableRef } from '@/hooks'
 import { ArrowLeft, KeyboardMusic, Metronome, StartRecord, StopRecord } from '@/icons'
 import { ButtonWithTooltip } from '@/pages/play/components/TopBar'
 import clsx from 'clsx'
+import { ListMusic } from 'lucide-react'
 import React, { MouseEvent, useEffect, useRef, useState } from 'react'
 import { TooltipTrigger } from 'react-aria-components'
 import { Link } from 'react-router'
@@ -13,32 +14,70 @@ type TopBarProps = {
   isError: boolean
   isLoading: boolean
   isRecordingAudio: boolean
+  replaysCount?: number
   value: InstrumentName
   onChange: (instrument: InstrumentName) => void
   onClickMidi: (e: MouseEvent<any>) => void
   onClickRecord: (e: MouseEvent<any>) => void
+  onClickReplays: (e: MouseEvent<any>) => void
+}
+
+type AccentMeter = 0 | 2 | 3 | 4 | 6
+const ACCENT_CYCLE: AccentMeter[] = [4, 3, 2, 6, 0]
+const ACCENT_LABELS: Record<AccentMeter, string> = {
+  4: '1st · 4/4',
+  3: '1st · 3/4',
+  2: '1st · 2/4',
+  6: '1st · 6/8',
+  0: '1st · Off',
 }
 
 export default function TopBar({
   isError,
   isLoading,
   isRecordingAudio,
+  replaysCount = 0,
   value,
   onChange,
   onClickMidi,
   onClickRecord,
+  onClickReplays,
 }: TopBarProps) {
   const recordTooltip = isRecordingAudio ? 'Stop recording' : 'Start recording audio'
   const [metronomeOn, setMetronomeOn] = useState(false)
   const [metronomeBpm, setMetronomeBpm] = useState(120)
   const [metronomeSpeed, setMetronomeSpeed] = useState<0.5 | 1 | 2>(1)
-  const [accentFirst, setAccentFirst] = useState(true)
+  const [accentEvery, setAccentEvery] = useState<AccentMeter>(4)
   const [metronomeVolume, setMetronomeVolume] = useState(0.65)
   const metronomeSynth = useLazyStableRef(() => getSynthStub('woodblock', { metronome: true }))
-  const metronomeAccentedSynth = useLazyStableRef(() =>
-    getSynthStub('agogo', { metronome: true }),
-  )
   const beatRef = useRef(0)
+  const holdTimeoutRef = useRef<number | null>(null)
+  const holdIntervalRef = useRef<number | null>(null)
+
+  const stopBpmHold = () => {
+    if (holdTimeoutRef.current !== null) {
+      window.clearTimeout(holdTimeoutRef.current)
+      holdTimeoutRef.current = null
+    }
+    if (holdIntervalRef.current !== null) {
+      window.clearInterval(holdIntervalRef.current)
+      holdIntervalRef.current = null
+    }
+  }
+
+  const startBpmHold = (delta: number) => {
+    stopBpmHold()
+    const step = (amount: number) =>
+      setMetronomeBpm((b) => Math.max(20, Math.min(300, b + amount)))
+    step(delta)
+    holdTimeoutRef.current = window.setTimeout(() => {
+      holdIntervalRef.current = window.setInterval(() => {
+        step(delta * 2)
+      }, 40)
+    }, 220)
+  }
+
+  useEffect(() => stopBpmHold, [])
 
   useEffect(() => {
     if (!metronomeOn) {
@@ -47,7 +86,7 @@ export default function TopBar({
     }
 
     const playClick = () => {
-      const isFirst = accentFirst && beatRef.current % 4 === 0
+      const isFirst = accentEvery > 0 && beatRef.current % accentEvery === 0
       beatRef.current++
       const vel = Math.round(metronomeVolume * 127)
       if (vel > 0) {
@@ -64,59 +103,90 @@ export default function TopBar({
     metronomeOn,
     metronomeBpm,
     metronomeSpeed,
-    accentFirst,
+    accentEvery,
     metronomeVolume,
     metronomeSynth,
   ])
 
   return (
-    <div className="relative z-10 h-14 w-screen border-b border-sr-line bg-sr-surface px-4 text-sr-ink">
-      <div className="flex h-full items-center gap-3">
+    <div className="relative z-10 flex h-14 w-screen items-center border-b border-sr-line bg-sr-surface/85 px-4 text-sr-ink backdrop-blur-xl">
+      <div className="flex w-full items-center gap-3">
         <ButtonWithTooltip tooltip="Back">
-          <Link to="/">
-            <ArrowLeft size={20} />
+          <Link
+            to="/"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-sr-line bg-sr-surface-2 text-sr-ink transition hover:bg-sr-surface-3"
+          >
+            <ArrowLeft size={16} />
           </Link>
         </ButtonWithTooltip>
         <span className="text-sm font-semibold tracking-[-0.01em] text-sr-ink">Free Play</span>
+
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border border-sr-line-2 bg-sr-surface-2 px-2 py-1">
+          {/* Clean iOS-pill Metronome Cluster */}
+          <div className="hidden items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 p-1 sm:flex">
             <button
               type="button"
               onClick={() => setMetronomeOn((m) => !m)}
               title={metronomeOn ? 'Stop metronome' : 'Start metronome'}
               className={clsx(
-                'flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition',
+                'flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition',
                 metronomeOn
-                  ? 'bg-sr-accent text-white'
-                  : 'text-sr-ink-2 hover:text-sr-ink',
+                  ? 'bg-[#0a84ff] text-white shadow-sm'
+                  : 'text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink',
               )}
             >
-              <Metronome size={14} />
+              <Metronome size={13} />
               <span>{metronomeOn ? 'On' : 'Metronome'}</span>
             </button>
-            <input
-              type="number"
-              aria-label="Metronome BPM"
-              min={20}
-              max={300}
-              value={metronomeBpm}
-              onChange={(e) => {
-                const v = Number(e.target.value)
-                if (Number.isFinite(v)) setMetronomeBpm(v)
-              }}
-              className="w-12 rounded bg-transparent text-center font-mono text-xs text-sr-ink outline-none"
-            />
-            <span className="pr-1 font-mono text-[10px] text-sr-ink-2">BPM</span>
-            <div className="flex items-center gap-0.5 border-l border-sr-line-2 pl-1.5">
+
+            <div className="flex items-center gap-0.5 rounded-full border border-sr-line bg-sr-surface px-1.5 py-0.5">
+              <button
+                type="button"
+                aria-label="Decrease BPM"
+                onPointerDown={() => startBpmHold(-1)}
+                onPointerUp={stopBpmHold}
+                onPointerLeave={stopBpmHold}
+                onPointerCancel={stopBpmHold}
+                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-xs text-sr-ink-2 select-none transition hover:bg-sr-surface-2 hover:text-sr-ink"
+              >
+                -
+              </button>
+              <input
+                type="number"
+                aria-label="Metronome BPM"
+                min={20}
+                max={300}
+                value={metronomeBpm}
+                onChange={(e) => {
+                  const v = Number(e.target.value)
+                  if (Number.isFinite(v)) setMetronomeBpm(v)
+                }}
+                className="w-9 bg-transparent text-center font-mono text-xs font-medium text-sr-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                aria-label="Increase BPM"
+                onPointerDown={() => startBpmHold(1)}
+                onPointerUp={stopBpmHold}
+                onPointerLeave={stopBpmHold}
+                onPointerCancel={stopBpmHold}
+                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-xs text-sr-ink-2 select-none transition hover:bg-sr-surface-2 hover:text-sr-ink"
+              >
+                +
+              </button>
+              <span className="pr-1 font-mono text-[10px] text-sr-ink-3">BPM</span>
+            </div>
+
+            <div className="flex items-center rounded-full border border-sr-line bg-sr-surface p-0.5">
               {([0.5, 1, 2] as const).map((sp) => (
                 <button
                   key={sp}
                   type="button"
                   onClick={() => setMetronomeSpeed(sp)}
                   className={clsx(
-                    'cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold transition',
+                    'cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-medium transition',
                     metronomeSpeed === sp
-                      ? 'bg-sr-ink text-sr-surface'
+                      ? 'bg-sr-ink text-sr-surface shadow-xs'
                       : 'text-sr-ink-2 hover:text-sr-ink',
                   )}
                 >
@@ -124,48 +194,62 @@ export default function TopBar({
                 </button>
               ))}
             </div>
+
             <button
               type="button"
-              onClick={() => setAccentFirst((a) => !a)}
-              title="Emphasize beat 1"
+              onClick={() =>
+                setAccentEvery((cur) => ACCENT_CYCLE[(ACCENT_CYCLE.indexOf(cur) + 1) % ACCENT_CYCLE.length])
+              }
+              title="Cycle first-beat emphasis (4/4, 3/4, 2/4, 6/8, Off)"
               className={clsx(
-                'cursor-pointer rounded border-l border-sr-line-2 px-2 py-0.5 text-[10px] font-semibold transition',
-                accentFirst ? 'text-sr-accent' : 'text-sr-ink-2 hover:text-sr-ink',
+                'cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition',
+                accentEvery > 0
+                  ? 'bg-[#0a84ff]/15 text-[#0a84ff] dark:text-[#38bdf8]'
+                  : 'text-sr-ink-2 hover:text-sr-ink',
               )}
             >
-              1st
+              {ACCENT_LABELS[accentEvery]}
             </button>
+
             <button
               type="button"
               onClick={() =>
                 setMetronomeVolume((v) => (v < 0.5 ? 0.65 : v < 0.85 ? 0.95 : 0.35))
               }
               title="Metronome volume"
-              className="cursor-pointer rounded border-l border-sr-line-2 px-1.5 py-0.5 text-[10px] font-semibold text-sr-ink-2 hover:text-sr-ink"
+              className="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
             >
-              {metronomeVolume < 0.5 ? 'low' : metronomeVolume < 0.85 ? 'med' : 'high'}
+              {metronomeVolume < 0.5 ? 'Low' : metronomeVolume < 0.85 ? 'Med' : 'High'}
             </button>
           </div>
+
           <RecordPillButton
             isRecording={isRecordingAudio}
             tooltip={recordTooltip}
             onClick={onClickRecord}
           />
+          <PillActionButton
+            tooltip="Open saved replays"
+            onClick={onClickReplays}
+            icon={<ListMusic className="h-4 w-4" />}
+          >
+            {replaysCount > 0 ? `Replays (${replaysCount})` : 'Replays'}
+          </PillActionButton>
+          <PillActionButton
+            tooltip="Choose a MIDI device"
+            onClick={onClickMidi}
+            icon={<KeyboardMusic />}
+          >
+            MIDI
+          </PillActionButton>
+          <PickInstrument
+            className="w-auto min-w-[165px]"
+            isLoading={isLoading}
+            errorMessage={isError ? 'Error loading instruments' : undefined}
+            value={value}
+            onChange={onChange}
+          />
         </div>
-        <PillActionButton
-          tooltip="Choose a MIDI device"
-          onClick={onClickMidi}
-          icon={<KeyboardMusic />}
-        >
-          MIDI
-        </PillActionButton>
-        <PickInstrument
-          className="w-auto min-w-[160px]"
-          isLoading={isLoading}
-          errorMessage={isError ? 'Error loading instruments' : undefined}
-          value={value}
-          onChange={onChange}
-        />
       </div>
     </div>
   )
@@ -179,26 +263,43 @@ type RecordPillButtonProps = {
 }
 
 function RecordPillButton({ isRecording, tooltip, onClick, className }: RecordPillButtonProps) {
+  const [elapsedSec, setElapsedSec] = useState(0)
+
+  useEffect(() => {
+    if (!isRecording) {
+      setElapsedSec(0)
+      return
+    }
+    const start = Date.now()
+    const id = window.setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - start) / 1000))
+    }, 500)
+    return () => window.clearInterval(id)
+  }, [isRecording])
+
+  const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0')
+  const ss = String(elapsedSec % 60).padStart(2, '0')
+
   return (
     <TooltipTrigger>
       <button
         type="button"
         className={clsx(
           className,
-          'flex h-8 items-center gap-2 rounded px-3 text-sm font-medium transition',
+          'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition',
           isRecording
             ? 'border border-rose-500/40 bg-rose-500/15 text-rose-500 hover:bg-rose-500/20'
-            : 'border border-sr-line-2 bg-sr-surface text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink',
+            : 'border border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink',
         )}
         onClick={onClick}
         onMouseDown={(event) => event.preventDefault()}
       >
         {isRecording ? (
-          <StopRecord size={14} />
+          <StopRecord size={13} />
         ) : (
-          <StartRecord size={14} className="text-red-500" />
+          <StartRecord size={13} className="text-red-500" />
         )}
-        <span>Record</span>
+        <span>{isRecording ? `Stop ${mm}:${ss}` : 'Record'}</span>
       </button>
       <Tooltip>{tooltip}</Tooltip>
     </TooltipTrigger>
@@ -220,14 +321,13 @@ function PillActionButton({ tooltip, onClick, icon, children, className }: PillA
         type="button"
         className={clsx(
           className,
-          'flex h-8 items-center gap-2 rounded px-3 text-sm font-medium text-gray-300 transition',
-          'border border-transparent bg-[#1e2028] hover:bg-[#232633]',
+          'flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-3 text-xs font-medium text-sr-ink-2 transition hover:bg-sr-surface-3 hover:text-sr-ink',
         )}
         onClick={onClick}
         onMouseDown={(event) => event.preventDefault()}
       >
         {React.cloneElement(icon, {
-          className: 'h-4 w-4 text-gray-300',
+          className: 'h-3.5 w-3.5',
         })}
         <span>{children}</span>
       </button>

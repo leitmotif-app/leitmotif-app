@@ -18,11 +18,11 @@ export default function AboutPage() {
   return (
     <>
       <title>About</title>
-      <div className="flex min-h-screen w-full flex-col bg-sr-surface text-sr-ink">
+      <div className="lm-studio-bg flex min-h-screen w-full flex-col text-sr-ink">
         <AppBar />
 
-        <main className="mx-auto flex w-full max-w-[780px] flex-1 flex-col gap-12 px-6 py-14">
-          <section className="space-y-4">
+        <main className="mx-auto flex w-full max-w-[780px] flex-1 flex-col gap-6 px-6 py-12">
+          <section className="space-y-4 rounded-[26px] border border-sr-line bg-sr-surface-2/80 p-7">
             <div className="flex items-center gap-3">
               <Logo width={34} height={34} />
               <h1 className="text-3xl font-semibold tracking-[-0.03em] text-sr-ink">Leitmotif</h1>
@@ -35,7 +35,7 @@ export default function AboutPage() {
             </p>
           </section>
 
-          <section className="space-y-3 border-t border-sr-line pt-8">
+          <section className="space-y-3 rounded-[26px] border border-sr-line bg-sr-surface-2/80 p-7">
             <h2 className="text-lg font-semibold tracking-[-0.02em] text-sr-ink">
               Visualization Modes
             </h2>
@@ -56,7 +56,7 @@ export default function AboutPage() {
             </ul>
           </section>
 
-          <section className="space-y-3 border-t border-sr-line pt-8">
+          <section className="space-y-3 rounded-[26px] border border-sr-line bg-sr-surface-2/80 p-7">
             <h2 className="text-lg font-semibold tracking-[-0.02em] text-sr-ink">
               Supported File Formats
             </h2>
@@ -69,7 +69,7 @@ export default function AboutPage() {
                 (label) => (
                   <span
                     key={label}
-                    className="rounded-md border border-sr-line bg-sr-surface-2 px-2.5 py-1 text-xs font-medium text-sr-ink"
+                    className="rounded-full border border-sr-line bg-sr-surface px-3 py-1 text-xs font-medium text-sr-ink"
                   >
                     {label}
                   </span>
@@ -78,15 +78,15 @@ export default function AboutPage() {
             </div>
           </section>
 
-          <section className="space-y-3 border-t border-sr-line pt-8">
+          <section className="space-y-3 rounded-[26px] border border-sr-line bg-sr-surface-2/80 p-7">
             <h2 className="text-lg font-semibold tracking-[-0.02em] text-sr-ink">
               Keyboard Shortcuts
             </h2>
-            <div className="divide-y divide-sr-line overflow-hidden rounded-lg border border-sr-line bg-sr-surface-2/40">
+            <div className="divide-y divide-sr-line overflow-hidden rounded-2xl border border-sr-line bg-sr-surface">
               {SHORTCUTS.map(([keys, desc]) => (
                 <div key={keys} className="flex items-center justify-between px-4 py-2.5 text-sm">
                   <span className="text-sr-ink-2">{desc}</span>
-                  <kbd className="rounded border border-sr-line-2 bg-sr-surface px-2 py-0.5 font-mono text-xs font-medium text-sr-ink">
+                  <kbd className="rounded-md border border-sr-line-2 bg-sr-surface-2 px-2 py-0.5 font-mono text-xs font-medium text-sr-ink">
                     {keys}
                   </kbd>
                 </div>

@@ -25,6 +25,19 @@ export function mergeGlobalPrefs(local: GlobalPrefs, remote?: GlobalPrefs | null
   if (remote.lastSession !== undefined && remote.lastSession !== null) {
     merged.lastSession = remote.lastSession
   }
+  if (remote.dailyStreak) {
+    const l = local.dailyStreak
+    const r = remote.dailyStreak
+    if (!l || (r.lastCompletedDate ?? '') > (l.lastCompletedDate ?? '')) {
+      merged.dailyStreak = r
+    } else if ((r.lastCompletedDate ?? '') === (l.lastCompletedDate ?? '')) {
+      merged.dailyStreak = {
+        streak: Math.max(l.streak, r.streak),
+        lastCompletedDate: r.lastCompletedDate ?? l.lastCompletedDate,
+        bestAccuracy: Math.max(l.bestAccuracy, r.bestAccuracy),
+      }
+    }
+  }
   return merged
 }
 

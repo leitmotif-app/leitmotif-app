@@ -5,8 +5,8 @@
 
 :root {
   --sightread-font-family:
-    'Helvetica Neue', Helvetica, -apple-system, BlinkMacSystemFont, 'SF Pro Display',
-    'Segoe UI', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue',
+    Helvetica, 'Segoe UI', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   font-family: var(--sightread-font-family);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -147,6 +147,9 @@
 }
 
 .lm-card {
+  box-shadow:
+    0 2px 10px -4px rgba(0, 0, 0, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.03);
   transition:
     transform 0.35s var(--lm-ease-spring),
     border-color 0.25s ease,
@@ -156,7 +159,17 @@
 
 .lm-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 20px 44px -18px rgba(0, 0, 0, 0.14),
+    0 4px 12px -4px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme='dark'] .lm-card {
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='dark'] .lm-card:hover {
+  box-shadow: 0 22px 48px -16px rgba(0, 0, 0, 0.65);
 }
 
 .lm-pill-arrow {
@@ -180,10 +193,52 @@
   transform: translateX(0);
 }
 
+.lm-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(88, 86, 214, 0.1),
+    transparent 65%
+  );
+}
+
+[data-theme='dark'] .lm-spotlight-card::before {
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(255, 255, 255, 0.08),
+    transparent 65%
+  );
+}
+
+.lm-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+@keyframes lm-aura-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) scale(1.06);
+  }
+}
+
+.lm-aura-breathe {
+  animation: lm-aura-breathe 12s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lm-fade-up,
   .lm-card,
-  .lm-pill-arrow {
+  .lm-pill-arrow,
+  .lm-aura-breathe {
     animation: none !important;
     transition: none !important;
     transform: none !important;
@@ -201,72 +256,82 @@
 
 @layer base {
   :root {
-    --sr-surface: #ffffff;
-    --sr-surface-2: #f5f5f7;
-    --sr-surface-3: #e8e8ed;
-    --sr-line: #e5e5ea;
-    --sr-line-2: #d1d1d6;
-    --sr-ink: #111113;
-    --sr-ink-2: #6e6e73;
-    --sr-ink-3: #aeaeb2;
-    --sr-accent: #4f46e5;
+    --sr-surface: #efece4;
+    --sr-surface-2: #faf8f4;
+    --sr-surface-3: #e7e2d8;
+    --sr-line: rgba(50, 42, 30, 0.09);
+    --sr-line-2: rgba(50, 42, 30, 0.16);
+    --sr-ink: #1b1a17;
+    --sr-ink-2: #625f57;
+    --sr-ink-3: #9c978b;
+    --sr-accent: #007aff;
     --sr-hand-left: #d97706;
-    --sr-hand-right: #2563eb;
+    --sr-hand-right: #007aff;
 
-    --background: 0 0% 100%;
-    --foreground: 224 71.4% 4.1%;
-    --card: 0 0% 100%;
-    --card-foreground: 224 71.4% 4.1%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 224 71.4% 4.1%;
-    --primary: 262.1 83.3% 57.8%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 220 14.3% 95.9%;
-    --secondary-foreground: 220.9 39.3% 11%;
-    --muted: 220 14.3% 95.9%;
-    --muted-foreground: 220 8.9% 46.1%;
-    --accent: 220 14.3% 95.9%;
-    --accent-foreground: 220.9 39.3% 11%;
+    --background: 40 24% 92%;
+    --foreground: 45 8% 10%;
+    --card: 40 33% 97%;
+    --card-foreground: 45 8% 10%;
+    --popover: 40 33% 97%;
+    --popover-foreground: 45 8% 10%;
+    --primary: 211 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 40 16% 88%;
+    --secondary-foreground: 45 8% 10%;
+    --muted: 40 16% 88%;
+    --muted-foreground: 45 6% 36%;
+    --accent: 40 16% 88%;
+    --accent-foreground: 45 8% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 20% 98%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 262.1 83.3% 57.8%;
-    --radius: 0.5rem;
+    --border: 40 12% 84%;
+    --input: 40 12% 84%;
+    --ring: 211 100% 50%;
+    --radius: 0.75rem;
   }
 
   .dark,
   [data-theme='dark'] {
-    --sr-surface: #0c0c0e;
-    --sr-surface-2: #141417;
-    --sr-surface-3: #1e1e23;
-    --sr-line: #24242a;
-    --sr-line-2: #34343d;
-    --sr-ink: #f5f5f7;
-    --sr-ink-2: #8e8e93;
-    --sr-ink-3: #58585e;
-    --sr-accent: #818cf8;
+    --sr-surface: #111114;
+    --sr-surface-2: #19191e;
+    --sr-surface-3: #24242b;
+    --sr-line: rgba(255, 255, 255, 0.085);
+    --sr-line-2: rgba(255, 255, 255, 0.16);
+    --sr-ink: #f3f3f6;
+    --sr-ink-2: #9b9ba4;
+    --sr-ink-3: #66666f;
+    --sr-accent: #e4e4ea;
     --sr-hand-left: #f59e0b;
-    --sr-hand-right: #60a5fa;
+    --sr-hand-right: #38bdf8;
 
-    --background: 224 71.4% 4.1%;
-    --foreground: 210 20% 98%;
-    --card: 224 71.4% 4.1%;
-    --card-foreground: 210 20% 98%;
-    --popover: 224 71.4% 4.1%;
-    --popover-foreground: 210 20% 98%;
-    --primary: 263.4 70% 50.4%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 215 27.9% 16.9%;
-    --secondary-foreground: 210 20% 98%;
-    --muted: 215 27.9% 16.9%;
-    --muted-foreground: 217.9 10.6% 64.9%;
-    --accent: 215 27.9% 16.9%;
-    --accent-foreground: 210 20% 98%;
+    --background: 240 8% 7%;
+    --foreground: 240 8% 95%;
+    --card: 240 9% 11%;
+    --card-foreground: 240 8% 95%;
+    --popover: 240 9% 11%;
+    --popover-foreground: 240 8% 95%;
+    --primary: 240 6% 92%;
+    --primary-foreground: 240 8% 7%;
+    --secondary: 240 8% 15%;
+    --secondary-foreground: 240 8% 95%;
+    --muted: 240 8% 15%;
+    --muted-foreground: 240 6% 62%;
+    --accent: 240 8% 15%;
+    --accent-foreground: 240 8% 95%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 20% 98%;
-    --border: 215 27.9% 16.9%;
-    --input: 215 27.9% 16.9%;
-    --ring: 263.4 70% 50.4%;
+    --border: 240 7% 17%;
+    --input: 240 7% 17%;
+    --ring: 240 6% 84%;
   }
+}
+
+.lm-studio-bg {
+  background-color: var(--sr-surface);
+  background-image: radial-gradient(900px 420px at 50% -8%, rgba(255, 255, 255, 0.03), transparent 70%);
+}
+
+[data-theme='dark'] .lm-studio-bg {
+  background-color: var(--sr-surface);
+  background-image: radial-gradient(900px 420px at 50% -6%, rgba(255, 255, 255, 0.035), transparent 70%);
 }

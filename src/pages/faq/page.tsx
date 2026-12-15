@@ -1,5 +1,4 @@
 import { AppBar, MarketingFooter } from '@/components'
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 const FAQS: Array<{ q: string; a: string }> = [
@@ -21,80 +20,45 @@ const FAQS: Array<{ q: string; a: string }> = [
   },
 ]
 
-const FAQ_SONGS_SEEN_KEY = 'leitmotif-faq-songs-seen'
-
 export default function BlogPage() {
-  const [songsFaqSeen, setSongsFaqSeen] = useState(true)
-
-  useEffect(() => {
-    try {
-      setSongsFaqSeen(localStorage.getItem(FAQ_SONGS_SEEN_KEY) === '1')
-    } catch {
-      setSongsFaqSeen(false)
-    }
-  }, [])
-
-  const markSongsFaqSeen = () => {
-    setSongsFaqSeen(true)
-    try {
-      localStorage.setItem(FAQ_SONGS_SEEN_KEY, '1')
-    } catch {}
-  }
-
   return (
     <>
       <title>Frequently Asked Questions</title>
-      <div className="flex min-h-screen flex-col bg-[#0b0b0e] text-zinc-100">
+      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[740px] flex-1 flex-col gap-8 px-6 pt-10 pb-20">
           <header className="lm-fade-up flex flex-col gap-2.5">
-            <span className="font-mono text-[11px] font-medium tracking-widest text-zinc-400 uppercase">
+            <span className="font-mono text-[11px] font-medium tracking-widest text-sr-ink-2 uppercase">
               FAQ
             </span>
-            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-sr-ink sm:text-4xl">
               Frequently Asked Questions
             </h1>
-            <p className="text-sm leading-relaxed text-zinc-400">
+            <p className="text-sm leading-relaxed text-sr-ink-2">
               Answers to common questions about Leitmotif.
             </p>
           </header>
 
           <section className="lm-fade-up flex flex-col gap-2.5">
-            <details
-              onToggle={(e) => {
-                if ((e.currentTarget as HTMLDetailsElement).open) {
-                  markSongsFaqSeen()
-                }
-              }}
-              className={
-                songsFaqSeen
-                  ? 'rounded-xl border border-white/10 bg-[#141418] px-4 py-3 transition'
-                  : 'animate-pulse rounded-xl border border-violet-400/70 bg-violet-500/15 px-4 py-3 shadow-[0_0_22px_rgba(139,92,246,0.3)] transition'
-              }
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-white">
-                <span>Where can I get songs?</span>
-                {!songsFaqSeen && (
-                  <span className="rounded-full bg-violet-500/25 px-2.5 py-0.5 text-[11px] font-medium text-violet-200">
-                    Click to read
-                  </span>
-                )}
+            <details className="group rounded-2xl border border-sr-line bg-sr-surface-2/90 px-5 py-3.5">
+              <summary className="cursor-pointer list-none text-sm font-semibold text-sr-ink">
+                Where can I get songs?
               </summary>
-              <div className="mt-3 flex flex-col gap-4 text-sm leading-relaxed text-zinc-300">
+              <div className="mt-3 flex flex-col gap-4 text-sm leading-relaxed text-sr-ink-2">
                 <ul className="flex flex-col gap-2">
                   <li>
-                    <strong className="font-semibold text-white">MuseScore:</strong> Official scores
+                    <strong className="font-semibold text-sr-ink">MuseScore:</strong> Official scores
                     and community arrangements you can download with a MuseScore account.
                   </li>
                   <li>
-                    <strong className="font-semibold text-white">IMSLP &amp; Mutopia Project:</strong>{' '}
+                    <strong className="font-semibold text-sr-ink">IMSLP &amp; Mutopia Project:</strong>{' '}
                     Free public-domain classical sheet music and editions.
                   </li>
                   <li>
-                    <strong className="font-semibold text-white">Your own files:</strong> Import
+                    <strong className="font-semibold text-sr-ink">Your own files:</strong> Import
                     your personal sheet music or MIDI files directly in the{' '}
-                    <Link to="/songs" className="text-white underline underline-offset-4">
+                    <Link to="/songs" className="font-medium text-sr-ink underline underline-offset-4">
                       Library
                     </Link>
                     .
@@ -106,12 +70,12 @@ export default function BlogPage() {
             {FAQS.map((item) => (
               <details
                 key={item.q}
-                className="group rounded-xl border border-white/10 bg-[#141418] px-4 py-3"
+                className="group rounded-2xl border border-sr-line bg-sr-surface-2/90 px-5 py-3.5"
               >
-                <summary className="cursor-pointer list-none text-sm font-semibold text-white">
+                <summary className="cursor-pointer list-none text-sm font-semibold text-sr-ink">
                   {item.q}
                 </summary>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{item.a}</p>
+                <p className="mt-2 text-sm leading-relaxed text-sr-ink-2">{item.a}</p>
               </details>
             ))}
           </section>

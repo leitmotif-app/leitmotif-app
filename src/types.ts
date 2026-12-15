@@ -11,7 +11,7 @@ export type DifficultyLabel =
   // "-" stands for Unknown
   | '-'
 
-export type SongSource = 'local' | 'builtin' | 'generated' | 'base64'
+export type SongSource = 'local' | 'builtin' | 'generated' | 'base64' | 'recording'
 export type SongMetadata = {
   id: string
   file: string
@@ -46,6 +46,7 @@ export interface SongNote {
   velocity?: number
   measure: number
   sourceIndex?: number
+  finger?: 1 | 2 | 3 | 4 | 5
 }
 
 export interface Bpm {

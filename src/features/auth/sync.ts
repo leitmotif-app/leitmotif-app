@@ -16,6 +16,7 @@ import type { CloudSyncPayload, GlobalPrefs, SyncStatus } from './types'
 
 export const SYNC_DIRTY_EVENT = 'leitmotif-sync-dirty'
 export const THEME_CHANGE_EVENT = 'leitmotif-theme-change'
+export const DAILY_STREAK_UPDATED_EVENT = 'leitmotif-daily-streak-updated'
 
 export const syncStatusAtom = atom<SyncStatus>('idle')
 
@@ -53,6 +54,13 @@ export async function collectLocalSyncPayload(): Promise<CloudSyncPayload> {
       if (rawSession) {
         try {
           global_prefs.lastSession = JSON.parse(rawSession)
+        } catch {}
+      }
+
+      const rawDaily = localStorage.getItem('leitmotif-daily-challenge')
+      if (rawDaily) {
+        try {
+          global_prefs.dailyStreak = JSON.parse(rawDaily)
         } catch {}
       }
 
@@ -122,6 +130,13 @@ export async function applyMergedSyncPayload(payload: CloudSyncPayload): Promise
     if (global_prefs.lastSession !== undefined && global_prefs.lastSession !== null) {
       try {
         localStorage.setItem('leitmotif-last-session', JSON.stringify(global_prefs.lastSession))
+      } catch {}
+    }
+
+    if (global_prefs.dailyStreak) {
+      try {
+        localStorage.setItem('leitmotif-daily-challenge', JSON.stringify(global_prefs.dailyStreak))
+        window.dispatchEvent(new CustomEvent(DAILY_STREAK_UPDATED_EVENT))
       } catch {}
     }
 

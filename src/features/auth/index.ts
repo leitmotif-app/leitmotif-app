@@ -15,6 +15,7 @@ export {
 } from './context'
 export { isSupabaseConfigured, supabase } from './supabase'
 export {
+  DAILY_STREAK_UPDATED_EVENT,
   notifySyncDirty,
   SYNC_DIRTY_EVENT,
   syncStatusAtom,

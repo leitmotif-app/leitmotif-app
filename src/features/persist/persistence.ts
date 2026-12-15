@@ -228,10 +228,23 @@ function syncUploadedSongsAtom(list: StoredUploadedFile[]) {
   store.set(localSongsAtom, nextMap)
 }
 
+export function isUploadedSongId(id: string): boolean {
+  return id.startsWith(`${UPLOADED_DIR_ID}/`)
+}
+
+export async function deleteUploadedSong(id: string): Promise<void> {
+  if (!isUploadedSongId(id)) return
+  await initialize()
+  const existing: StoredUploadedFile[] = (await idb.get(UPLOADED_FILES_KEY)) ?? []
+  const nextList = existing.filter((f) => f.id !== id)
+  await idb.set(UPLOADED_FILES_KEY, nextList)
+  syncUploadedSongsAtom(nextList)
+}
+
 export async function getUploadedSongFile(
   id: string,
 ): Promise<{ name: string; bytes: Uint8Array } | undefined> {
-  if (!id.startsWith(`${UPLOADED_DIR_ID}/`)) return undefined
+  if (!isUploadedSongId(id)) return undefined
   const list: StoredUploadedFile[] = (await idb.get(UPLOADED_FILES_KEY)) ?? []
   const match = list.find((f) => f.id === id)
   return match ? { name: match.name, bytes: new Uint8Array(match.bytes) } : undefined

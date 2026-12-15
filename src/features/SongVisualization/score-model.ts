@@ -19,6 +19,7 @@ export type ScoreNoteHead = {
   /** Original SongNote start & end time in seconds for sounding-note emphasis. */
   noteStartTime: number
   noteEndTime: number
+  finger?: 1 | 2 | 3 | 4 | 5
 }
 
 export type ScoreChordEvent = {
@@ -236,6 +237,7 @@ type NoteSegment = {
   tieToNext: boolean
   noteStartTime: number
   noteEndTime: number
+  finger?: 1 | 2 | 3 | 4 | 5
 }
 
 function getTimeSignatureAt(
@@ -271,31 +273,71 @@ function getBeatGroupSlots(timeSignature: { numerator: number; denominator: numb
   return SUBDIVISIONS_PER_QUARTER
 }
 
+/**
+ * Determine whether each track is strongly treble-dominant, strongly bass-dominant,
+ * or spans both registers ('split' at Middle C = MIDI 60).
+ */
+export function computeTrackDominantClefs(
+  notes: SongNote[],
+  transpose: number,
+): Map<number, Clef | 'split'> {
+  const counts = new Map<number, { treble: number; bass: number }>()
+  for (const n of notes) {
+    const midi = transposeMidi(n.midiNote, transpose)
+    let entry = counts.get(n.track)
+    if (!entry) {
+      entry = { treble: 0, bass: 0 }
+      counts.set(n.track, entry)
+    }
+    if (midi >= 60) {
+      entry.treble++
+    } else {
+      entry.bass++
+    }
+  }
+  const result = new Map<number, Clef | 'split'>()
+  for (const [track, { treble, bass }] of counts) {
+    const total = treble + bass
+    if (total === 0) continue
+    if (treble / total >= 0.85) {
+      result.set(track, 'treble')
+    } else if (bass / total >= 0.85) {
+      result.set(track, 'bass')
+    } else {
+      result.set(track, 'split')
+    }
+  }
+  return result
+}
+
 function resolveNoteClef(
   note: SongNote,
   transposedMidi: number,
   hand: Hand,
   hands: HandSettings,
+  trackClefs: Map<number, Clef | 'split'>,
 ): Clef | null {
   const assignedHand = hands[note.track]?.hand
   const showLeft = hand === 'both' || hand === 'left'
   const showRight = hand === 'both' || hand === 'right'
 
-  if (assignedHand === 'right') {
-    return showRight ? 'treble' : null
-  }
-  if (assignedHand === 'left') {
-    return showLeft ? 'bass' : null
-  }
   if (assignedHand === 'none') {
     return null
   }
+  if (assignedHand === 'right' && !showRight) {
+    return null
+  }
+  if (assignedHand === 'left' && !showLeft) {
+    return null
+  }
 
-  // Fallback when track has no explicit hand assignment: split at middle C (MIDI 60)
-  const fallbackClef: Clef = transposedMidi >= 60 ? 'treble' : 'bass'
-  if (fallbackClef === 'treble' && !showRight) return null
-  if (fallbackClef === 'bass' && !showLeft) return null
-  return fallbackClef
+  const trackMode = trackClefs.get(note.track)
+  if (trackMode === 'treble' || trackMode === 'bass') {
+    return trackMode
+  }
+
+  // Track spans both registers (or has no dominant clef): split at Middle C (MIDI 60)
+  return transposedMidi >= 60 ? 'treble' : 'bass'
 }
 
 function buildStaffMeasure(
@@ -441,6 +483,7 @@ function buildStaffMeasure(
             track: seg.track,
             noteStartTime: seg.noteStartTime,
             noteEndTime: seg.noteEndTime,
+            finger: seg.finger,
           }
         })
         .sort((a, b) => a.midiNote - b.midiNote)
@@ -537,12 +580,14 @@ export function buildScoreModel(
   const measureTimeSigs = measures.map((m) => getTimeSignatureAt(song, m.time))
   const measureTotalSlots = measureTimeSigs.map(getMeasureTotalSlots)
 
+  const trackClefs = computeTrackDominantClefs(song.notes, transpose)
+
   // Map every note into one or more measure segments (splitting across barlines with ties).
   for (let noteIdx = 0; noteIdx < song.notes.length; noteIdx++) {
     const note = song.notes[noteIdx]
     const stableNoteIndex = note.sourceIndex ?? noteIdx
     const transposedMidi = transposeMidi(note.midiNote, transpose)
-    const clef = resolveNoteClef(note, transposedMidi, hand, hands)
+    const clef = resolveNoteClef(note, transposedMidi, hand, hands, trackClefs)
     if (!clef) continue
 
     const noteStart = note.time
@@ -586,6 +631,7 @@ export function buildScoreModel(
         tieToNext: continuesNext,
         noteStartTime: noteStart,
         noteEndTime: noteEnd,
+        finger: note.finger,
       }
 
       if (clef === 'treble') {

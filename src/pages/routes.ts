@@ -1,4 +1,4 @@
-import { index, prefix, route, type RouteConfig } from '@react-router/dev/routes'
+import { index, route, type RouteConfig } from '@react-router/dev/routes'
 
 export default [
   index('./home/page.tsx'),
@@ -7,10 +7,13 @@ export default [
   route('freeplay', './freeplay/page.tsx'),
   route('play', './play/page.tsx'),
   route('songs', './songs/page.tsx'),
-  route('mastery', './training/speed/page.tsx'),
-  route('sightread', './training/sightread/page.tsx'),
-  route('guess', './training/guess/page.tsx'),
-  ...prefix('training', [
-    route('phrases', './training/phrases/page.tsx'),
-  ]),
+  route('games', './games/page.tsx'),
+  route('daily', './games/daily/page.tsx'),
+  route('tempo-climb', './games/speed-reading/page.tsx'),
+  route('beat-echo', './games/rhythm-parrot/page.tsx'),
+  route('scale-sprint', './games/scale-rush/page.tsx'),
+  route('pulse-lab', './games/rhythm/page.tsx'),
+  route('scale-studio', './games/scales/page.tsx'),
+  route('chord-drill', './games/chord-drill/page.tsx'),
+  route('ear-quiz', './games/ear-quiz/page.tsx'),
 ] satisfies RouteConfig

@@ -1,7 +1,7 @@
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
 import clsx from 'clsx'
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const D4_MIDI = 62
 const SECRET_D5_MIDI = 74
@@ -84,48 +84,128 @@ const BASE_BLACK_KEYS = [
 
 const SECRET_BLACK_KEY = { midi: 73, afterWhiteIndex: 7 }
 
-export function MiniPlayableKeys() {
+const KEYBOARD_MAP: Record<string, number> = {
+  a: 60,
+  w: 61,
+  s: 62,
+  e: 63,
+  d: 64,
+  f: 65,
+  t: 66,
+  g: 67,
+  y: 68,
+  h: 69,
+  u: 70,
+  j: 71,
+  i: 71,
+  k: 72,
+  o: 73,
+  l: 74,
+}
+
+export function MiniPlayableKeys({
+  onActiveNotesChange,
+}: {
+  onActiveNotesChange?: (midis: number[]) => void
+}) {
   const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
-  const [activeMidi, setActiveMidi] = useState<number | null>(null)
+  const [activeMidis, setActiveMidis] = useState<Set<number>>(() => new Set())
   const [secretD5Unlocked, setSecretD5Unlocked] = useState(false)
   const [showSans, setShowSans] = useState(false)
   const recentNotesRef = useRef<number[]>([])
 
+  useEffect(() => {
+    onActiveNotesChange?.(Array.from(activeMidis).sort((a, b) => a - b))
+  }, [activeMidis, onActiveNotesChange])
+
+  const triggerNoteDown = useCallback(
+    (midi: number) => {
+      setActiveMidis((prev) => {
+        if (prev.has(midi)) return prev
+        const next = new Set(prev)
+        next.add(midi)
+        return next
+      })
+      synth.playNote(midi, 92)
+
+      const history = [...recentNotesRef.current, midi].slice(-MEGALOVANIA_SEQUENCE.length)
+      recentNotesRef.current = history
+
+      if (
+        history.length >= 2 &&
+        history[history.length - 1] === D4_MIDI &&
+        history[history.length - 2] === D4_MIDI
+      ) {
+        setSecretD5Unlocked(true)
+      }
+
+      if (
+        history.length === MEGALOVANIA_SEQUENCE.length &&
+        MEGALOVANIA_SEQUENCE.every((note, idx) => history[idx] === note)
+      ) {
+        recentNotesRef.current = []
+        setShowSans(true)
+        playSansVoice(() => {
+          setShowSans(false)
+          setSecretD5Unlocked(false)
+        })
+      }
+    },
+    [synth],
+  )
+
+  const triggerNoteUp = useCallback(
+    (midi: number) => {
+      setActiveMidis((prev) => {
+        if (!prev.has(midi)) return prev
+        const next = new Set(prev)
+        next.delete(midi)
+        return next
+      })
+      synth.stopNote(midi)
+    },
+    [synth],
+  )
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const midi = KEYBOARD_MAP[e.key.toLowerCase()]
+      if (midi !== undefined) {
+        triggerNoteDown(midi)
+      }
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      const midi = KEYBOARD_MAP[e.key.toLowerCase()]
+      if (midi !== undefined) {
+        triggerNoteUp(midi)
+      }
+    }
+    const onBlur = () => {
+      setActiveMidis(new Set())
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [triggerNoteDown, triggerNoteUp])
+
   const press = (midi: number, e: React.PointerEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    setActiveMidi(midi)
-    synth.playNote(midi, 92)
-
-    const history = [...recentNotesRef.current, midi].slice(-MEGALOVANIA_SEQUENCE.length)
-    recentNotesRef.current = history
-
-    if (
-      history.length >= 2 &&
-      history[history.length - 1] === D4_MIDI &&
-      history[history.length - 2] === D4_MIDI
-    ) {
-      setSecretD5Unlocked(true)
-    }
-
-    if (
-      history.length === MEGALOVANIA_SEQUENCE.length &&
-      MEGALOVANIA_SEQUENCE.every((note, idx) => history[idx] === note)
-    ) {
-      recentNotesRef.current = []
-      setShowSans(true)
-      playSansVoice(() => {
-        setShowSans(false)
-        setSecretD5Unlocked(false)
-      })
-    }
+    triggerNoteDown(midi)
   }
 
   const release = (midi: number, e: React.PointerEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    setActiveMidi((prev) => (prev === midi ? null : prev))
-    synth.stopNote(midi)
+    triggerNoteUp(midi)
   }
 
   const whiteKeys = secretD5Unlocked ? [...WHITE_KEYS, SECRET_WHITE_KEY] : WHITE_KEYS
@@ -134,7 +214,7 @@ export function MiniPlayableKeys() {
 
   return (
     <div
-      className="relative mt-auto h-36 w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0c0c0f] p-2.5 shadow-inner select-none"
+      className="relative mt-auto h-36 w-full overflow-hidden rounded-2xl border border-sr-line bg-sr-surface-2 p-2.5 shadow-inner select-none"
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -142,7 +222,7 @@ export function MiniPlayableKeys() {
     >
       <div className="relative flex h-full w-full gap-1">
         {whiteKeys.map((k) => {
-          const isPressed = activeMidi === k.midi
+          const isPressed = activeMidis.has(k.midi)
           return (
             <button
               key={k.midi}
@@ -151,10 +231,11 @@ export function MiniPlayableKeys() {
               onPointerDown={(e) => press(k.midi, e)}
               onPointerUp={(e) => release(k.midi, e)}
               onPointerLeave={(e) => isPressed && release(k.midi, e)}
+              onPointerCancel={(e) => isPressed && release(k.midi, e)}
               className={clsx(
                 'relative flex flex-1 cursor-pointer flex-col items-center justify-end rounded-b-lg pb-2 text-[10px] font-semibold transition-all duration-100 outline-none',
                 isPressed
-                  ? 'translate-y-[2px] bg-[#38bdf8] text-black shadow-[0_0_16px_rgba(56,189,248,0.55)]'
+                  ? 'translate-y-[1.5px] bg-[#8e8e93] text-white shadow-inner'
                   : 'bg-[#f4f4f6] text-black/45 hover:bg-white',
               )}
             >
@@ -164,7 +245,7 @@ export function MiniPlayableKeys() {
         })}
 
         {blackKeys.map((k) => {
-          const isPressed = activeMidi === k.midi
+          const isPressed = activeMidis.has(k.midi)
           const leftPct = ((k.afterWhiteIndex + 1) * 100) / whiteKeys.length - blackWidthPct / 2
           return (
             <button
@@ -175,11 +256,10 @@ export function MiniPlayableKeys() {
               onPointerDown={(e) => press(k.midi, e)}
               onPointerUp={(e) => release(k.midi, e)}
               onPointerLeave={(e) => isPressed && release(k.midi, e)}
+              onPointerCancel={(e) => isPressed && release(k.midi, e)}
               className={clsx(
                 'absolute top-0 z-10 h-[58%] cursor-pointer rounded-b-md border border-white/10 transition-all duration-100 outline-none',
-                isPressed
-                  ? 'translate-y-[2px] bg-[#818cf8] shadow-[0_0_14px_rgba(129,140,248,0.65)]'
-                  : 'bg-[#17171c] hover:bg-[#23232b]',
+                isPressed ? 'translate-y-[1.5px] bg-[#3a3a3c] shadow-inner' : 'bg-[#17171c] hover:bg-[#23232b]',
               )}
             />
           )

@@ -11,12 +11,19 @@ export type UserProfile = {
   updated_at: string
 }
 
+export type DailyStreakData = {
+  streak: number
+  lastCompletedDate: string | null
+  bestAccuracy: number
+}
+
 export type GlobalPrefs = {
   theme?: 'dark' | 'light'
   keyboardSize?: KeyboardSize
   muteMidiInput?: boolean
   midiInputVolume?: number
   lastSession?: Record<string, unknown> | null
+  dailyStreak?: DailyStreakData | null
 }
 
 export type CloudSyncPayload = {

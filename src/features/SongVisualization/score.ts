@@ -99,6 +99,7 @@ export type ScoreNoteHit = {
   originalMidiNote: number
   track: number
   measure: number
+  finger?: 1 | 2 | 3 | 4 | 5
 }
 
 export function getScoreNoteAtClientPoint(x: number, y: number): ScoreNoteHit | null {
@@ -129,6 +130,7 @@ export function getScoreNoteAtClientPoint(x: number, y: number): ScoreNoteHit | 
                 originalMidiNote: note.originalMidiNote,
                 track: note.track,
                 measure: m.data.number,
+                finger: note.finger,
               }
             }
           }
@@ -539,6 +541,16 @@ function drawStaffMeasure(
         // Place dot in a space (if note sits on an even line row, nudge up half a space)
         const dotY = note.staffRow % 2 === 0 ? ny - SCORE_HALF_SPACE * 0.8 : ny
         ctx.fillText(glyphs.augmentationDot, nx + SCORE_NOTEHEAD_WIDTH + 3, dotY)
+      }
+
+      if (note.finger) {
+        ctx.save()
+        ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'bottom'
+        ctx.fillStyle = isSelected ? activePalette.selectedNote : activePalette.ink
+        ctx.fillText(String(note.finger), nx + SCORE_NOTEHEAD_WIDTH * 0.5, ny - SCORE_HALF_SPACE * 1.45)
+        ctx.restore()
       }
 
       // Ties to next event in this measure or to the barline

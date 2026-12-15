@@ -408,13 +408,14 @@ function onMidiMessage(e: MIDIMessageEvent) {
   }
 }
 
-// This function doesn't yet handle notes left open when record was clicked. It
-// should close those notes.
 function midiEventsToMidi(events: MidiEvent[]) {
   const midi = new tonejs.Midi()
   const track = midi.addTrack()
   const openNotes = new Map<number, MidiEvent>()
+  let lastTimeStamp = 0
+
   for (const event of events) {
+    lastTimeStamp = Math.max(lastTimeStamp, event.timeStamp)
     if (event.type === 'sustain') {
       track.addCC({
         number: 64,
@@ -424,6 +425,16 @@ function midiEventsToMidi(events: MidiEvent[]) {
       continue
     }
     if (event.type === 'on') {
+      // Close previous overlapping instance of same note if any
+      const prev = openNotes.get(event.note)
+      if (prev) {
+        track.addNote({
+          midi: prev.note,
+          time: prev.timeStamp / 1000,
+          duration: Math.max(0.05, (event.timeStamp - prev.timeStamp) / 1000),
+          velocity: prev.velocity,
+        })
+      }
       openNotes.set(event.note, event)
     } else {
       const start = openNotes.get(event.note)
@@ -435,11 +446,21 @@ function midiEventsToMidi(events: MidiEvent[]) {
       track.addNote({
         midi: start.note,
         time: start.timeStamp / 1000,
-        duration: (end.timeStamp - start.timeStamp) / 1000,
+        duration: Math.max(0.05, (end.timeStamp - start.timeStamp) / 1000),
         velocity: start.velocity,
         noteOffVelocity: end.velocity,
       })
     }
+  }
+
+  // Close any notes still held when Stop Recording was clicked
+  for (const start of openNotes.values()) {
+    track.addNote({
+      midi: start.note,
+      time: start.timeStamp / 1000,
+      duration: Math.max(0.15, (lastTimeStamp - start.timeStamp) / 1000),
+      velocity: start.velocity,
+    })
   }
 
   return midi.toArray()
