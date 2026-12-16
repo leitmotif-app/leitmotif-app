@@ -1,9 +1,9 @@
 import { getKeyDetails, KEY_SIGNATURE, transposeMidi } from '@/features/theory'
-import { Clef, Hand, HandSettings, Song, SongMeasure, SongNote } from '@/types'
+import { Clef, DynamicMarking, Hand, HandSettings, Song, SongMeasure, SongNote } from '@/types'
 
 export type DurationType = 'whole' | 'half' | 'quarter' | 'eighth' | '16th' | '32nd'
 export type AccidentalType = 'sharp' | 'flat' | 'natural'
-export type DynamicMarking = 'ppp' | 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' | 'fff'
+export type { DynamicMarking }
 
 function velocityToDynamic(velocity: number): DynamicMarking {
   if (velocity < 28) return 'ppp'
@@ -45,6 +45,8 @@ export type ScoreChordEvent = {
   notes: ScoreNoteHead[]
   beamGroupId?: number
   beamCount: number
+  arpeggiated?: boolean
+  voice?: 1 | 2
 }
 
 export type ScoreRestEvent = {
@@ -56,6 +58,7 @@ export type ScoreRestEvent = {
   durationType: DurationType
   dotted: boolean
   isWholeMeasureRest: boolean
+  voice?: 1 | 2
 }
 
 export type ScoreEvent = ScoreChordEvent | ScoreRestEvent
@@ -65,10 +68,13 @@ export type ScoreBeamGroup = {
   clef: Clef
   eventIndices: number[]
   maxBeams: number
+  voice?: 1 | 2
 }
 
 export type ScoreStaffMeasure = {
   clef: Clef
+  clefChanged?: boolean
+  ottavaAlta?: boolean
   events: ScoreEvent[]
   beamGroups: ScoreBeamGroup[]
 }
@@ -337,11 +343,11 @@ function resolveNoteClef(
   if (assignedHand === 'none') {
     return null
   }
-  if (assignedHand === 'right' && !showRight) {
-    return null
+  if (assignedHand === 'right') {
+    return showRight ? 'treble' : null
   }
-  if (assignedHand === 'left' && !showLeft) {
-    return null
+  if (assignedHand === 'left') {
+    return showLeft ? 'bass' : null
   }
 
   const trackMode = trackClefs.get(note.track)
@@ -353,6 +359,255 @@ function resolveNoteClef(
   return transposedMidi >= 60 ? 'treble' : 'bass'
 }
 
+function countStaffLedgerPenalty(
+  segments: NoteSegment[],
+  clef: Clef,
+  keySignature: KEY_SIGNATURE,
+): number {
+  let cost = 0
+  for (const seg of segments) {
+    const sp = spellMidiNote(seg.midiNote, keySignature)
+    const row = getStaffRow(sp.step, sp.octave, clef)
+    const ledgers = row < 0 ? Math.floor(-row / 2) : row > 8 ? Math.floor((row - 8) / 2) : 0
+    if (ledgers > 0) {
+      cost += ledgers * (ledgers >= 3 ? 2 : 1)
+    }
+  }
+  return cost
+}
+
+/**
+ * Choose whether a measure on a given staff is clearer in treble or bass clef,
+ * minimizing ledger lines while applying hysteresis to avoid rapid clef flicker.
+ */
+function chooseMeasureClef(
+  segments: NoteSegment[],
+  currentClef: Clef,
+  keySignature: KEY_SIGNATURE,
+): Clef {
+  if (segments.length === 0) {
+    return currentClef
+  }
+  let minMidi = Infinity
+  for (const seg of segments) {
+    if (seg.midiNote < minMidi) minMidi = seg.midiNote
+  }
+  const trebleCost = countStaffLedgerPenalty(segments, 'treble', keySignature)
+  const bassCost = countStaffLedgerPenalty(segments, 'bass', keySignature)
+
+  if (currentClef === 'bass') {
+    // Only leave bass clef if all notes sit comfortably in treble (>= A3) and clearly save ledgers.
+    if (minMidi >= 57 && trebleCost + 6 < bassCost) {
+      return 'treble'
+    }
+    return 'bass'
+  }
+  return bassCost + 4 < trebleCost ? 'bass' : 'treble'
+}
+
+/**
+ * Collapse tightly rolled chord notes into single arpeggiated chord onsets
+ * without disturbing sequential melodic eighth/sixteenth runs.
+ */
+function normalizeRolledSegments(segments: NoteSegment[]): {
+  normalized: NoteSegment[]
+  arpeggioSlots: Set<number>
+} {
+  if (segments.length < 2) {
+    return { normalized: segments, arpeggioSlots: new Set() }
+  }
+
+  const sorted = [...segments].sort(
+    (a, b) => a.noteStartTime - b.noteStartTime || a.startSlot - b.startSlot || a.midiNote - b.midiNote,
+  )
+  const normalized: NoteSegment[] = []
+  const arpeggioSlots = new Set<number>()
+
+  let cluster: NoteSegment[] = []
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return
+    const anchor = cluster[0]
+    const minStart = anchor.noteStartTime
+    const maxStart = cluster[cluster.length - 1].noteStartTime
+    const isStaggeredRoll = cluster.length >= 2 && maxStart - minStart >= 0.004
+
+    if (isStaggeredRoll) {
+      arpeggioSlots.add(anchor.startSlot)
+      for (const seg of cluster) {
+        normalized.push({
+          ...seg,
+          startSlot: anchor.startSlot,
+          endSlot: Math.max(anchor.startSlot + 1, seg.endSlot),
+        })
+      }
+    } else {
+      normalized.push(...cluster)
+    }
+    cluster = []
+  }
+
+  for (const seg of sorted) {
+    const dur = seg.noteEndTime - seg.noteStartTime
+    const canRoll = !seg.tieFromPrev && dur >= 0.18
+
+    if (!canRoll) {
+      flushCluster()
+      normalized.push(seg)
+      continue
+    }
+
+    if (cluster.length === 0) {
+      cluster = [seg]
+      continue
+    }
+
+    const anchor = cluster[0]
+    const prev = cluster[cluster.length - 1]
+    const stepGap = seg.noteStartTime - prev.noteStartTime
+    const totalSpan = seg.noteStartTime - anchor.noteStartTime
+    const slotSpan = seg.startSlot - anchor.startSlot
+    const anchorDur = anchor.noteEndTime - anchor.noteStartTime
+    const overlap = Math.min(seg.noteEndTime, anchor.noteEndTime) - Math.max(seg.noteStartTime, anchor.noteStartTime)
+    const overlapRatio = overlap / Math.max(0.01, Math.min(dur, anchorDur))
+    const duplicatePitch = cluster.some((c) => c.midiNote === seg.midiNote)
+
+    if (
+      !duplicatePitch &&
+      stepGap <= 0.095 &&
+      totalSpan <= 0.38 &&
+      slotSpan <= 4 &&
+      overlapRatio >= 0.6
+    ) {
+      cluster.push(seg)
+    } else {
+      flushCluster()
+      cluster = [seg]
+    }
+  }
+  flushCluster()
+
+  return { normalized, arpeggioSlots }
+}
+
+/**
+ * Partition overlapping sustained polyphony within a measure into Voice 1 (upper) and
+ * Voice 2 (lower sustained accompaniment) when notes hold past subsequent note onsets.
+ */
+function partitionMeasureVoices(
+  normalized: NoteSegment[],
+  totalSlots: number,
+): { voice1: NoteSegment[]; voice2: NoteSegment[] } | null {
+  const byStart = new Map<number, NoteSegment[]>()
+  for (const seg of normalized) {
+    const list = byStart.get(seg.startSlot)
+    if (list) list.push(seg)
+    else byStart.set(seg.startSlot, [seg])
+  }
+  const starts = Array.from(byStart.keys()).sort((a, b) => a - b)
+  if (starts.length < 2) return null
+
+  let hasTruePolyphony = false
+  for (let i = 0; i < starts.length - 1; i++) {
+    const startSlot = starts[i]
+    const nextStart = starts[i + 1]
+    const group = byStart.get(startSlot)!
+    for (const seg of group) {
+      if (seg.endSlot - startSlot >= 7 && seg.endSlot >= nextStart + 3) {
+        hasTruePolyphony = true
+        break
+      }
+    }
+    if (hasTruePolyphony) break
+  }
+  if (!hasTruePolyphony) return null
+
+  const voice1: NoteSegment[] = []
+  const voice2: NoteSegment[] = []
+  let v1End = 0
+  let v2End = 0
+  let lastV2Midi: number | undefined
+
+  const pushVoice1 = (segs: NoteSegment[]) => {
+    voice1.push(...segs)
+    v1End = Math.max(v1End, ...segs.map((s) => s.endSlot))
+  }
+  const pushVoice2 = (segs: NoteSegment[]) => {
+    voice2.push(...segs)
+    v2End = Math.max(v2End, ...segs.map((s) => s.endSlot))
+    if (segs.length > 0) {
+      lastV2Midi = segs[0].midiNote
+    }
+  }
+
+  for (let i = 0; i < starts.length; i++) {
+    const startSlot = starts[i]
+    const nextStart = i + 1 < starts.length ? starts[i + 1] : totalSlots
+    const group = [...byStart.get(startSlot)!].sort((a, b) => a.midiNote - b.midiNote)
+
+    if (startSlot >= v1End && startSlot >= v2End) {
+      const maxEnd = Math.max(...group.map((g) => g.endSlot))
+      const minEnd = Math.min(...group.map((g) => g.endSlot))
+
+      if (group.length >= 2 && maxEnd - minEnd >= 4) {
+        const longSegs = group.filter(
+          (g) => g.endSlot >= maxEnd - 2 && g.endSlot >= nextStart + 3 && g.endSlot - startSlot >= 7,
+        )
+        const shortSegs = group.filter((g) => !longSegs.includes(g))
+        if (longSegs.length > 0 && shortSegs.length > 0) {
+          const avgLongMidi = longSegs.reduce((a, s) => a + s.midiNote, 0) / longSegs.length
+          const avgShortMidi = shortSegs.reduce((a, s) => a + s.midiNote, 0) / shortSegs.length
+          if (avgLongMidi <= avgShortMidi) {
+            pushVoice2(longSegs)
+            pushVoice1(shortSegs)
+          } else {
+            pushVoice1(longSegs)
+            pushVoice2(shortSegs)
+          }
+          continue
+        }
+      }
+
+      // If voice 2 is already established and this beat is a sustained wide dyad, keep lower note in voice 2.
+      if (
+        voice2.length > 0 &&
+        group.length >= 2 &&
+        maxEnd - startSlot >= 7 &&
+        group[group.length - 1].midiNote - group[0].midiNote >= 5 &&
+        (lastV2Midi === undefined || Math.abs(group[0].midiNote - lastV2Midi) <= 7)
+      ) {
+        pushVoice2([group[0]])
+        pushVoice1(group.slice(1))
+        continue
+      }
+
+      // Single-pitch/chord onset holding past next onset: inspect next onset pitch
+      if (maxEnd >= nextStart + 3 && maxEnd - startSlot >= 7 && i + 1 < starts.length) {
+        const nextGroup = byStart.get(nextStart)!
+        const currAvg = group.reduce((a, s) => a + s.midiNote, 0) / group.length
+        const nextAvg = nextGroup.reduce((a, s) => a + s.midiNote, 0) / nextGroup.length
+        if (currAvg < nextAvg) {
+          pushVoice2(group)
+          continue
+        }
+      }
+
+      pushVoice1(group)
+    } else if (startSlot < v2End && startSlot >= v1End) {
+      pushVoice1(group)
+    } else if (startSlot < v1End && startSlot >= v2End) {
+      pushVoice2(group)
+    } else if (v2End <= v1End) {
+      pushVoice2(group)
+    } else {
+      pushVoice1(group)
+    }
+  }
+
+  if (voice1.length === 0 || voice2.length === 0) return null
+  return { voice1, voice2 }
+}
+
 function buildStaffMeasure(
   clef: Clef,
   segments: NoteSegment[],
@@ -360,6 +615,8 @@ function buildStaffMeasure(
   totalSlots: number,
   timeSignature: { numerator: number; denominator: number },
   keySignature: KEY_SIGNATURE,
+  clefChanged = false,
+  prevOttavaAlta = false,
 ): ScoreStaffMeasure {
   const measureEnd = measure.time + measure.duration
   const slotToTime = (slot: number) =>
@@ -368,6 +625,7 @@ function buildStaffMeasure(
   if (segments.length === 0) {
     return {
       clef,
+      clefChanged: clefChanged || undefined,
       events: [
         {
           kind: 'rest',
@@ -384,21 +642,20 @@ function buildStaffMeasure(
     }
   }
 
-  // Group segments by quantized startSlot.
-  const byStartSlot = new Map<number, NoteSegment[]>()
-  for (const seg of segments) {
-    const existing = byStartSlot.get(seg.startSlot)
-    if (existing) {
-      // Deduplicate identical pitches at the same slot
-      if (!existing.some((s) => s.midiNote === seg.midiNote)) {
-        existing.push(seg)
-      }
-    } else {
-      byStartSlot.set(seg.startSlot, [seg])
+  let ottavaAlta = false
+  if (clef === 'treble') {
+    let minMidi = Infinity
+    let maxMidi = -Infinity
+    for (const seg of segments) {
+      if (seg.midiNote < minMidi) minMidi = seg.midiNote
+      if (seg.midiNote > maxMidi) maxMidi = seg.midiNote
     }
+    ottavaAlta = prevOttavaAlta
+      ? maxMidi >= 86 && minMidi >= 74
+      : maxMidi >= 89 && minMidi >= 76
   }
 
-  const sortedStarts = Array.from(byStartSlot.keys()).sort((a, b) => a - b)
+  const { normalized, arpeggioSlots } = normalizeRolledSegments(segments)
 
   // Track active accidentals per (step, octave) within this measure.
   const keyDetails = getKeyDetails(keySignature)
@@ -430,142 +687,220 @@ function buildStaffMeasure(
     return undefined
   }
 
-  const events: ScoreEvent[] = []
-  let cursorSlot = 0
-
-  const emitRests = (fromSlot: number, toSlot: number) => {
-    const gap = toSlot - fromSlot
-    if (gap <= 0) return
-    let s = fromSlot
-    for (const part of decomposeSlots(gap, true)) {
-      events.push({
-        kind: 'rest',
-        startSlot: s,
-        slots: part.slots,
-        startTime: slotToTime(s),
-        endTime: slotToTime(s + part.slots),
-        durationType: part.durationType,
-        dotted: part.dotted,
-        isWholeMeasureRest: false,
-      })
-      s += part.slots
-    }
-  }
-
-  for (let i = 0; i < sortedStarts.length; i++) {
-    const startSlot = sortedStarts[i]
-    const nextStart = i + 1 < sortedStarts.length ? sortedStarts[i + 1] : totalSlots
-    const group = byStartSlot.get(startSlot)!
-
-    if (startSlot > cursorSlot) {
-      emitRests(cursorSlot, startSlot)
-      cursorSlot = startSlot
-    }
-
-    const maxEnd = Math.max(...group.map((g) => g.endSlot))
-    const clampedEnd = Math.min(nextStart, Math.max(startSlot + 1, Math.min(totalSlots, maxEnd)))
-    const chordSlots = Math.max(1, clampedEnd - startSlot)
-
-    const parts = decomposeSlots(chordSlots, true)
-    let partStart = startSlot
-
-    for (let p = 0; p < parts.length; p++) {
-      const part = parts[p]
-      const isFirstPart = p === 0
-      const isLastPart = p === parts.length - 1
-
-      const noteHeads: ScoreNoteHead[] = group
-        .map((seg) => {
-          const spelling = spellMidiNote(seg.midiNote, keySignature)
-          const tieFromPrev = isFirstPart ? seg.tieFromPrev : true
-          const tieToNext = isLastPart ? seg.tieToNext : true
-          const accidental = isFirstPart
-            ? resolveAccidental(spelling.step, spelling.octave, spelling.alter, tieFromPrev)
-            : undefined
-
-          return {
-            noteIndex: seg.noteIndex,
-            midiNote: seg.midiNote,
-            originalMidiNote: seg.originalMidiNote,
-            step: spelling.step,
-            octave: spelling.octave,
-            staffRow: getStaffRow(spelling.step, spelling.octave, clef),
-            accidental,
-            tieFromPrev,
-            tieToNext,
-            track: seg.track,
-            noteStartTime: seg.noteStartTime,
-            noteEndTime: seg.noteEndTime,
-            finger: seg.finger,
-          }
-        })
-        .sort((a, b) => a.midiNote - b.midiNote)
-
-      events.push({
-        kind: 'chord',
-        startSlot: partStart,
-        slots: part.slots,
-        startTime: slotToTime(partStart),
-        endTime: slotToTime(partStart + part.slots),
-        durationType: part.durationType,
-        dotted: part.dotted,
-        notes: noteHeads,
-        beamCount: getBeamCount(part.durationType),
-      })
-
-      partStart += part.slots
-    }
-
-    cursorSlot = partStart
-  }
-
-  if (cursorSlot < totalSlots) {
-    emitRests(cursorSlot, totalSlots)
-  }
-
-  // Group consecutive beamable chords within the same beat group.
   const beatGroupSlots = getBeatGroupSlots(timeSignature)
+
+  const buildVoice = (
+    voiceSegs: NoteSegment[],
+    voice: 1 | 2 | undefined,
+    emitOuterRests: boolean,
+  ): { events: ScoreEvent[]; rawGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }> } => {
+    const byStartSlot = new Map<number, NoteSegment[]>()
+    for (const seg of voiceSegs) {
+      const existing = byStartSlot.get(seg.startSlot)
+      if (existing) {
+        if (!existing.some((s) => s.midiNote === seg.midiNote)) {
+          existing.push(seg)
+        }
+      } else {
+        byStartSlot.set(seg.startSlot, [seg])
+      }
+    }
+
+    const sortedStarts = Array.from(byStartSlot.keys()).sort((a, b) => a - b)
+    const vEvents: ScoreEvent[] = []
+    let cursorSlot = 0
+
+    const emitRests = (fromSlot: number, toSlot: number) => {
+      const gap = toSlot - fromSlot
+      if (gap <= 0) return
+      let s = fromSlot
+      for (const part of decomposeSlots(gap, true)) {
+        vEvents.push({
+          kind: 'rest',
+          startSlot: s,
+          slots: part.slots,
+          startTime: slotToTime(s),
+          endTime: slotToTime(s + part.slots),
+          durationType: part.durationType,
+          dotted: part.dotted,
+          isWholeMeasureRest: false,
+          voice,
+        })
+        s += part.slots
+      }
+    }
+
+    for (let i = 0; i < sortedStarts.length; i++) {
+      const startSlot = sortedStarts[i]
+      const nextStart = i + 1 < sortedStarts.length ? sortedStarts[i + 1] : totalSlots
+      const group = byStartSlot.get(startSlot)!
+
+      if (startSlot > cursorSlot && emitOuterRests) {
+        emitRests(cursorSlot, startSlot)
+      }
+      cursorSlot = startSlot
+
+      const maxEnd = Math.max(...group.map((g) => g.endSlot))
+      const clampedEnd = Math.min(nextStart, Math.max(startSlot + 1, Math.min(totalSlots, maxEnd)))
+      const chordSlots = Math.max(1, clampedEnd - startSlot)
+
+      const parts = decomposeSlots(chordSlots, true)
+      let partStart = startSlot
+
+      for (let p = 0; p < parts.length; p++) {
+        const part = parts[p]
+        const isFirstPart = p === 0
+        const isLastPart = p === parts.length - 1
+
+        const noteHeads: ScoreNoteHead[] = group
+          .map((seg) => {
+            const visualMidi = ottavaAlta ? seg.midiNote - 12 : seg.midiNote
+            const spelling = spellMidiNote(visualMidi, keySignature)
+            const tieFromPrev = isFirstPart ? seg.tieFromPrev : true
+            const tieToNext = isLastPart ? seg.tieToNext : true
+            const accidental = isFirstPart
+              ? resolveAccidental(spelling.step, spelling.octave, spelling.alter, tieFromPrev)
+              : undefined
+
+            return {
+              noteIndex: seg.noteIndex,
+              midiNote: seg.midiNote,
+              originalMidiNote: seg.originalMidiNote,
+              step: spelling.step,
+              octave: spelling.octave,
+              staffRow: getStaffRow(spelling.step, spelling.octave, clef),
+              accidental,
+              tieFromPrev,
+              tieToNext,
+              track: seg.track,
+              noteStartTime: seg.noteStartTime,
+              noteEndTime: seg.noteEndTime,
+              finger: seg.finger,
+            }
+          })
+          .sort((a, b) => a.midiNote - b.midiNote)
+
+        vEvents.push({
+          kind: 'chord',
+          startSlot: partStart,
+          slots: part.slots,
+          startTime: slotToTime(partStart),
+          endTime: slotToTime(partStart + part.slots),
+          durationType: part.durationType,
+          dotted: part.dotted,
+          notes: noteHeads,
+          beamCount: getBeamCount(part.durationType),
+          arpeggiated: isFirstPart && arpeggioSlots.has(startSlot) && noteHeads.length >= 2 ? true : undefined,
+          voice,
+        })
+
+        partStart += part.slots
+      }
+
+      cursorSlot = partStart
+    }
+
+    if (emitOuterRests && cursorSlot < totalSlots) {
+      emitRests(cursorSlot, totalSlots)
+    }
+
+    const rawGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }> = []
+    let currentRefs: ScoreChordEvent[] = []
+    let currentBeatBucket = -1
+    let currentHalfBucket = -1
+    let currentHasSubEighth = false
+    const isFourFour = timeSignature.numerator === 4 && timeSignature.denominator === 4
+
+    const flush = () => {
+      if (currentRefs.length >= 2) {
+        let maxBeams = 1
+        for (const ev of currentRefs) {
+          maxBeams = Math.max(maxBeams, ev.beamCount)
+        }
+        rawGroups.push({ voice, eventRefs: [...currentRefs], maxBeams })
+      }
+      currentRefs = []
+      currentBeatBucket = -1
+      currentHalfBucket = -1
+      currentHasSubEighth = false
+    }
+
+    for (const ev of vEvents) {
+      if (ev.kind === 'chord' && ev.beamCount > 0) {
+        const beatBucket = Math.floor(ev.startSlot / beatGroupSlots)
+        const halfBucket = Math.floor(ev.startSlot / (beatGroupSlots * 2))
+        const isSubEighth = ev.beamCount >= 2
+
+        if (currentRefs.length > 0) {
+          const canJoinHalfBar = isFourFour && !isSubEighth && !currentHasSubEighth && halfBucket === currentHalfBucket
+          const canJoinBeat = beatBucket === currentBeatBucket
+          if (!canJoinBeat && !canJoinHalfBar) {
+            flush()
+          }
+        }
+        currentBeatBucket = beatBucket
+        currentHalfBucket = halfBucket
+        currentHasSubEighth = currentHasSubEighth || isSubEighth
+        currentRefs.push(ev)
+      } else {
+        flush()
+      }
+    }
+    flush()
+
+    return { events: vEvents, rawGroups }
+  }
+
+  const voiceSplit = partitionMeasureVoices(normalized, totalSlots)
+  let events: ScoreEvent[]
+  let rawBeamGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }>
+
+  if (voiceSplit) {
+    const v1 = buildVoice(voiceSplit.voice1, 1, true)
+    const v2 = buildVoice(voiceSplit.voice2, 2, false)
+    events = [...v1.events, ...v2.events].sort(
+      (a, b) => a.startSlot - b.startSlot || (a.voice ?? 1) - (b.voice ?? 1),
+    )
+    rawBeamGroups = [...v1.rawGroups, ...v2.rawGroups]
+  } else {
+    const single = buildVoice(normalized, undefined, true)
+    events = single.events
+    rawBeamGroups = single.rawGroups
+  }
+
+  const eventIndexMap = new Map<ScoreEvent, number>()
+  events.forEach((ev, idx) => eventIndexMap.set(ev, idx))
+
   const beamGroups: ScoreBeamGroup[] = []
   let nextBeamGroupId = 1
-  let currentGroupIndices: number[] = []
-  let currentBeatBucket = -1
-
-  const flushBeamGroup = () => {
-    if (currentGroupIndices.length >= 2) {
-      const id = nextBeamGroupId++
-      let maxBeams = 1
-      for (const idx of currentGroupIndices) {
-        const ev = events[idx] as ScoreChordEvent
+  for (const rg of rawBeamGroups) {
+    const id = nextBeamGroupId++
+    const eventIndices: number[] = []
+    for (const ev of rg.eventRefs) {
+      const idx = eventIndexMap.get(ev)
+      if (idx !== undefined) {
         ev.beamGroupId = id
-        maxBeams = Math.max(maxBeams, ev.beamCount)
+        eventIndices.push(idx)
       }
+    }
+    if (eventIndices.length >= 2) {
       beamGroups.push({
         id,
         clef,
-        eventIndices: [...currentGroupIndices],
-        maxBeams,
+        eventIndices,
+        maxBeams: rg.maxBeams,
+        voice: rg.voice,
       })
     }
-    currentGroupIndices = []
-    currentBeatBucket = -1
   }
 
-  for (let i = 0; i < events.length; i++) {
-    const ev = events[i]
-    if (ev.kind === 'chord' && ev.beamCount > 0) {
-      const bucket = Math.floor(ev.startSlot / beatGroupSlots)
-      if (currentGroupIndices.length > 0 && bucket !== currentBeatBucket) {
-        flushBeamGroup()
-      }
-      currentBeatBucket = bucket
-      currentGroupIndices.push(i)
-    } else {
-      flushBeamGroup()
-    }
+  return {
+    clef,
+    clefChanged: clefChanged || undefined,
+    ottavaAlta: ottavaAlta || undefined,
+    events,
+    beamGroups,
   }
-  flushBeamGroup()
-
-  return { clef, events, beamGroups }
 }
 
 /**
@@ -667,7 +1002,22 @@ export function buildScoreModel(
     }
   }
 
+  const firstNonEmptyUpper = trebleBuckets.find((b) => b.length > 0)
+  const firstNonEmptyLower = bassBuckets.find((b) => b.length > 0)
+  let currentUpperClef: Clef = firstNonEmptyUpper
+    ? chooseMeasureClef(firstNonEmptyUpper, 'treble', keySignature)
+    : 'treble'
+  let currentLowerClef: Clef = firstNonEmptyLower
+    ? chooseMeasureClef(firstNonEmptyLower, 'bass', keySignature)
+    : 'bass'
+
+  const explicitDynamicsByMeasure =
+    song.dynamicMarkings !== undefined
+      ? new Map(song.dynamicMarkings.map((d) => [d.measure, d.dynamic]))
+      : null
+
   let lastEmittedDynamic: DynamicMarking | null = null
+  let prevUpperOttava = false
   const scoreMeasures: ScoreMeasureData[] = measures.map((m, idx) => {
     const ts = measureTimeSigs[idx]
     const prevTs = idx > 0 ? measureTimeSigs[idx - 1] : null
@@ -678,14 +1028,44 @@ export function buildScoreModel(
     const totalSlots = measureTotalSlots[idx]
 
     let dynamic: DynamicMarking | undefined
-    const velCount = measureVelCounts[idx]
-    if (velCount > 0) {
-      const candidate = velocityToDynamic(measureVelSums[idx] / velCount)
-      if (candidate !== lastEmittedDynamic) {
-        dynamic = candidate
-        lastEmittedDynamic = candidate
+    if (explicitDynamicsByMeasure) {
+      dynamic = explicitDynamicsByMeasure.get(m.number)
+    } else {
+      const velCount = measureVelCounts[idx]
+      if (velCount > 0) {
+        const avgVel = measureVelSums[idx] / velCount
+        const candidate = velocityToDynamic(avgVel)
+        if (idx === 0 && Math.abs(avgVel - 80) <= 2) {
+          // Do not invent a dynamic on bar 1 when velocity sits at the generic MIDI default (~80)
+          lastEmittedDynamic = candidate
+        } else if (candidate !== lastEmittedDynamic) {
+          dynamic = candidate
+          lastEmittedDynamic = candidate
+        }
       }
     }
+
+    const upperClef =
+      idx === 0 ? currentUpperClef : chooseMeasureClef(trebleBuckets[idx], currentUpperClef, keySignature)
+    const upperClefChanged = idx > 0 && upperClef !== currentUpperClef
+    currentUpperClef = upperClef
+
+    const lowerClef =
+      idx === 0 ? currentLowerClef : chooseMeasureClef(bassBuckets[idx], currentLowerClef, keySignature)
+    const lowerClefChanged = idx > 0 && lowerClef !== currentLowerClef
+    currentLowerClef = lowerClef
+
+    const upperStaff = buildStaffMeasure(
+      upperClef,
+      trebleBuckets[idx],
+      m,
+      totalSlots,
+      ts,
+      keySignature,
+      upperClefChanged,
+      prevUpperOttava,
+    )
+    prevUpperOttava = Boolean(upperStaff.ottavaAlta)
 
     return {
       number: m.number,
@@ -697,8 +1077,8 @@ export function buildScoreModel(
       timeSignature: ts,
       timeSignatureChanged,
       dynamic,
-      treble: buildStaffMeasure('treble', trebleBuckets[idx], m, totalSlots, ts, keySignature),
-      bass: buildStaffMeasure('bass', bassBuckets[idx], m, totalSlots, ts, keySignature),
+      treble: upperStaff,
+      bass: buildStaffMeasure(lowerClef, bassBuckets[idx], m, totalSlots, ts, keySignature, lowerClefChanged),
     }
   })
 

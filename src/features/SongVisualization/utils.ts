@@ -75,9 +75,18 @@ function getInstrument(track: Track): InstrumentName {
 
 export const DEFAULT_SCORE_OPTIONS: ScoreOptions = {
   cursor: 'continuous',
-  measureNumbers: 'system-starts',
+  measureNumbers: 'every',
   emphasizeSoundingNotes: true,
   darkScore: false,
+}
+
+export const DEFAULT_PIANO_ROLL_OPTIONS: import('@/types').PianoRollOptions = {
+  pianoStyle: 'studio',
+  colorPreset: 'sky-amber',
+  customColors: {
+    right: '#68a4d8',
+    left: '#f29b5c',
+  },
 }
 
 export const DEFAULT_PRACTICE_OPTIONS: PracticeOptions = {
@@ -109,6 +118,10 @@ export function getDefaultSongSettings(song?: Song): SongConfig {
     skipMissedNotes: false,
     visualization: 'falling-notes',
     scoreOptions: { ...DEFAULT_SCORE_OPTIONS },
+    pianoRollOptions: {
+      ...DEFAULT_PIANO_ROLL_OPTIONS,
+      customColors: { ...DEFAULT_PIANO_ROLL_OPTIONS.customColors! },
+    },
     practiceOptions: { ...DEFAULT_PRACTICE_OPTIONS },
     tracks: {},
   }
@@ -151,6 +164,22 @@ export function getSongSettings(file: string, song: Song): SongConfig {
       scoreOptions: {
         ...DEFAULT_SCORE_OPTIONS,
         ...persisted.scoreOptions,
+      },
+      pianoRollOptions: {
+        ...DEFAULT_PIANO_ROLL_OPTIONS,
+        ...persisted.pianoRollOptions,
+        pianoStyle:
+          (persisted.pianoRollOptions?.pianoStyle as string) === 'sightread'
+            ? 'studio'
+            : (persisted.pianoRollOptions?.pianoStyle ?? DEFAULT_PIANO_ROLL_OPTIONS.pianoStyle),
+        colorPreset:
+          (persisted.pianoRollOptions?.colorPreset as string) === 'sightread'
+            ? 'sky-amber'
+            : (persisted.pianoRollOptions?.colorPreset ?? DEFAULT_PIANO_ROLL_OPTIONS.colorPreset),
+        customColors: {
+          ...DEFAULT_PIANO_ROLL_OPTIONS.customColors!,
+          ...persisted.pianoRollOptions?.customColors,
+        },
       },
       practiceOptions: {
         ...DEFAULT_PRACTICE_OPTIONS,

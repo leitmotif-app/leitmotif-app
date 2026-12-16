@@ -145,4 +145,41 @@ lower = \\relative c {
     expect(song.notes.filter((n) => n.track === 0).length).toBe(6)
     expect(song.notes.filter((n) => n.track === 1).length).toBe(2)
   })
+
+  test('parseMusicXml staggers chords marked with <arpeggiate/> even on a single chord note', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <direction><sound tempo="120"/></direction>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>4</duration><type>whole</type>
+        <notations><arpeggiate/></notations>
+      </note>
+      <note>
+        <chord/>
+        <pitch><step>E</step><octave>5</octave></pitch>
+        <duration>4</duration><type>whole</type>
+      </note>
+      <note>
+        <chord/>
+        <pitch><step>G</step><octave>5</octave></pitch>
+        <duration>4</duration><type>whole</type>
+      </note>
+    </measure>
+  </part>
+</score-partwise>`
+
+    const song = parseMusicXml(xml)
+    expect(song.notes.length).toBe(3)
+    expect(song.notes[0].time).toBe(0)
+    expect(song.notes[1].time).toBeGreaterThan(song.notes[0].time)
+    expect(song.notes[2].time).toBeGreaterThan(song.notes[1].time)
+  })
 })

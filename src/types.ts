@@ -77,12 +77,15 @@ export type SustainEvent = {
   track: number
 }
 
+export type DynamicMarking = 'ppp' | 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' | 'fff'
+
 export type Song = {
   tracks: Tracks
   duration: number
   measures: Array<SongMeasure>
   notes: Array<SongNote>
   sustainEvents?: Array<SustainEvent>
+  dynamicMarkings?: Array<{ measure: number; dynamic: DynamicMarking }>
   bpms: Array<Bpm>
   timeSignature?: { numerator: number; denominator: number }
   timeSignatures?: Array<{ time: number; numerator: number; denominator: number }>
@@ -97,6 +100,22 @@ export type Clef = 'bass' | 'treble'
 export type VisualizationMode = 'falling-notes' | 'sheet' | 'score'
 export type ScoreCursorMode = 'continuous' | 'snap'
 export type ScoreMeasureNumbersMode = 'every' | 'every-4th' | 'every-8th' | 'system-starts' | 'none'
+export type PianoStyle = 'studio' | 'classic' | 'minimal' | 'midnight'
+export type PianoRollPaletteId =
+  | 'sky-amber'
+  | 'violet-amber'
+  | 'emerald-coral'
+  | 'crimson-cyan'
+  | 'monochrome'
+  | 'custom'
+export type PianoRollOptions = {
+  pianoStyle: PianoStyle
+  colorPreset: PianoRollPaletteId
+  customColors?: {
+    right: string
+    left: string
+  }
+}
 export type ScoreOptions = {
   cursor: ScoreCursorMode
   measureNumbers: ScoreMeasureNumbersMode
@@ -128,6 +147,7 @@ export type SongConfig = {
   }
   visualization: VisualizationMode
   scoreOptions?: ScoreOptions
+  pianoRollOptions?: PianoRollOptions
   practiceOptions?: PracticeOptions
   noteLabels: NOTE_LABELS
   coloredNotes: boolean

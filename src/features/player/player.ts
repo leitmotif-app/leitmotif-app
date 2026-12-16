@@ -583,6 +583,7 @@ export class Player {
 
     this.lastIntervalFiredTime = performance.now()
     this.playInterval = setInterval(() => this.playLoop_(), 1)
+    this.playing.forEach((note) => this.playNote(note))
   }
 
   playNote(note: SongNote) {

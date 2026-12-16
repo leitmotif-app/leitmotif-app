@@ -1,4 +1,4 @@
-import type { Bpm, Song, SongMeasure, SongNote, SustainEvent, Tracks } from '@/types'
+import type { Bpm, DynamicMarking, Song, SongMeasure, SongNote, SustainEvent, Tracks } from '@/types'
 import { getKeySignatureFromMidi, KEY_SIGNATURE } from '../theory/key-signature'
 
 const STEP_TO_SEMITONE: Record<string, number> = {
@@ -138,6 +138,7 @@ export default function parseMusicXml(txt: string): Song {
   const timeSignatures: Array<{ time: number; numerator: number; denominator: number }> = []
   const notes: SongNote[] = []
   const sustainEvents: SustainEvent[] = []
+  const dynamicMarkings: Array<{ measure: number; dynamic: DynamicMarking }> = []
   const measures: SongMeasure[] = []
   const tracks: Tracks = {}
 
@@ -297,6 +298,7 @@ export default function parseMusicXml(txt: string): Song {
 
     let divisions = 1
     let currentVelocity = 80
+    let partTransposeSemis = 0
     // Track open tied notes by `${trackId}:${midiNote}`
     const openTies = new Map<string, SongNote>()
 
@@ -305,6 +307,8 @@ export default function parseMusicXml(txt: string): Song {
       const measureStartBeat = measureBeatStarts[mIdx] ?? 0
       let cursorBeat = measureStartBeat
       let lastChordStartBeat = measureStartBeat
+      const chordGroups = new Map<string, SongNote[]>()
+      const arpeggiatedChordDirs = new Map<string, 'up' | 'down'>()
 
       for (const child of Array.from(mEl.children)) {
         const tag = child.tagName
@@ -313,6 +317,12 @@ export default function parseMusicXml(txt: string): Song {
           const divText = getDirectChildText(child, 'divisions')
           if (divText && Number(divText) > 0) {
             divisions = Number(divText)
+          }
+          const transposeEl = getDirectChild(child, 'transpose')
+          if (transposeEl) {
+            const chromatic = Number(getDirectChildText(transposeEl, 'chromatic') ?? 0)
+            const octaveChange = Number(getDirectChildText(transposeEl, 'octave-change') ?? 0)
+            partTransposeSemis = chromatic + octaveChange * 12
           }
         } else if (tag === 'backup') {
           const dur = Number(getDirectChildText(child, 'duration') ?? 0)
@@ -325,9 +335,15 @@ export default function parseMusicXml(txt: string): Song {
           const dynamicsEl = dirType ? getDirectChild(dirType, 'dynamics') : null
           if (dynamicsEl) {
             for (const dynChild of Array.from(dynamicsEl.children)) {
-              const vel = DYNAMIC_VELOCITY[dynChild.tagName.toLowerCase()]
+              const dynName = dynChild.tagName.toLowerCase() as DynamicMarking
+              const vel = DYNAMIC_VELOCITY[dynName]
               if (vel !== undefined) {
                 currentVelocity = vel
+                const mNum = mIdx + 1
+                const last = dynamicMarkings[dynamicMarkings.length - 1]
+                if (!last || last.measure !== mNum || last.dynamic !== dynName) {
+                  dynamicMarkings.push({ measure: mNum, dynamic: dynName })
+                }
                 break
               }
             }
@@ -370,10 +386,13 @@ export default function parseMusicXml(txt: string): Song {
           const step = getDirectChildText(pitchEl, 'step') ?? 'C'
           const octave = Number(getDirectChildText(pitchEl, 'octave') ?? 4)
           const alter = Number(getDirectChildText(pitchEl, 'alter') ?? 0)
-          const midiNote = pitchToMidi(step, octave, alter)
+          const midiNote = Math.max(0, Math.min(127, pitchToMidi(step, octave, alter) + partTransposeSemis))
 
           const staffNum = Number(getDirectChildText(child, 'staff') ?? 1)
           const trackId = nextTrackOffset + Math.max(0, Math.min(stavesCount - 1, staffNum - 1))
+
+          const notationsEl = getDirectChild(child, 'notations')
+          const arpeggiateEl = notationsEl ? getDirectChild(notationsEl, 'arpeggiate') : null
 
           const startSec = beatToSeconds(noteStartBeat)
           const endSec = beatToSeconds(noteStartBeat + durBeats)
@@ -404,9 +423,33 @@ export default function parseMusicXml(txt: string): Song {
           }
           notes.push(songNote)
 
+          const chordKey = `${trackId}:${Math.round(noteStartBeat * 1000)}`
+          const chordList = chordGroups.get(chordKey)
+          if (chordList) chordList.push(songNote)
+          else chordGroups.set(chordKey, [songNote])
+
+          if (arpeggiateEl) {
+            const dir = arpeggiateEl.getAttribute('direction') === 'down' ? 'down' : 'up'
+            arpeggiatedChordDirs.set(chordKey, dir)
+          }
+
           if (hasTieStart) {
             openTies.set(tieKey, songNote)
           }
+        }
+      }
+
+      // Stagger chords explicitly tagged with <arpeggiate/> (even if marked on a single note in the chord)
+      for (const [chordKey, dir] of arpeggiatedChordDirs.entries()) {
+        const group = chordGroups.get(chordKey)
+        if (!group || group.length < 2) continue
+        group.sort((a, b) => (dir === 'down' ? b.midiNote - a.midiNote : a.midiNote - b.midiNote))
+        const maxRollSpan = Math.min(0.45, group[0].duration * 0.5)
+        const stepSec = Math.min(0.072, maxRollSpan / group.length)
+        for (let k = 1; k < group.length; k++) {
+          const offset = k * stepSec
+          group[k].time += offset
+          group[k].duration = Math.max(0.04, group[k].duration - offset)
         }
       }
     }
@@ -429,6 +472,7 @@ export default function parseMusicXml(txt: string): Song {
     measures,
     notes,
     sustainEvents,
+    dynamicMarkings,
     tracks,
     bpms,
     timeSignature: primaryTimeSig,

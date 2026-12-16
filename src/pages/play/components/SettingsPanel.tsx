@@ -2,16 +2,22 @@ import { Select, Tooltip } from '@/components'
 import { SelectItem } from '@/components/Select'
 import { PickInstrument } from '@/features/controls'
 import { Player, usePlayer } from '@/features/player'
-import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import {
+  PIANO_ROLL_PALETTES,
+  resolveHandColors,
+} from '@/features/SongVisualization/handColors'
+import {
+  DEFAULT_PIANO_ROLL_OPTIONS,
   DEFAULT_SCORE_OPTIONS,
   getDefaultSongSettings,
 } from '@/features/SongVisualization/utils'
 import { InstrumentName } from '@/features/synth'
 import { getKeySignatures, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
 import { useOnUnmount } from '@/hooks'
-import { Metronome as MetronomeIcon } from '@/icons'
 import {
+  PianoRollOptions,
+  PianoRollPaletteId,
+  PianoStyle,
   ScoreCursorMode,
   ScoreMeasureNumbersMode,
   ScoreOptions,
@@ -24,17 +30,12 @@ import { getDefaultStore, useAtomValue } from 'jotai'
 import {
   AudioWaveform,
   ChevronDown,
-  Gauge,
-  Hand,
-  Hourglass,
   Key,
   ListMusic,
   Monitor,
   Pause,
   Play,
-  Repeat,
   SlidersHorizontal,
-  Timer,
   Type,
   Volume2,
   VolumeX,
@@ -42,7 +43,6 @@ import {
 } from 'lucide-react'
 import { PropsWithChildren, useMemo, useState } from 'react'
 import { Switch as AriaSwitch, TooltipTrigger } from 'react-aria-components'
-import { getSpeedPresetOptions, SPEED_PRESETS } from './speedPresets'
 
 type SidebarProps = {
   onChange: (settings: SongConfig) => void
@@ -53,21 +53,32 @@ type SidebarProps = {
   onLoopToggled: (b: boolean) => void
 }
 
-const METRONOME_PRESETS = [0.25, 0.5, 1, 2, 4]
 const TRANSPOSE_OPTIONS = Array.from({ length: 25 }, (_, index) => index - 12).map((value) => ({
   id: value.toString(),
   name: value === 0 ? '0' : value > 0 ? `+${value}` : value.toString(),
 }))
 
+const PIANO_STYLE_ITEMS: Array<{ id: PianoStyle; name: string }> = [
+  { id: 'studio', name: 'Studio' },
+  { id: 'classic', name: 'Classic' },
+  { id: 'minimal', name: 'Minimal flat' },
+  { id: 'midnight', name: 'Midnight dark' },
+]
+
+const PIANO_PALETTE_ITEMS: Array<{ id: PianoRollPaletteId; name: string }> = [
+  ...Object.entries(PIANO_ROLL_PALETTES).map(([id, entry]) => ({
+    id: id as PianoRollPaletteId,
+    name: entry.label,
+  })),
+  { id: 'custom', name: 'Custom' },
+]
+
 const miniPlayer = new Player(getDefaultStore())
 
 export default function SettingsPanel(props: SidebarProps) {
-  const { left, right, visualization, waiting, noteLabels, coloredNotes, keySignature, transpose } =
-    props.config
-  const { onClose, onLoopToggled, isLooping } = props
+  const { visualization, noteLabels, coloredNotes, keySignature, transpose } = props.config
+  const { onClose } = props
   const player = usePlayer()
-  const bpmModifier = useAtomValue(player.getBpmModifier())
-  const bpm = useAtomValue(player.getBpm())
   const [playingTrack, setPlayingTrack] = useState<number | null>(null)
   const miniPlayerState = useAtomValue(miniPlayer.state, { store: getDefaultStore() })
   const miniPlayerIsPlaying = miniPlayerState === 'Playing' || miniPlayerState === 'CountingDown'
@@ -77,6 +88,16 @@ export default function SettingsPanel(props: SidebarProps) {
     ...DEFAULT_SCORE_OPTIONS,
     ...props.config.scoreOptions,
   }
+  const pianoRollOptions: PianoRollOptions = {
+    ...DEFAULT_PIANO_ROLL_OPTIONS,
+    ...props.config.pianoRollOptions,
+    customColors: {
+      ...DEFAULT_PIANO_ROLL_OPTIONS.customColors!,
+      ...props.config.pianoRollOptions?.customColors,
+    },
+  }
+  const activeHandColors = resolveHandColors(pianoRollOptions)
+
   const updateScoreOptions = (patch: Partial<ScoreOptions>) => {
     props.onChange({
       ...props.config,
@@ -86,19 +107,23 @@ export default function SettingsPanel(props: SidebarProps) {
       },
     })
   }
+  const updatePianoRollOptions = (patch: Partial<PianoRollOptions>) => {
+    props.onChange({
+      ...props.config,
+      pianoRollOptions: {
+        ...pianoRollOptions,
+        ...patch,
+        customColors: {
+          ...pianoRollOptions.customColors!,
+          ...patch.customColors,
+        },
+      },
+    })
+  }
   const metronomeConfig = props.config.metronome ?? defaultSongSettings.metronome
-  const countdownEnabled = props.config.countdownEnabled ?? defaultSongSettings.countdownEnabled
-  const metronomeEnabled = metronomeConfig.enabled
-  const metronomeVolume = metronomeConfig.volume
-  const metronomeSpeed = metronomeConfig.speed
-  const emphasizeFirst = metronomeConfig.emphasizeFirst
 
   useOnUnmount(() => miniPlayer.stop())
 
-  const presetValue =
-    SPEED_PRESETS.find((value) => Math.abs(bpmModifier - value) < 0.001) ?? bpmModifier
-  const metronomePresetValue =
-    METRONOME_PRESETS.find((value) => Math.abs(metronomeSpeed - value) < 0.001) ?? 'custom'
   const trackCount = useMemo(() => {
     if (props.song?.tracks) {
       return Object.keys(props.song.tracks).length
@@ -110,46 +135,9 @@ export default function SettingsPanel(props: SidebarProps) {
       .map(([id, track]) => ({ id: Number(id), track }))
       .sort((a, b) => a.id - b.id)
   }, [props.config.tracks])
-  const handsMode = left && right ? 'both' : left ? 'left' : 'right'
-  const speedPresetItems = getSpeedPresetOptions(bpmModifier).map((option) => ({
-    id: option.id,
-    name: option.label,
-  }))
-  const metronomePresetItems = [
-    ...METRONOME_PRESETS.map((value) => ({
-      id: value.toString(),
-      name: value === 0.25 ? '1/4×' : value === 0.5 ? '1/2×' : `${value}×`,
-    })),
-    ...(metronomePresetValue === 'custom'
-      ? [{ id: metronomeSpeed.toString(), name: `${metronomeSpeed}×` }]
-      : []),
-  ]
-
-  const handleHand = (selected: 'left' | 'right') => {
-    if (selected === 'left') {
-      props.onChange({ ...props.config, left: !props.config.left })
-    }
-    if (selected === 'right') {
-      props.onChange({ ...props.config, right: !props.config.right })
-    }
-  }
-
-  const setHands = (mode: 'both' | 'left' | 'right') => {
-    if (mode === 'both') {
-      props.onChange({ ...props.config, left: true, right: true })
-    } else if (mode === 'left') {
-      props.onChange({ ...props.config, left: true, right: false })
-    } else {
-      props.onChange({ ...props.config, left: false, right: true })
-    }
-  }
 
   const handleVisualization = (visualization: VisualizationMode) => {
     props.onChange({ ...props.config, visualization })
-  }
-
-  const handleWaiting = (waiting: boolean) => {
-    props.onChange({ ...props.config, waiting })
   }
 
   const handleNoteLabels = (noteLabels: NOTE_LABELS) => {
@@ -170,18 +158,6 @@ export default function SettingsPanel(props: SidebarProps) {
       return
     }
     handleKeySignature(key as KEY_SIGNATURE)
-  }
-
-  const toggleMetronome = (next: boolean) => {
-    const nextVolume = metronomeConfig.volume
-    props.onChange({
-      ...props.config,
-      metronome: {
-        ...metronomeConfig,
-        enabled: next,
-        volume: next ? nextVolume : metronomeConfig.volume,
-      },
-    })
   }
 
   const resetToDefaults = () => {
@@ -276,120 +252,7 @@ export default function SettingsPanel(props: SidebarProps) {
         </button>
       </div>
       <div className="flex-1 overflow-y-auto pt-0">
-        <Section title="Playback" icon={<AudioWaveform className="h-4 w-4 text-violet-300" />}>
-          <SettingRow
-            icon={<Hourglass className="h-4 w-4" />}
-            title="Wait Mode"
-            subtitle="Pause until correct note"
-          >
-            <SidebarSwitch isSelected={waiting} onChange={handleWaiting} />
-          </SettingRow>
-
-          <div className="space-y-4">
-            <SettingRow
-              icon={<MetronomeIcon className="h-4 w-4" />}
-              title="Metronome"
-              subtitle="Keep time while playing"
-            >
-              <SidebarSwitch isSelected={metronomeEnabled} onChange={toggleMetronome} />
-            </SettingRow>
-            {metronomeEnabled && (
-              <div className="ml-2 space-y-4 border-l border-[#2b2a33] pl-9">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-white">Volume</label>
-                  <SegmentedToggle
-                    className="w-[140px]"
-                    value={
-                      metronomeVolume >= 0.85 ? 'high' : metronomeVolume >= 0.6 ? 'med' : 'low'
-                    }
-                    onChange={(id) => {
-                      const nextVolume = id === 'high' ? 0.85 : id === 'med' ? 0.6 : 0.3
-                      props.onChange({
-                        ...props.config,
-                        metronome: { ...metronomeConfig, volume: nextVolume },
-                      })
-                    }}
-                    options={[
-                      { id: 'low', label: 'low' },
-                      { id: 'med', label: 'med' },
-                      { id: 'high', label: 'high' },
-                    ]}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-white">Speed</label>
-                  <Select
-                    aria-label="Metronome speed"
-                    className="w-auto"
-                    size="sm"
-                    selectedKey={
-                      metronomePresetValue === 'custom'
-                        ? metronomeSpeed.toString()
-                        : metronomePresetValue.toString()
-                    }
-                    onSelectionChange={(key) => {
-                      if (key === 'custom') {
-                        return
-                      }
-                      props.onChange({
-                        ...props.config,
-                        metronome: { ...metronomeConfig, speed: Number(key) },
-                      })
-                    }}
-                    items={metronomePresetItems}
-                  >
-                    {(item) => <SelectItem>{item.name}</SelectItem>}
-                  </Select>
-                </div>
-                <SettingRow title="Emphasize first beat" titleClassName="text-[11px] font-medium">
-                  <SidebarSwitch
-                    size="sm"
-                    isSelected={emphasizeFirst}
-                    onChange={(value) =>
-                      props.onChange({
-                        ...props.config,
-                        metronome: { ...metronomeConfig, emphasizeFirst: value },
-                      })
-                    }
-                  />
-                </SettingRow>
-              </div>
-            )}
-          </div>
-
-          <SettingRow
-            icon={<Hand className="h-4 w-4" />}
-            title="Hands"
-            subtitle="Select active hands"
-          >
-            <SegmentedToggle
-              className="w-[160px]"
-              value={handsMode}
-              onChange={(value) => setHands(value as typeof handsMode)}
-              options={[
-                { id: 'both', label: 'both' },
-                { id: 'left', label: 'left' },
-                { id: 'right', label: 'right' },
-              ]}
-            />
-          </SettingRow>
-
-          <SettingRow
-            icon={<Timer className="h-4 w-4" />}
-            title="Countdown"
-            subtitle="Begin with a countdown"
-          >
-            <SidebarSwitch
-              isSelected={countdownEnabled}
-              onChange={(value) =>
-                props.onChange({
-                  ...props.config,
-                  countdownEnabled: value,
-                })
-              }
-            />
-          </SettingRow>
-
+        <Section title="Playback" icon={<AudioWaveform className="h-4 w-4 text-sky-400" />}>
           <SettingRow
             icon={<Key className="h-4 w-4" />}
             title="Transpose"
@@ -410,7 +273,7 @@ export default function SettingsPanel(props: SidebarProps) {
           </SettingRow>
         </Section>
 
-        <Section title="Display" icon={<SlidersHorizontal className="h-4 w-4 text-violet-300" />}>
+        <Section title="Display" icon={<SlidersHorizontal className="h-4 w-4 text-sky-400" />}>
           <SettingRow icon={<Monitor className="h-4 w-4" />} title="Visualizer">
             <Select
               aria-label="Visualizer"
@@ -421,12 +284,84 @@ export default function SettingsPanel(props: SidebarProps) {
               items={[
                 { id: 'score', name: 'Score' },
                 { id: 'falling-notes', name: 'Falling notes' },
-                { id: 'sheet', name: 'Sheet hero (beta)' },
+                { id: 'sheet', name: 'Sheet hero' },
               ]}
             >
               {(item) => <SelectItem>{item.name}</SelectItem>}
             </Select>
           </SettingRow>
+          {visualization === 'falling-notes' && (
+            <div className="ml-2 flex flex-col gap-3 border-l border-[#2b2a33] pl-9">
+              <SettingRow title="Piano style" subtitle="Keyboard appearance">
+                <Select
+                  aria-label="Piano style"
+                  className="w-32"
+                  size="sm"
+                  selectedKey={pianoRollOptions.pianoStyle}
+                  onSelectionChange={(key) =>
+                    updatePianoRollOptions({ pianoStyle: key as PianoStyle })
+                  }
+                  items={PIANO_STYLE_ITEMS}
+                >
+                  {(item) => <SelectItem>{item.name}</SelectItem>}
+                </Select>
+              </SettingRow>
+              <SettingRow title="Note colors" subtitle="Left & right hand palette">
+                <Select
+                  aria-label="Note colors"
+                  className="w-36"
+                  size="sm"
+                  selectedKey={pianoRollOptions.colorPreset}
+                  onSelectionChange={(key) =>
+                    updatePianoRollOptions({ colorPreset: key as PianoRollPaletteId })
+                  }
+                  items={PIANO_PALETTE_ITEMS}
+                >
+                  {(item) => <SelectItem>{item.name}</SelectItem>}
+                </Select>
+              </SettingRow>
+              {pianoRollOptions.colorPreset === 'custom' && (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <label className="flex items-center gap-2 text-gray-300">
+                    <span>LH</span>
+                    <input
+                      type="color"
+                      aria-label="Left hand note color"
+                      value={pianoRollOptions.customColors?.left ?? '#f29b5c'}
+                      onChange={(e) =>
+                        updatePianoRollOptions({
+                          colorPreset: 'custom',
+                          customColors: {
+                            right: pianoRollOptions.customColors?.right ?? '#68a4d8',
+                            left: e.target.value,
+                          },
+                        })
+                      }
+                      className="h-6 w-8 cursor-pointer rounded border border-white/15 bg-transparent"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-gray-300">
+                    <span>RH</span>
+                    <input
+                      type="color"
+                      aria-label="Right hand note color"
+                      value={pianoRollOptions.customColors?.right ?? '#68a4d8'}
+                      onChange={(e) =>
+                        updatePianoRollOptions({
+                          colorPreset: 'custom',
+                          customColors: {
+                            left: pianoRollOptions.customColors?.left ?? '#f29b5c',
+                            right: e.target.value,
+                          },
+                        })
+                      }
+                      className="h-6 w-8 cursor-pointer rounded border border-white/15 bg-transparent"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
           {visualization === 'score' && (
             <div className="ml-2 flex flex-col gap-3 border-l border-[#2b2a33] pl-9">
               <SettingRow title="Cursor" subtitle="Playhead tracking style">
@@ -540,7 +475,7 @@ export default function SettingsPanel(props: SidebarProps) {
 
         <Section
           title="Tracks"
-          icon={<ListMusic className="h-4 w-4 text-violet-300" />}
+          icon={<ListMusic className="h-4 w-4 text-sky-400" />}
           badge={
             <span className="rounded-full border border-[#322e3b] bg-[#262030] px-2 py-0.5 text-[10px] text-gray-500">
               {trackCount}
@@ -604,7 +539,7 @@ export default function SettingsPanel(props: SidebarProps) {
                             )}
                             style={
                               entry.track.hand === 'left'
-                                ? { backgroundColor: HAND_COLORS.left.white }
+                                ? { backgroundColor: activeHandColors.left.white }
                                 : undefined
                             }
                             onClick={() => handleSelectHand(entry.id, 'left')}
@@ -619,7 +554,7 @@ export default function SettingsPanel(props: SidebarProps) {
                             )}
                             style={
                               entry.track.hand === 'right'
-                                ? { backgroundColor: HAND_COLORS.right.white }
+                                ? { backgroundColor: activeHandColors.right.white }
                                 : undefined
                             }
                             onClick={() => handleSelectHand(entry.id, 'right')}
@@ -724,7 +659,7 @@ function SidebarSwitch({ isSelected, onChange, size = 'md' }: SidebarSwitchProps
           className={clsx(
             'relative inline-flex items-center rounded-full border border-transparent transition',
             trackClass,
-            isSelected ? 'bg-violet-500' : 'bg-[#322e3b]',
+            isSelected ? 'bg-[#0a84ff]' : 'bg-[#322e3b]',
           )}
         >
           <span
@@ -767,7 +702,7 @@ function SegmentedToggle({ value, options, onChange, className }: SegmentedToggl
       )}
     >
       <div
-        className="absolute inset-y-0 left-0 rounded-md bg-violet-600 transition-transform duration-200"
+        className="absolute inset-y-0 left-0 rounded-md bg-[#0a84ff] transition-transform duration-200"
         style={{
           width: indicatorWidth,
           transform: `translateX(${activeIndex * 100}%)`,

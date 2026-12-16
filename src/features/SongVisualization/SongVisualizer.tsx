@@ -13,7 +13,11 @@ import {
   ScoreNoteHit,
   scrollScoreBy,
 } from './score'
-import { DEFAULT_SCORE_OPTIONS, PIXELS_PER_SECOND as pps } from './utils'
+import {
+  DEFAULT_PIANO_ROLL_OPTIONS,
+  DEFAULT_SCORE_OPTIONS,
+  PIXELS_PER_SECOND as pps,
+} from './utils'
 
 type HandSettings = {
   [trackId: string]: {
@@ -81,6 +85,7 @@ function CanvasRenderer({
       time: getTime(),
       visualization: config.visualization,
       scoreOptions: config.scoreOptions ?? DEFAULT_SCORE_OPTIONS,
+      pianoRollOptions: config.pianoRollOptions ?? DEFAULT_PIANO_ROLL_OPTIONS,
       selectedNoteIndex,
       song,
       noteLabels: config.noteLabels,

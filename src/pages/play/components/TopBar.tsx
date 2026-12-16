@@ -1,9 +1,17 @@
 import { Tooltip } from '@/components'
-import { DEFAULT_PRACTICE_OPTIONS, DEFAULT_SCORE_OPTIONS } from '@/features/SongVisualization/utils'
+import { PIANO_ROLL_PALETTES } from '@/features/SongVisualization/handColors'
+import {
+  DEFAULT_PIANO_ROLL_OPTIONS,
+  DEFAULT_PRACTICE_OPTIONS,
+  DEFAULT_SCORE_OPTIONS,
+} from '@/features/SongVisualization/utils'
 import { getKeySignatures, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
 import { useWhenClickedOutside } from '@/hooks'
 import { ArrowLeft } from '@/icons'
 import {
+  PianoRollOptions,
+  PianoRollPaletteId,
+  PianoStyle,
   PracticeOptions,
   ScoreCursorMode,
   ScoreMeasureNumbersMode,
@@ -98,12 +106,34 @@ export default function TopBar({
     ...DEFAULT_PRACTICE_OPTIONS,
     ...config.practiceOptions,
   }
+  const pianoRollOptions: PianoRollOptions = {
+    ...DEFAULT_PIANO_ROLL_OPTIONS,
+    ...config.pianoRollOptions,
+    customColors: {
+      ...DEFAULT_PIANO_ROLL_OPTIONS.customColors!,
+      ...config.pianoRollOptions?.customColors,
+    },
+  }
   const isDarkScore = Boolean(scoreOptions.darkScore)
 
   const updateScoreOptions = (patch: Partial<ScoreOptions>) => {
     onChangeConfig({
       ...config,
       scoreOptions: { ...scoreOptions, ...patch },
+    })
+  }
+
+  const updatePianoRollOptions = (patch: Partial<PianoRollOptions>) => {
+    onChangeConfig({
+      ...config,
+      pianoRollOptions: {
+        ...pianoRollOptions,
+        ...patch,
+        customColors: {
+          ...pianoRollOptions.customColors!,
+          ...patch.customColors,
+        },
+      },
     })
   }
 
@@ -344,21 +374,99 @@ export default function TopBar({
               )}
 
               {config.visualization === 'falling-notes' && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Note labels</span>
-                  <select
-                    aria-label="Note labels"
-                    value={config.noteLabels}
-                    onChange={(e) =>
-                      onChangeConfig({ ...config, noteLabels: e.target.value as NOTE_LABELS })
-                    }
-                    className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
-                  >
-                    <option value="none">None</option>
-                    <option value="alphabetical">Alphabetical</option>
-                    <option value="fixed-do">Fixed Do</option>
-                  </select>
-                </div>
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sr-ink-2">Piano style</span>
+                    <select
+                      aria-label="Piano style"
+                      value={pianoRollOptions.pianoStyle}
+                      onChange={(e) =>
+                        updatePianoRollOptions({ pianoStyle: e.target.value as PianoStyle })
+                      }
+                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                    >
+                      <option value="studio">Studio</option>
+                      <option value="classic">Classic</option>
+                      <option value="minimal">Minimal flat</option>
+                      <option value="midnight">Midnight dark</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sr-ink-2">Note colors</span>
+                    <select
+                      aria-label="Note colors"
+                      value={pianoRollOptions.colorPreset}
+                      onChange={(e) =>
+                        updatePianoRollOptions({
+                          colorPreset: e.target.value as PianoRollPaletteId,
+                        })
+                      }
+                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                    >
+                      {Object.entries(PIANO_ROLL_PALETTES).map(([id, entry]) => (
+                        <option key={id} value={id}>
+                          {entry.label}
+                        </option>
+                      ))}
+                      <option value="custom">Custom</option>
+                    </select>
+                  </div>
+                  {pianoRollOptions.colorPreset === 'custom' && (
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <label className="flex items-center gap-1.5 text-sr-ink-2">
+                        <span>LH</span>
+                        <input
+                          type="color"
+                          aria-label="Left hand note color"
+                          value={pianoRollOptions.customColors?.left ?? '#f29b5c'}
+                          onChange={(e) =>
+                            updatePianoRollOptions({
+                              colorPreset: 'custom',
+                              customColors: {
+                                right: pianoRollOptions.customColors?.right ?? '#68a4d8',
+                                left: e.target.value,
+                              },
+                            })
+                          }
+                          className="h-5 w-7 cursor-pointer rounded border border-sr-line-2 bg-transparent"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5 text-sr-ink-2">
+                        <span>RH</span>
+                        <input
+                          type="color"
+                          aria-label="Right hand note color"
+                          value={pianoRollOptions.customColors?.right ?? '#68a4d8'}
+                          onChange={(e) =>
+                            updatePianoRollOptions({
+                              colorPreset: 'custom',
+                              customColors: {
+                                left: pianoRollOptions.customColors?.left ?? '#f29b5c',
+                                right: e.target.value,
+                              },
+                            })
+                          }
+                          className="h-5 w-7 cursor-pointer rounded border border-sr-line-2 bg-transparent"
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sr-ink-2">Note labels</span>
+                    <select
+                      aria-label="Note labels"
+                      value={config.noteLabels}
+                      onChange={(e) =>
+                        onChangeConfig({ ...config, noteLabels: e.target.value as NOTE_LABELS })
+                      }
+                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                    >
+                      <option value="none">None</option>
+                      <option value="alphabetical">Alphabetical</option>
+                      <option value="fixed-do">Fixed Do</option>
+                    </select>
+                  </div>
+                </>
               )}
             </div>
           )}

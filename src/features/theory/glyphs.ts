@@ -93,6 +93,10 @@ const glyphs = {
   dynamicF: '\uE522',
   dynamicFF: '\uE52F',
   dynamicFFF: '\uE530',
+
+  // Articulations & Ornaments & Octaves
+  arpeggiato: '\uEAAA',
+  ottavaAlta: '\uE510',
 }
 
 export default glyphs

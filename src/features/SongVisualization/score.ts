@@ -41,7 +41,7 @@ const DYNAMIC_GLYPHS: Record<DynamicMarking, string> = {
 }
 
 const MUSIC_FONT = 'Leland'
-const GLYPH_FONT_SIZE = SCORE_STAFF_HEIGHT // 40px (4 staff spaces — standard SMuFL em)
+const GLYPH_FONT_SIZE = SCORE_STAFF_HEIGHT
 
 type ScorePalette = {
   pageBg: string
@@ -403,7 +403,7 @@ function drawLedgerLinesForRow(
   const halfLen = SCORE_NOTEHEAD_WIDTH * 0.78
   ctx.beginPath()
   ctx.strokeStyle = color
-  ctx.lineWidth = 1.15
+  ctx.lineWidth = 1.1
   if (staffRow < 0) {
     const startRow = staffRow % 2 === 0 ? staffRow : staffRow + 1
     for (let r = startRow; r <= -2; r += 2) {
@@ -474,6 +474,7 @@ function drawStaffMeasure(
   selectedNoteIndex?: number | null,
 ) {
   const { staffTopY, events, beams } = staff
+  const hasVoice2 = events.some((item) => item.event.voice === 2)
 
   // 1. Draw rests and chords (noteheads, ledger lines, accidentals, dots, stems, flags, ties)
   for (let i = 0; i < events.length; i++) {
@@ -482,11 +483,19 @@ function drawStaffMeasure(
 
     if (ev.kind === 'rest') {
       const { glyph, yOffset } = getRestGlyph(ev)
+      const voiceShiftY =
+        hasVoice2 && !ev.isWholeMeasureRest
+          ? ev.voice === 1
+            ? -SCORE_STAFF_SPACE * 0.9
+            : ev.voice === 2
+              ? SCORE_STAFF_SPACE * 0.9
+              : 0
+          : 0
       ctx.font = `${GLYPH_FONT_SIZE}px ${MUSIC_FONT}`
       ctx.fillStyle = activePalette.ink
-      ctx.fillText(glyph, lev.x - 4, staffTopY + yOffset)
+      ctx.fillText(glyph, lev.x - 4, staffTopY + yOffset + voiceShiftY)
       if (ev.dotted && !ev.isWholeMeasureRest) {
-        ctx.fillText(glyphs.augmentationDot, lev.x + 9, staffTopY + yOffset - 4)
+        ctx.fillText(glyphs.augmentationDot, lev.x + 9, staffTopY + yOffset + voiceShiftY - 4)
       }
       continue
     }
@@ -494,9 +503,42 @@ function drawStaffMeasure(
     const chord = ev as ScoreChordEvent
     const noteheadGlyph = getNoteheadGlyph(chord.durationType)
 
+    if (chord.arpeggiated && chord.notes.length >= 2) {
+      let minRow = Infinity
+      let maxRow = -Infinity
+      let hasAccidental = false
+      for (const n of chord.notes) {
+        if (n.staffRow < minRow) minRow = n.staffRow
+        if (n.staffRow > maxRow) maxRow = n.staffRow
+        if (n.accidental) hasAccidental = true
+      }
+      const minNoteX = lev.x + Math.min(0, ...lev.noteOffsetsX)
+      const arpX = minNoteX - (hasAccidental ? 16 : 6)
+      const yTop = staffTopY + minRow * SCORE_HALF_SPACE - 3
+      const yBot = staffTopY + maxRow * SCORE_HALF_SPACE + 3
+      const waveStep = 3.4
+      ctx.save()
+      ctx.strokeStyle = activePalette.ink
+      ctx.lineWidth = 0.95
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(arpX, yBot)
+      let y = yBot
+      let dir = 1
+      while (y > yTop) {
+        const nextY = Math.max(yTop, y - waveStep)
+        const midY = (y + nextY) / 2
+        ctx.quadraticCurveTo(arpX + dir * 1.65, midY, arpX, nextY)
+        y = nextY
+        dir *= -1
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+
     // Stem (for non-whole notes)
     if (chord.durationType !== 'whole') {
-      drawLine(ctx, lev.stemX, lev.stemBaseY, lev.stemX, lev.stemTipY, 1.35, activePalette.ink)
+      drawLine(ctx, lev.stemX, lev.stemBaseY, lev.stemX, lev.stemTipY, 1.65, activePalette.ink)
 
       // Flag if beamable and not part of a beam group
       if (chord.beamCount > 0 && chord.beamGroupId === undefined) {
@@ -556,16 +598,6 @@ function drawStaffMeasure(
         ctx.fillText(glyphs.augmentationDot, nx + SCORE_NOTEHEAD_WIDTH + 3, dotY)
       }
 
-      if (note.finger) {
-        ctx.save()
-        ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'bottom'
-        ctx.fillStyle = isSelected ? activePalette.selectedNote : activePalette.ink
-        ctx.fillText(String(note.finger), nx + SCORE_NOTEHEAD_WIDTH * 0.5, ny - SCORE_HALF_SPACE * 1.45)
-        ctx.restore()
-      }
-
       // Ties to next event in this measure or to the barline
       if (note.tieToNext) {
         const nextEv = events[i + 1]
@@ -576,10 +608,15 @@ function drawStaffMeasure(
       }
     }
 
+    const minNoteY =
+      chord.notes.length > 0
+        ? Math.min(...chord.notes.map((n) => staffTopY + n.staffRow * SCORE_HALF_SPACE))
+        : staffTopY
+    const stemTopY =
+      lev.stemDir === -1 && chord.durationType !== 'whole' ? lev.stemTipY : staffTopY
+    const topObstructionY = Math.min(staffTopY, minNoteY, stemTopY)
+
     if (noteLabels !== 'none' && chord.notes.length > 0) {
-      const minNoteY = Math.min(
-        ...chord.notes.map((n) => staffTopY + n.staffRow * SCORE_HALF_SPACE),
-      )
       const baseLabelY = Math.min(staffTopY - 12, minNoteY - 12)
       ctx.save()
       ctx.font = `700 ${noteLabels === 'alphabetical' ? 11 : 9.5}px ui-sans-serif, system-ui, sans-serif`
@@ -592,6 +629,26 @@ function drawStaffMeasure(
           noteLabels === 'alphabetical' ? note.step : getFixedDoNoteFromKey(note.step)
         ctx.fillStyle = isSelected ? activePalette.selectedNote : activePalette.ink
         ctx.fillText(noteText, lev.x + SCORE_NOTEHEAD_WIDTH * 0.5, baseLabelY - nIdx * 11)
+      }
+      ctx.restore()
+    }
+
+    const fingeredNotes = chord.notes.filter((n) => Boolean(n.finger))
+    if (fingeredNotes.length > 0) {
+      const baseAboveY = topObstructionY - 8
+      const baseFingerY =
+        noteLabels !== 'none'
+          ? Math.min(baseAboveY, Math.min(staffTopY - 12, minNoteY - 12) - chord.notes.length * 11)
+          : baseAboveY
+      ctx.save()
+      ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'bottom'
+      for (let fIdx = 0; fIdx < fingeredNotes.length; fIdx++) {
+        const note = fingeredNotes[fIdx]
+        const isSelected = selectedNoteIndex != null && note.noteIndex === selectedNoteIndex
+        ctx.fillStyle = isSelected ? activePalette.selectedNote : activePalette.ink
+        ctx.fillText(String(note.finger), lev.x + SCORE_NOTEHEAD_WIDTH * 0.5, baseFingerY - fIdx * 11)
       }
       ctx.restore()
     }
@@ -611,8 +668,8 @@ function drawBeamGroup(
   const { startX, endX, startY, endY, stemDir, group } = beam
   const color = activePalette.ink
 
-  const beamThickness = 4.2
-  const beamGap = 6.2
+  const beamThickness = Math.max(4, SCORE_STAFF_SPACE * 0.44)
+  const beamGap = SCORE_STAFF_SPACE * 0.62
   const dx = Math.max(1, endX - startX)
   const yAtX = (x: number) => startY + ((endY - startY) * (x - startX)) / dx
 
@@ -699,31 +756,99 @@ function drawSystem(
   drawFiveStaffLines(ctx, xStart, xEnd, sys.bassTopY)
 
   // Left connecting barline & curly brace
-  drawLine(ctx, xStart, sys.trebleTopY, xStart, sys.bottomY, 1.5, activePalette.ink)
+  drawLine(ctx, xStart, sys.trebleTopY, xStart, sys.bottomY, 1.25, activePalette.ink)
   ctx.font = `${sys.bottomY - sys.trebleTopY}px ${MUSIC_FONT}`
   ctx.fillStyle = activePalette.ink
   ctx.fillText(glyphs.brace, xStart - 13, sys.bottomY)
 
-  // Treble & Bass clefs
-  ctx.font = `${GLYPH_FONT_SIZE}px ${MUSIC_FONT}`
-  ctx.fillText(glyphs.gClef, sys.clefX, sys.trebleTopY + SCORE_STAFF_SPACE * 3)
-  ctx.fillText(glyphs.fClef, sys.clefX, sys.bassTopY + SCORE_STAFF_SPACE * 1)
+  // Treble & Bass clefs (system start follows the first measure's active clef on each staff)
+  const drawStaffClef = (x: number, staffTopY: number, clef: 'treble' | 'bass', scale = 1) => {
+    ctx.font = `${GLYPH_FONT_SIZE * scale}px ${MUSIC_FONT}`
+    ctx.fillStyle = activePalette.ink
+    if (clef === 'treble') {
+      ctx.fillText(glyphs.gClef, x, staffTopY + SCORE_STAFF_SPACE * 3)
+    } else {
+      ctx.fillText(glyphs.fClef, x, staffTopY + SCORE_STAFF_SPACE * 1)
+    }
+  }
 
-  // Key signatures on both staves
-  drawKeySignature(ctx, sys.keySigX, sys.trebleTopY, layout.model.keySignature, 'treble')
-  drawKeySignature(ctx, sys.keySigX, sys.bassTopY, layout.model.keySignature, 'bass')
+  const startUpperClef = sys.measures[0]?.data.treble.clef ?? 'treble'
+  const startLowerClef = sys.measures[0]?.data.bass.clef ?? 'bass'
+  drawStaffClef(sys.clefX, sys.trebleTopY, startUpperClef)
+  drawStaffClef(sys.clefX, sys.bassTopY, startLowerClef)
+
+  // Key signatures on both staves matching each staff's active start clef
+  drawKeySignature(ctx, sys.keySigX, sys.trebleTopY, layout.model.keySignature, startUpperClef)
+  drawKeySignature(ctx, sys.keySigX, sys.bassTopY, layout.model.keySignature, startLowerClef)
 
   // Measures inside this system
-  for (const m of sys.measures) {
+  for (let mIdx = 0; mIdx < sys.measures.length; mIdx++) {
+    const m = sys.measures[mIdx]
+
     if (m.showTimeSig) {
       drawTimeSignature(ctx, m.timeSigX, sys.trebleTopY, m.data.timeSignature)
       drawTimeSignature(ctx, m.timeSigX, sys.bassTopY, m.data.timeSignature)
     }
 
     if (shouldShowMeasureNumber(m, scoreOptions.measureNumbers)) {
-      ctx.font = '500 11px ui-sans-serif, system-ui, sans-serif'
+      ctx.font = '500 10.5px ui-sans-serif, system-ui, sans-serif'
       ctx.fillStyle = activePalette.measureNum
-      ctx.fillText(String(m.data.number), m.x + 2, sys.trebleTopY - 12)
+      const measureNumX = m.isSystemStart ? sys.clefX - 4 : m.x + 2
+      const measureNumY =
+        !m.isSystemStart && m.data.treble.ottavaAlta ? sys.trebleTopY - 26 : sys.trebleTopY - 12
+      ctx.fillText(String(m.data.number), measureNumX, measureNumY)
+    }
+
+    if (m.data.treble.ottavaAlta) {
+      let runStart = mIdx
+      while (runStart > 0 && sys.measures[runStart - 1].data.treble.ottavaAlta) {
+        runStart--
+      }
+      let runEnd = mIdx
+      while (runEnd + 1 < sys.measures.length && sys.measures[runEnd + 1].data.treble.ottavaAlta) {
+        runEnd++
+      }
+      let minRow = 0
+      for (let r = runStart; r <= runEnd; r++) {
+        for (const ev of sys.measures[r].data.treble.events) {
+          if (ev.kind === 'chord') {
+            for (const n of ev.notes) {
+              if (n.staffRow < minRow) minRow = n.staffRow
+            }
+          }
+        }
+      }
+      const ottavaY = Math.min(sys.trebleTopY - 14, sys.trebleTopY + minRow * SCORE_HALF_SPACE - 13)
+      const isRunStart = mIdx === runStart
+      const isRunEnd = mIdx === runEnd
+      const labelX = m.isSystemStart ? m.contentStartX - 3 : Math.max(m.contentStartX - 3, m.x + 16)
+      const dashStartX = isRunStart ? labelX + 9 : m.x
+      const dashEndX = isRunEnd ? m.x + m.width - 5 : m.x + m.width
+
+      ctx.save()
+      ctx.fillStyle = activePalette.ink
+      ctx.font = 'italic 700 10.5px Georgia, serif'
+      ctx.textBaseline = 'middle'
+      if (isRunStart) {
+        ctx.fillText('8', labelX, ottavaY)
+      }
+      if (dashEndX > dashStartX + 4) {
+        ctx.strokeStyle = activePalette.ink
+        ctx.lineWidth = 1.0
+        ctx.setLineDash([3, 3])
+        ctx.beginPath()
+        ctx.moveTo(dashStartX, ottavaY - 2)
+        ctx.lineTo(dashEndX, ottavaY - 2)
+        ctx.stroke()
+        if (isRunEnd) {
+          ctx.setLineDash([])
+          ctx.beginPath()
+          ctx.moveTo(dashEndX, ottavaY - 2)
+          ctx.lineTo(dashEndX, ottavaY + 4)
+          ctx.stroke()
+        }
+      }
+      ctx.restore()
     }
 
     // Playhead cursor inside the active measure
@@ -748,23 +873,69 @@ function drawSystem(
       state.selectedNoteIndex,
     )
 
-    // Dynamic marking (pp, p, mp, mf, f, ff) centered between staves
+    // Dynamic marking (pp, p, mp, mf, f, ff) placed cleanly between staves without hitting notes/stems
     if (m.data.dynamic) {
       const firstEventX = m.treble.events[0]?.x ?? m.bass.events[0]?.x ?? m.contentStartX
-      const dynY = sys.trebleTopY + SCORE_STAFF_HEIGHT + SCORE_TREBLE_BASS_GAP * 0.56
-      ctx.font = `${SCORE_STAFF_SPACE * 2.5}px ${MUSIC_FONT}`
+      let maxTrebleBottomY = sys.trebleTopY + SCORE_STAFF_HEIGHT
+      for (const lev of m.treble.events) {
+        if (lev.event.kind !== 'chord' || lev.event.startSlot > 6) continue
+        for (const n of lev.event.notes) {
+          maxTrebleBottomY = Math.max(
+            maxTrebleBottomY,
+            sys.trebleTopY + n.staffRow * SCORE_HALF_SPACE + SCORE_HALF_SPACE,
+          )
+        }
+        if (lev.stemDir === 1 && lev.event.durationType !== 'whole') {
+          maxTrebleBottomY = Math.max(maxTrebleBottomY, lev.stemTipY)
+        }
+      }
+
+      let minBassTopY = sys.bassTopY
+      for (const lev of m.bass.events) {
+        if (lev.event.kind !== 'chord' || lev.event.startSlot > 6) continue
+        for (const n of lev.event.notes) {
+          minBassTopY = Math.min(
+            minBassTopY,
+            sys.bassTopY + n.staffRow * SCORE_HALF_SPACE - SCORE_HALF_SPACE,
+          )
+        }
+        if (lev.stemDir === -1 && lev.event.durationType !== 'whole') {
+          minBassTopY = Math.min(minBassTopY, lev.stemTipY)
+        }
+      }
+
+      const idealY = sys.trebleTopY + SCORE_STAFF_HEIGHT + SCORE_TREBLE_BASS_GAP * 0.56
+      const minBaselineY = Math.max(sys.trebleTopY + SCORE_STAFF_HEIGHT + 16, maxTrebleBottomY + 15)
+      const maxBaselineY = Math.min(sys.bassTopY - 6, minBassTopY - 6)
+      const dynY =
+        minBaselineY <= maxBaselineY
+          ? Math.min(maxBaselineY, Math.max(minBaselineY, idealY))
+          : Math.min(maxBaselineY, Math.max(sys.trebleTopY + SCORE_STAFF_HEIGHT + 14, (minBaselineY + maxBaselineY) / 2))
+
+      ctx.font = `${SCORE_STAFF_SPACE * 2.4}px ${MUSIC_FONT}`
       ctx.fillStyle = activePalette.ink
       ctx.fillText(DYNAMIC_GLYPHS[m.data.dynamic], firstEventX - 4, dynY)
     }
 
-    // Measure right barline (final double barline on last measure of the song)
+    // Courtesy clef warning before the barline when the next measure changes clef
     const barX = m.x + m.width
+    const nextMeasureData = layout.model.measures[m.data.index + 1]
+    if (nextMeasureData) {
+      if (nextMeasureData.treble.clefChanged) {
+        drawStaffClef(barX - 21, sys.trebleTopY, nextMeasureData.treble.clef, 0.78)
+      }
+      if (nextMeasureData.bass.clefChanged) {
+        drawStaffClef(barX - 21, sys.bassTopY, nextMeasureData.bass.clef, 0.78)
+      }
+    }
+
+    // Measure right barline (final double barline on last measure of the song)
     const isFinalMeasure = m.data.index === totalMeasures - 1
     if (isFinalMeasure) {
-      drawLine(ctx, barX - 5, sys.trebleTopY, barX - 5, sys.bottomY, 1.2, activePalette.ink)
-      drawLine(ctx, barX - 1.5, sys.trebleTopY, barX - 1.5, sys.bottomY, 3.5, activePalette.ink)
+      drawLine(ctx, barX - 5, sys.trebleTopY, barX - 5, sys.bottomY, 1.1, activePalette.ink)
+      drawLine(ctx, barX - 1.5, sys.trebleTopY, barX - 1.5, sys.bottomY, 3.2, activePalette.ink)
     } else {
-      drawLine(ctx, barX, sys.trebleTopY, barX, sys.bottomY, 1.1, activePalette.staffLine)
+      drawLine(ctx, barX, sys.trebleTopY, barX, sys.bottomY, 0.95, activePalette.staffLine)
     }
   }
 }

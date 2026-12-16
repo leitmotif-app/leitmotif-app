@@ -11,7 +11,7 @@ import { clamp } from '@/utils'
 import midiState from '../midi'
 import { getRelativePointerCoordinates } from '../pointer'
 import { GivenState } from './canvas-renderer'
-import { HAND_COLORS } from './handColors'
+import { resolveHandColors } from './handColors'
 import {
   CanvasItem,
   getFontSize,
@@ -138,9 +138,16 @@ export function renderFallingVis(givenState: GivenState): void {
     }
   }
 
-  for (let i of items) {
-    if (i.type === 'note') {
-      renderFallingNote(i, state)
+  const fallingNotes = items.filter((i): i is SongNote => i.type === 'note')
+  // Draw white-key falling notes first, then black-key notes on top so sharp/flat lanes stay unclipped
+  for (let note of fallingNotes) {
+    if (!isBlack(getTransposedMidi(state, note))) {
+      renderFallingNote(note, state)
+    }
+  }
+  for (let note of fallingNotes) {
+    if (isBlack(getTransposedMidi(state, note))) {
+      renderFallingNote(note, state)
     }
   }
 
@@ -164,20 +171,21 @@ export function renderFallingVis(givenState: GivenState): void {
     state.pianoMeasurements,
     state.pianoTopY,
     getActiveNotes(state, items.filter((i) => i.type === 'note') as any),
+    (state.pianoRollOptions?.pianoStyle as string) === 'sightread'
+      ? 'studio'
+      : (state.pianoRollOptions?.pianoStyle ?? 'studio'),
   )
 }
 
 function getNoteColor(state: State, note: SongNote): string {
   const hand = state.hands[note.track]?.hand ?? 'both'
   const keyType = isBlack(getTransposedMidi(state, note)) ? 'black' : 'white'
+  const palette = resolveHandColors(state.pianoRollOptions)
 
-  let color
   if (hand === 'both' || hand === 'right') {
-    color = HAND_COLORS.right[keyType]
-  } else {
-    color = HAND_COLORS.left[keyType]
+    return palette.right[keyType]
   }
-  return color
+  return palette.left[keyType]
 }
 
 function renderRedFelt(state: State) {
@@ -258,8 +266,8 @@ export function renderFallingNote(note: SongNote, state: State): void {
   const { ctx, pps, noteLabels } = state
   const lane = state.pianoMeasurements.lanes[transposed]
   const posY = getItemStartEnd(note, state).end - (state.height - state.noteHitY)
-  const posX = Math.floor(lane.left + 1)
-  const width = lane.width - 2
+  const posX = Math.floor(lane.left + 0.5)
+  const width = Math.max(2, lane.width - 1.5)
   const color = getNoteColor(state, note)
   const actualLength = note.duration * pps
   // TODO: the renderingt height is wonky since it relies on browser canvas-only things.
@@ -267,8 +275,12 @@ export function renderFallingNote(note: SongNote, state: State): void {
   const length = Math.floor(Math.max(actualLength, minLengthToDisplayLetter))
 
   ctx.save()
-  ctx.fillStyle = color
-  ctx.strokeStyle = 'rgb(40,40,40)'
+  const noteGrad = ctx.createLinearGradient(posX, posY, posX, posY + length)
+  noteGrad.addColorStop(0, color)
+  noteGrad.addColorStop(1, color)
+  ctx.fillStyle = noteGrad
+  ctx.strokeStyle = 'rgba(10, 12, 18, 0.88)'
+  ctx.lineWidth = 1.25
   roundRect(ctx, posX, posY, width, length)
 
   if (noteLabels !== 'none') {

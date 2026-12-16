@@ -9,17 +9,17 @@ import {
   ScoreStaffMeasure,
 } from './score-model'
 
-export const SCORE_STAFF_SPACE = 12
+export const SCORE_STAFF_SPACE = 10
 export const SCORE_HALF_SPACE = SCORE_STAFF_SPACE / 2
-export const SCORE_STAFF_HEIGHT = SCORE_STAFF_SPACE * 4 // 48px
-export const SCORE_TREBLE_BASS_GAP = 64
-export const SCORE_GRAND_STAFF_HEIGHT = SCORE_STAFF_HEIGHT * 2 + SCORE_TREBLE_BASS_GAP // 160px
-export const SCORE_SYSTEM_GAP = 76
-export const SCORE_PAGE_TOP = 36
+export const SCORE_STAFF_HEIGHT = SCORE_STAFF_SPACE * 4 // 40px
+export const SCORE_TREBLE_BASS_GAP = 72
+export const SCORE_GRAND_STAFF_HEIGHT = SCORE_STAFF_HEIGHT * 2 + SCORE_TREBLE_BASS_GAP // 152px
+export const SCORE_SYSTEM_GAP = 108
+export const SCORE_PAGE_TOP = 54
 export const SCORE_PAGE_BOTTOM = 120
-export const SCORE_MAX_PAGE_WIDTH = 1240
+export const SCORE_MAX_PAGE_WIDTH = 1380
 export const SCORE_NOTEHEAD_WIDTH = SCORE_STAFF_SPACE * 1.18
-export const SCORE_STEM_LENGTH = SCORE_STAFF_SPACE * 3.4
+export const SCORE_STEM_LENGTH = SCORE_STAFF_SPACE * 3.15
 
 export type StemDirection = -1 | 1 // -1 = up, +1 = down
 
@@ -106,6 +106,7 @@ function getKeySigWidth(keySigCount: number): number {
 function estimateMeasureMinWidth(
   measure: ScoreMeasureData,
   includeTimeSig: boolean,
+  includeClefChange = false,
 ): number {
   const slots = new Set<number>()
   let accidentalBonus = 0
@@ -115,18 +116,23 @@ function estimateMeasureMinWidth(
       slots.add(ev.startSlot)
       if (ev.kind === 'chord') {
         if (ev.notes.some((n) => n.accidental)) {
-          accidentalBonus += 10
+          accidentalBonus += 8
         }
         if (ev.dotted || (ev.beamCount > 0 && ev.beamGroupId === undefined)) {
+          accidentalBonus += 6
+        }
+        if (ev.arpeggiated) {
           accidentalBonus += 8
         }
       }
     }
   }
 
-  const slotCount = Math.max(2, slots.size)
+  const slotCount = Math.max(1, slots.size)
   const timeSigBonus = includeTimeSig ? 26 : 0
-  return Math.max(120, 26 + slotCount * 24 + accidentalBonus + timeSigBonus)
+  const clefChangeBonus = includeClefChange ? 26 : 0
+  const baseWidth = slotCount <= 2 ? 44 + slotCount * 22 : 24 + slotCount * 25
+  return Math.max(78, baseWidth + accidentalBonus + timeSigBonus + clefChangeBonus)
 }
 
 function computeSlotXMap(
@@ -152,7 +158,7 @@ function computeSlotXMap(
   const rawPositions = sortedSlots.map((slot, idx) => {
     const prop = slot / totalSlots
     const unif = count > 1 ? idx / count : 0
-    return 0.65 * prop + 0.35 * unif
+    return 0.55 * prop + 0.45 * unif
   })
 
   // Enforce a minimum horizontal gap between consecutive distinct slots.
@@ -204,21 +210,51 @@ function layoutStaffMeasure(
   slotXMap: Map<number, number>,
   measureCenterX: number,
 ): LayoutStaffMeasure {
-  // Determine beam-group stem directions first.
-  const beamGroupStemDir = new Map<number, StemDirection>()
+  // Determine beam-group stem directions first, keeping single-voice groups within the same
+  // half-measure aligned so adjacent beat pairs do not flip stems up and down erratically.
+  const halfBarStats = new Map<number, { rowSum: number; count: number }>()
   for (const bg of staff.beamGroups) {
-    let rowSum = 0
-    let count = 0
+    if (bg.voice !== undefined || bg.eventIndices.length === 0) continue
+    const firstEv = staff.events[bg.eventIndices[0]]
+    const halfBucket = Math.floor(firstEv.startSlot / 16)
+    let entry = halfBarStats.get(halfBucket)
+    if (!entry) {
+      entry = { rowSum: 0, count: 0 }
+      halfBarStats.set(halfBucket, entry)
+    }
     for (const idx of bg.eventIndices) {
       const ev = staff.events[idx] as ScoreChordEvent
       for (const n of ev.notes) {
-        rowSum += n.staffRow
-        count++
+        entry.rowSum += n.staffRow
+        entry.count++
       }
     }
-    const avgRow = count > 0 ? rowSum / count : 4
+  }
+
+  const beamGroupStemDir = new Map<number, StemDirection>()
+  for (const bg of staff.beamGroups) {
+    if (bg.voice === 1) {
+      beamGroupStemDir.set(bg.id, -1)
+      continue
+    }
+    if (bg.voice === 2) {
+      beamGroupStemDir.set(bg.id, 1)
+      continue
+    }
+    const firstEv = staff.events[bg.eventIndices[0]]
+    const halfBucket = Math.floor(firstEv.startSlot / 16)
+    const stats = halfBarStats.get(halfBucket)
+    const avgRow = stats && stats.count > 0 ? stats.rowSum / stats.count : 4
     // Row 4 is middle line: <= 4 (middle line or higher) -> stem down (+1); > 4 -> stem up (-1)
     beamGroupStemDir.set(bg.id, avgRow <= 4 ? 1 : -1)
+  }
+
+  // Detect same-slot collisions between voice 1 and voice 2 noteheads within <= 1 staff row.
+  const v1ChordsBySlot = new Map<number, ScoreChordEvent>()
+  for (const ev of staff.events) {
+    if (ev.kind === 'chord' && ev.voice === 1) {
+      v1ChordsBySlot.set(ev.startSlot, ev)
+    }
   }
 
   const layoutEvents: LayoutEvent[] = staff.events.map((ev) => {
@@ -237,18 +273,33 @@ function layoutStaffMeasure(
       }
     }
 
-    const x = slotXMap.get(ev.startSlot) ?? measureCenterX
+    let x = slotXMap.get(ev.startSlot) ?? measureCenterX
+    if (ev.voice === 2) {
+      const v1 = v1ChordsBySlot.get(ev.startSlot)
+      if (v1) {
+        const collides = v1.notes.some((n1) =>
+          ev.notes.some((n2) => Math.abs(n1.staffRow - n2.staffRow) <= 1),
+        )
+        if (collides) {
+          x += SCORE_NOTEHEAD_WIDTH * 0.92
+        }
+      }
+    }
     const rows = ev.notes.map((n) => n.staffRow)
     const minRow = Math.min(...rows) // highest pitch visually
     const maxRow = Math.max(...rows) // lowest pitch visually
     const avgRow = (minRow + maxRow) / 2
 
     const stemDir: StemDirection =
-      ev.beamGroupId !== undefined
-        ? (beamGroupStemDir.get(ev.beamGroupId) ?? (avgRow <= 4 ? 1 : -1))
-        : avgRow <= 4
+      ev.voice === 1
+        ? -1
+        : ev.voice === 2
           ? 1
-          : -1
+          : ev.beamGroupId !== undefined
+            ? (beamGroupStemDir.get(ev.beamGroupId) ?? (avgRow <= 4 ? 1 : -1))
+            : avgRow <= 4
+              ? 1
+              : -1
 
     const noteOffsetsX = computeNoteOffsetsX(ev, stemDir)
     const stemX =
@@ -290,7 +341,7 @@ function layoutStaffMeasure(
     const dx = Math.max(1, endX - startX)
 
     // Clamp beam slope so steep jumps don't look jagged.
-    const maxSlope = 0.25
+    const maxSlope = 0.14
     const rawDy = lastEv.stemTipY - firstEv.stemTipY
     const clampedDy = Math.max(-dx * maxSlope, Math.min(dx * maxSlope, rawDy))
 
@@ -298,7 +349,7 @@ function layoutStaffMeasure(
     let endY = startY + clampedDy
 
     // Ensure every chord in the beam group has at least minimum clearance from the beam.
-    const minStemClearance = SCORE_STAFF_SPACE * 2.5
+    const minStemClearance = SCORE_STAFF_SPACE * 2.2
     let shiftY = 0
     for (const idx of bg.eventIndices) {
       const lev = layoutEvents[idx]
@@ -367,7 +418,7 @@ function layoutStaffMeasure(
  * Compute the full vertical multi-system grand-staff page layout for a given canvas width.
  */
 export function computeScoreLayout(model: ScoreModel, viewportWidth: number): ScoreLayout {
-  const marginX = viewportWidth < 600 ? 16 : 36
+  const marginX = viewportWidth < 600 ? 18 : 64
   const pageWidth = Math.max(
     280,
     Math.min(SCORE_MAX_PAGE_WIDTH, viewportWidth - marginX * 2),
@@ -397,7 +448,9 @@ export function computeScoreLayout(model: ScoreModel, viewportWidth: number): Sc
   for (let i = 0; i < model.measures.length; i++) {
     const m = model.measures[i]
     const includeTs = m.timeSignatureChanged
-    const estWidth = estimateMeasureMinWidth(m, includeTs)
+    const nextM = model.measures[i + 1]
+    const hasEndCourtesyClef = Boolean(nextM && (nextM.treble.clefChanged || nextM.bass.clefChanged))
+    const estWidth = estimateMeasureMinWidth(m, includeTs, hasEndCourtesyClef)
 
     if (currentGroup.length > 0 && currentUsedWidth + estWidth > pageWidth) {
       systemMeasureGroups.push(currentGroup)
@@ -428,7 +481,13 @@ export function computeScoreLayout(model: ScoreModel, viewportWidth: number): Sc
     const measuresStartX = pageX + prefixWidth
     const availMeasuresWidth = Math.max(120, pageWidth - prefixWidth)
 
-    const minWidths = group.map((m) => estimateMeasureMinWidth(m, m.timeSignatureChanged))
+    const minWidths = group.map((m) => {
+      const nextM = model.measures[m.index + 1]
+      const hasEndCourtesyClef = Boolean(
+        nextM && (nextM.treble.clefChanged || nextM.bass.clefChanged),
+      )
+      return estimateMeasureMinWidth(m, m.timeSignatureChanged, hasEndCourtesyClef)
+    })
     const totalMinWidth = minWidths.reduce((a, b) => a + b, 0)
 
     // Justify systems across full width; keep short final systems proportional.
@@ -444,9 +503,13 @@ export function computeScoreLayout(model: ScoreModel, viewportWidth: number): Sc
       const mData = group[j]
       const mWidth = minWidths[j] * scale
       const showTimeSig = mData.timeSignatureChanged
+      const nextM = model.measures[mData.index + 1]
+      const hasEndCourtesyClef = Boolean(
+        nextM && (nextM.treble.clefChanged || nextM.bass.clefChanged),
+      )
       const timeSigX = mX + 8
       const contentStartX = mX + (showTimeSig ? 34 : 14)
-      const contentEndX = mX + mWidth - 10
+      const contentEndX = mX + mWidth - 10 - (hasEndCourtesyClef ? 24 : 0)
       const measureCenterX = (contentStartX + contentEndX) / 2
 
       const slotXMap = computeSlotXMap(mData, contentStartX, contentEndX)

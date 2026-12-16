@@ -80,14 +80,16 @@ describe('score-model', () => {
     expect((bassEvents[0] as ScoreRestEvent).isWholeMeasureRest).toBe(true)
   })
 
-  test('beams consecutive eighth notes within the same beat and splits across beats', () => {
-    // At 120 BPM, 1 quarter = 0.5s, 1 eighth = 0.25s
+  test('beams four eighth notes per half-bar in 4/4 and splits at the middle of the measure', () => {
+    // At 120 BPM, 1 quarter = 0.5s, 1 eighth = 0.25s. Beats 1-2 = [0..1.0), beats 3-4 = [1.0..2.0)
     const song = makeTestSong({
       notes: [
         { type: 'note', midiNote: 60, track: 0, time: 0.0, duration: 0.25, measure: 1 },
         { type: 'note', midiNote: 62, track: 0, time: 0.25, duration: 0.25, measure: 1 },
         { type: 'note', midiNote: 64, track: 0, time: 0.5, duration: 0.25, measure: 1 },
         { type: 'note', midiNote: 65, track: 0, time: 0.75, duration: 0.25, measure: 1 },
+        { type: 'note', midiNote: 67, track: 0, time: 1.0, duration: 0.25, measure: 1 },
+        { type: 'note', midiNote: 69, track: 0, time: 1.25, duration: 0.25, measure: 1 },
       ],
     })
     const model = buildScoreModel(song, {
@@ -99,8 +101,8 @@ describe('score-model', () => {
 
     const beamGroups = model.measures[0].treble.beamGroups
     expect(beamGroups.length).toBe(2)
-    expect(beamGroups[0].eventIndices).toEqual([0, 1])
-    expect(beamGroups[1].eventIndices).toEqual([2, 3])
+    expect(beamGroups[0].eventIndices).toEqual([0, 1, 2, 3])
+    expect(beamGroups[1].eventIndices).toEqual([4, 5])
   })
 
   test('splits notes crossing barlines with ties', () => {
