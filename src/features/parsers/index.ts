@@ -9,3 +9,15 @@ export {
   SUPPORTED_SONG_EXTENSIONS,
 } from './parse-song'
 export { isPiano, parserInferHands, getPitch } from './utils'
+export {
+  buildMultiPageSong,
+  buildSongFromDetectedNotes,
+  scanSheetImageData,
+  staffRowToMidi,
+  type DetectedNote,
+  type DetectedStaff,
+  type ScanImageData,
+  type ScanOptions,
+  type ScanResult,
+  type StaffMode,
+} from './scan-sheet'
