@@ -1,4 +1,5 @@
 import { AppBar, MarketingFooter, Modal, Slider } from '@/components'
+import { ImportChooserModal } from '@/components/ImportChooserModal'
 import { fetchSong } from '@/features/data'
 import { useSongManifest } from '@/features/data/library'
 import { SUPPORTED_SONG_EXTENSIONS } from '@/features/parsers'
@@ -271,13 +272,17 @@ function SongPhraseMotif({
   accentHex,
   isPreviewing,
   previewTick,
+  previewNotes,
+  previewTimeSec,
 }: {
   hash: number
   accentHex: string
   isPreviewing: boolean
   previewTick: number
+  previewNotes?: SongNote[]
+  previewTimeSec?: number
 }) {
-  const notes = useMemo(() => {
+  const staticNotes = useMemo(() => {
     return Array.from({ length: 8 }, (_, i) => {
       const lane = ((hash >>> ((i * 3) % 24)) + i * 2) % 6
       const width = 9 + (((hash >>> ((i * 5) % 20)) % 3) * 4)
@@ -289,9 +294,56 @@ function SongPhraseMotif({
     })
   }, [hash])
 
+  const noteBounds = useMemo(() => {
+    if (!previewNotes || previewNotes.length === 0) return { lo: 45, hi: 84 }
+    let min = Infinity
+    let max = -Infinity
+    for (let i = 0; i < previewNotes.length; i++) {
+      const m = previewNotes[i].midiNote
+      if (m < min) min = m
+      if (m > max) max = m
+    }
+    const lo = Number.isFinite(min) ? Math.max(24, Math.min(min, 52)) : 45
+    const hi = Number.isFinite(max) ? Math.min(104, Math.max(max, 76)) : 84
+    return { lo, hi: Math.max(lo + 16, hi) }
+  }, [previewNotes])
+
+  const liveNotes = useMemo(() => {
+    if (!isPreviewing || !previewNotes || previewNotes.length === 0 || previewTimeSec === undefined) {
+      return null
+    }
+    const windowBack = 1.2
+    const windowAhead = 2.0
+    const totalWindow = windowBack + windowAhead
+    const winStart = previewTimeSec - windowBack
+    const winEnd = previewTimeSec + windowAhead
+    const { lo, hi } = noteBounds
+    const span = hi - lo
+
+    const visible: Array<{ x: number; y: number; w: number; isLit: boolean }> = []
+    for (let i = 0; i < previewNotes.length; i++) {
+      const n = previewNotes[i]
+      if (n.time > winEnd) break
+      const dur = Math.max(0.12, Math.min(1.8, n.duration))
+      if (n.time + dur < winStart) continue
+      const xStart = ((n.time - winStart) / totalWindow) * 200
+      const w = Math.max(5, Math.min(34, (dur / totalWindow) * 200))
+      const normY = Math.max(0, Math.min(1, (n.midiNote - lo) / span))
+      const y = 24.5 - normY * 21
+      const isLit = previewTimeSec >= n.time - 0.03 && previewTimeSec <= n.time + dur
+      visible.push({ x: xStart, y, w, isLit })
+    }
+    return visible
+  }, [isPreviewing, previewNotes, previewTimeSec, noteBounds])
+
+  const playheadX = (1.2 / 3.2) * 200
+
   return (
     <div
-      className="relative mt-4 h-8 w-full overflow-hidden rounded-xl border border-sr-line/60 bg-sr-surface/40 px-2 py-1 transition-colors duration-300 group-hover:border-sr-line-2 group-hover:bg-sr-surface/65"
+      className={clsx(
+        'relative w-full overflow-hidden rounded-xl border border-sr-line/60 bg-sr-surface/40 px-2 py-1 transition-all duration-300 group-hover:border-sr-line-2 group-hover:bg-sr-surface/65',
+        isPreviewing ? 'mt-1 h-11' : 'mt-4 h-8',
+      )}
       aria-hidden="true"
     >
       <svg viewBox="0 0 200 30" className="h-full w-full" preserveAspectRatio="none">
@@ -307,9 +359,37 @@ function SongPhraseMotif({
             strokeWidth="0.7"
           />
         ))}
-        {notes.map((note, idx) => {
-          const isLit = isPreviewing && (previewTick - 1) % notes.length === idx
-          return (
+        {liveNotes ? (
+          <>
+            <line
+              x1={playheadX}
+              x2={playheadX}
+              y1="2"
+              y2="28"
+              stroke={accentHex}
+              strokeOpacity="0.28"
+              strokeWidth="1"
+            />
+            {liveNotes.map((note, idx) => (
+              <rect
+                key={idx}
+                x={note.x}
+                y={note.y}
+                width={note.w}
+                height={2.8}
+                rx={1.4}
+                fill={note.isLit ? accentHex : 'currentColor'}
+                className={note.isLit ? 'opacity-95' : 'opacity-22'}
+                style={
+                  note.isLit
+                    ? { filter: `drop-shadow(0 0 3px ${accentHex})` }
+                    : undefined
+                }
+              />
+            ))}
+          </>
+        ) : (
+          staticNotes.map((note, idx) => (
             <rect
               key={idx}
               x={note.x}
@@ -317,21 +397,11 @@ function SongPhraseMotif({
               width={note.w}
               height={3.6}
               rx={1.8}
-              fill={isLit ? accentHex : 'currentColor'}
-              className={clsx(
-                'transition-all duration-200',
-                isLit
-                  ? 'opacity-100'
-                  : 'opacity-28 group-hover:opacity-60',
-              )}
-              style={
-                isLit
-                  ? { filter: `drop-shadow(0 0 4px ${accentHex})` }
-                  : undefined
-              }
+              fill="currentColor"
+              className="opacity-28 transition-all duration-200 group-hover:opacity-60"
             />
-          )
-        })}
+          ))
+        )}
       </svg>
     </div>
   )
@@ -358,7 +428,10 @@ export default function SelectSongPage() {
   const [previewSongId, setPreviewSongId] = useState<string | null>(null)
   const [isPreviewPaused, setIsPreviewPaused] = useState(false)
   const [previewTick, setPreviewTick] = useState(0)
+  const [previewTimeSec, setPreviewTimeSec] = useState(0)
+  const [previewNotes, setPreviewNotes] = useState<SongNote[]>([])
   const previewIntervalRef = useRef<number | null>(null)
+  const previewRafRef = useRef<number | null>(null)
   const previewSessionRef = useRef<{
     notes: SongNote[]
     sustain: SustainEvent[]
@@ -412,6 +485,10 @@ export default function SelectSongPage() {
       window.clearInterval(previewIntervalRef.current)
       previewIntervalRef.current = null
     }
+    if (previewRafRef.current !== null) {
+      window.cancelAnimationFrame(previewRafRef.current)
+      previewRafRef.current = null
+    }
     synth.setSustain?.(false)
     const session = previewSessionRef.current
     if (session) {
@@ -455,6 +532,8 @@ export default function SelectSongPage() {
     previewSessionRef.current = null
     setIsPreviewPaused(false)
     setPreviewSongId(null)
+    setPreviewNotes([])
+    setPreviewTimeSec(0)
   }, [clearPreviewAudio])
 
   const startPreviewLoop = useCallback(() => {
@@ -513,6 +592,15 @@ export default function SelectSongPage() {
         setPreviewTick((t) => t + 1)
       }
     }, 20)
+
+    const rafLoop = () => {
+      const s = previewSessionRef.current
+      if (!s) return
+      const extra = Math.min(0.1, Math.max(0, (performance.now() - s.lastTickAt) / 1000))
+      setPreviewTimeSec(Math.min(s.durationSec, s.songTimeSec + extra))
+      previewRafRef.current = window.requestAnimationFrame(rafLoop)
+    }
+    previewRafRef.current = window.requestAnimationFrame(rafLoop)
   }, [clearPreviewAudio, synth])
 
   const pausePreview = useCallback(() => {
@@ -606,6 +694,8 @@ export default function SelectSongPage() {
         }
         const firstNoteIdx = notes.findIndex((n) => n.time >= startTime - 1e-4)
         const firstSusIdx = sustain.findIndex((ev) => ev.time >= startTime - 1e-4)
+        setPreviewNotes(notes)
+        setPreviewTimeSec(startTime)
         previewSessionRef.current = {
           notes,
           sustain,
@@ -741,71 +831,16 @@ export default function SelectSongPage() {
         <ManageFoldersForm onClose={() => setUploadForm(false)} />
       </Modal>
 
-      <Modal
+      <ImportChooserModal
         show={isPasteChooserOpen}
         onClose={() => setPasteChooserOpen(false)}
-        className="w-[min(92vw,380px)] rounded-2xl border border-sr-line bg-sr-surface p-5 text-sr-ink shadow-2xl"
-        modalClassName="w-auto max-w-none bg-transparent border-none shadow-none p-0"
-        overlayClassName="bg-black/60 backdrop-blur-sm"
-      >
-        <div className="space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">Add sheet or song</h2>
-            <p className="text-[11px] text-sr-ink-2">Choose how you want to bring music in.</p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPasteChooserOpen(false)
-                folderInputRef.current?.click()
-              }}
-              className="flex cursor-pointer items-center gap-3 rounded-xl border border-sr-line bg-sr-surface-2/60 px-3.5 py-3 text-left transition hover:border-sr-line-2 hover:bg-sr-surface-3"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0a84ff]/15 text-[#0a84ff]">
-                <FolderOpen className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-sr-ink">Upload folder</p>
-                <p className="text-[11px] text-sr-ink-2">Import supported songs from a folder</p>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPasteChooserOpen(false)
-                pasteFileInputRef.current?.click()
-              }}
-              className="flex cursor-pointer items-center gap-3 rounded-xl border border-sr-line bg-sr-surface-2/60 px-3.5 py-3 text-left transition hover:border-sr-line-2 hover:bg-sr-surface-3"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0a84ff]/15 text-[#0a84ff]">
-                <FileText className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-sr-ink">Upload file</p>
-                <p className="text-[11px] text-sr-ink-2">MIDI, MusicXML, ABC, LilyPond, or image</p>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPasteChooserOpen(false)
-                setInitialScanBlob(null)
-                setScanModalOpen(true)
-              }}
-              className="flex cursor-pointer items-center gap-3 rounded-xl border border-sr-line bg-sr-surface-2/60 px-3.5 py-3 text-left transition hover:border-sr-line-2 hover:bg-sr-surface-3"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0a84ff]/15 text-[#0a84ff]">
-                <ClipboardPaste className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-sr-ink">Screenshot</p>
-                <p className="text-[11px] text-sr-ink-2">Paste a copied sheet music screenshot</p>
-              </div>
-            </button>
-          </div>
-        </div>
-      </Modal>
+        onPickFolder={() => folderInputRef.current?.click()}
+        onPickFile={() => pasteFileInputRef.current?.click()}
+        onPickScreenshot={() => {
+          setInitialScanBlob(null)
+          setScanModalOpen(true)
+        }}
+      />
 
       <Modal
         show={isScanModalOpen}
@@ -1382,14 +1417,21 @@ export default function SelectSongPage() {
                         </span>
 
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-medium text-sr-ink-3">
-                            {isReplay ? 'Replay' : song.source === 'local' ? 'Imported' : 'Built-in'}
-                            {summary.percent > 0 && (
-                              <span className="ml-1.5 font-mono text-emerald-500/85">
-                                {summary.percent}%
-                              </span>
-                            )}
-                          </span>
+                          {(isReplay || song.source === 'local' || summary.percent > 0) && (
+                            <span className="text-[10px] font-medium text-sr-ink-3">
+                              {isReplay ? 'Replay' : song.source === 'local' ? 'Imported' : ''}
+                              {summary.percent > 0 && (
+                                <span
+                                  className={clsx(
+                                    'font-mono text-emerald-500/85',
+                                    (isReplay || song.source === 'local') && 'ml-1.5',
+                                  )}
+                                >
+                                  {summary.percent}%
+                                </span>
+                              )}
+                            </span>
+                          )}
 
                           <button
                             type="button"
@@ -1404,7 +1446,7 @@ export default function SelectSongPage() {
                             )}
                           >
                             {isPreviewing ? (
-                              <Pause className="h-2.5 w-2.5 fill-current" />
+                              <Pause className="h-3 w-3 fill-current stroke-0" />
                             ) : (
                               <Volume2 className="h-3 w-3" />
                             )}
@@ -1463,6 +1505,8 @@ export default function SelectSongPage() {
                         accentHex={accent.hex}
                         isPreviewing={isPreviewing}
                         previewTick={previewTick}
+                        previewNotes={isPreviewing ? previewNotes : undefined}
+                        previewTimeSec={isPreviewing ? previewTimeSec : undefined}
                       />
                     </div>
 
@@ -1689,9 +1733,9 @@ export default function SelectSongPage() {
                 className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface transition hover:opacity-90 active:scale-95"
               >
                 {isPreviewPaused ? (
-                  <Play className="ml-0.5 h-3 w-3 fill-current" />
+                  <Play className="ml-0.5 h-3 w-3 fill-current stroke-0" />
                 ) : (
-                  <Pause className="h-3 w-3 fill-current" />
+                  <Pause className="h-3 w-3 fill-current stroke-0" />
                 )}
               </button>
               <button

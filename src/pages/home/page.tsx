@@ -1,7 +1,9 @@
-import { AppBar, MarketingFooter } from '@/components'
+import { AppBar, MarketingFooter, Modal } from '@/components'
+import { ImportChooserModal } from '@/components/ImportChooserModal'
 import { useSongManifest } from '@/features/data/library'
 import { SUPPORTED_SONG_EXTENSIONS } from '@/features/parsers'
 import { importMusicFiles } from '@/features/persist'
+import ScanSheetModal from '@/pages/songs/components/ScanSheetModal'
 import { Calendar, Gamepad2, Gauge, Keyboard, Library, Timer, Upload } from 'lucide-react'
 import { PointerEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -25,6 +27,10 @@ export default function HomePage() {
   const navigate = useNavigate()
   const songs = useSongManifest()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const folderInputRef = useRef<HTMLInputElement>(null)
+  const [isImportChooserOpen, setImportChooserOpen] = useState(false)
+  const [isScanModalOpen, setScanModalOpen] = useState(false)
+  const [initialScanBlob, setInitialScanBlob] = useState<Blob | null>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [keyMidis, setKeyMidis] = useState<number[]>([])
   const [gamesHovered, setGamesHovered] = useState(false)
@@ -78,15 +84,84 @@ export default function HomePage() {
           ref={fileInputRef}
           type="file"
           multiple
-          accept={SUPPORTED_SONG_EXTENSIONS.join(',')}
+          accept={[...SUPPORTED_SONG_EXTENSIONS, '.png', '.jpg', '.jpeg', '.webp', 'image/*'].join(',')}
           className="hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
-              void handleFiles(e.target.files)
+              const files = Array.from(e.target.files)
+              const musicFiles = files.filter((f) => !f.type.startsWith('image/'))
+              if (musicFiles.length > 0) {
+                void handleFiles(musicFiles)
+              } else {
+                const firstImage = files.find((f) => f.type.startsWith('image/'))
+                if (firstImage) {
+                  setInitialScanBlob(firstImage)
+                  setScanModalOpen(true)
+                }
+              }
               e.target.value = ''
             }
           }}
         />
+
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) {
+              const files = Array.from(e.target.files)
+              const musicFiles = files.filter((f) => !f.type.startsWith('image/'))
+              if (musicFiles.length > 0) {
+                void handleFiles(musicFiles)
+              } else {
+                const firstImage = files.find((f) => f.type.startsWith('image/'))
+                if (firstImage) {
+                  setInitialScanBlob(firstImage)
+                  setScanModalOpen(true)
+                }
+              }
+              e.target.value = ''
+            }
+          }}
+        />
+
+        <ImportChooserModal
+          show={isImportChooserOpen}
+          onClose={() => setImportChooserOpen(false)}
+          onPickFolder={() => folderInputRef.current?.click()}
+          onPickFile={() => fileInputRef.current?.click()}
+          onPickScreenshot={() => {
+            setInitialScanBlob(null)
+            setScanModalOpen(true)
+          }}
+        />
+
+        <Modal
+          show={isScanModalOpen}
+          onClose={() => {
+            setScanModalOpen(false)
+            setInitialScanBlob(null)
+          }}
+          className="w-[min(94vw,820px)] max-h-[90vh] overflow-visible bg-transparent p-0 text-sr-ink [&>button]:hidden"
+          modalClassName="w-auto max-w-none bg-transparent border-none shadow-none p-0"
+          overlayClassName="bg-black/65 backdrop-blur-sm"
+        >
+          <ScanSheetModal
+            initialImageBlob={initialScanBlob}
+            onClose={() => {
+              setScanModalOpen(false)
+              setInitialScanBlob(null)
+            }}
+            onImported={(songId) => {
+              setScanModalOpen(false)
+              setInitialScanBlob(null)
+              navigate(`/play?id=${encodeURIComponent(songId)}&source=local`)
+            }}
+          />
+        </Modal>
 
         {/* Full-page Drop Overlay */}
         {isDraggingFile && (
@@ -125,11 +200,11 @@ export default function HomePage() {
 
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => setImportChooserOpen(true)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2/85 px-4 py-2.5 text-xs font-medium text-sr-ink backdrop-blur-md transition hover:border-sr-line-2 hover:bg-sr-surface-3 active:scale-95"
               >
                 <Upload className="h-3.5 w-3.5 text-sr-ink-2" />
-                <span>Import file</span>
+                <span>Import files</span>
               </button>
             </div>
           </section>
@@ -165,7 +240,7 @@ export default function HomePage() {
                   </span>
                 </span>
               </div>
-              <BentoCardDeck />
+              <BentoCardDeck songs={songs} />
             </Link>
 
             {/* Free Play Card (Multi-Key Interactive Keyboard) */}

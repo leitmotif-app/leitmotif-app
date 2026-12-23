@@ -45,6 +45,7 @@ const Canvas = forwardRef<HTMLCanvasElement, CanvasProps>(
         const ctx = canvasEl.getContext('2d')!
         ctx.scale(scale, scale)
         ctxRef.current = ctx
+        renderRef.current?.(ctx, { width, height })
       },
       [width, height, ref],
     )
@@ -58,8 +59,9 @@ const Canvas = forwardRef<HTMLCanvasElement, CanvasProps>(
 
     return (
       <div
-        className="relative h-full w-full"
+        className="relative h-full w-full overflow-hidden select-none"
         ref={measureRef}
+        onDragStart={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           handlePointerDown(event.nativeEvent)

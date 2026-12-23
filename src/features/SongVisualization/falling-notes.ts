@@ -285,20 +285,24 @@ export function renderFallingNote(note: SongNote, state: State): void {
 
   if (noteLabels !== 'none') {
     ctx.fillStyle = 'white'
-    ctx.strokeStyle = 'black'
-    ctx.textBaseline = 'bottom'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
     const key = getKey(transposed, state.keySignature)
     const noteText = noteLabels === 'alphabetical' ? key : getFixedDoNoteFromKey(key)
-    const padding = 1
-    const maxWidth = width - padding * 2
-    const { fontPx, measuredWidth: textWidth } = getOptimalFontSize(
-      ctx,
-      noteText,
-      TEXT_FONT,
-      maxWidth,
-    )
-    ctx.font = `${fontPx}px ${TEXT_FONT}`
-    ctx.fillText(noteText, posX + width / 2 - textWidth / 2, posY + length - 4)
+    const padX = Math.max(2, width * 0.14)
+    const padY = 4
+    const maxTextWidth = Math.max(1, width - padX * 2)
+    const maxTextHeight = Math.max(6, Math.min(length - padY * 2, width * 0.65))
+    let fontPx = Math.floor(maxTextHeight)
+    ctx.font = `600 ${fontPx}px ${TEXT_FONT}`
+    const measured = ctx.measureText(noteText).width
+    if (measured > maxTextWidth) {
+      fontPx = Math.max(6, Math.floor(fontPx * (maxTextWidth / measured)))
+      ctx.font = `600 ${fontPx}px ${TEXT_FONT}`
+    }
+    const labelCenterY =
+      length <= fontPx + padY * 3 ? posY + length / 2 : posY + length - padY - fontPx * 0.52
+    ctx.fillText(noteText, posX + width / 2, labelCenterY)
   }
 
   ctx.restore()

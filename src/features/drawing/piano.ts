@@ -103,9 +103,10 @@ export async function drawPianoRoll(
 
     if (pianoStyle === 'midnight') {
       const darkGrad = ctx.createLinearGradient(0, pianoTopY, 0, pianoTopY + height)
-      darkGrad.addColorStop(0, '#272a34')
-      darkGrad.addColorStop(0.88, '#1e212a')
-      darkGrad.addColorStop(1, '#14161c')
+      darkGrad.addColorStop(0, '#8e939d')
+      darkGrad.addColorStop(0.08, '#a9aeb7')
+      darkGrad.addColorStop(0.92, '#9da2ab')
+      darkGrad.addColorStop(1, '#7c818a')
       ctx.fillStyle = darkGrad
     } else if (pianoStyle === 'minimal') {
       ctx.fillStyle = '#f3f4f6'
@@ -125,10 +126,10 @@ export async function drawPianoRoll(
       bottomRadius: pianoStyle === 'minimal' ? 2 : width / 10,
     })
 
-    // Subtle bottom key-lip bevel on Studio style
-    if (pianoStyle === 'studio') {
+    // Subtle bottom key-lip bevel on Studio and Midnight styles
+    if (pianoStyle === 'studio' || pianoStyle === 'midnight') {
       ctx.save()
-      ctx.fillStyle = isPressed ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.14)'
+      ctx.fillStyle = isPressed ? 'rgba(0, 0, 0, 0.24)' : 'rgba(0, 0, 0, 0.15)'
       ctx.fillRect(left, pianoTopY + height - 5, keyW, 5)
       ctx.restore()
     }
@@ -136,7 +137,7 @@ export async function drawPianoRoll(
     const isC = getKey(+midiNote) == 'C'
     if (isC) {
       const octave = getOctave(+midiNote)
-      ctx.fillStyle = pianoStyle === 'midnight' ? '#6b7280' : pianoStyle === 'studio' ? 'rgba(75, 72, 66, 0.72)' : 'rgb(190,190,190)'
+      ctx.fillStyle = pianoStyle === 'midnight' ? 'rgba(36, 39, 46, 0.78)' : pianoStyle === 'studio' ? 'rgba(75, 72, 66, 0.72)' : 'rgb(190,190,190)'
       ctx.font = `${width * 0.65}px ${TEXT_FONT}`
       const txt = `C${octave}`
       const { width: textWidth } = ctx.measureText(txt)
@@ -145,32 +146,20 @@ export async function drawPianoRoll(
       ctx.fillText(
         txt,
         left + width / 2 - textWidth / 2 - measurements.whiteNoteSeparation / 2,
-        pianoTopY + whiteHeight - (pianoStyle === 'studio' ? 10 : 8),
+        pianoTopY + whiteHeight - (pianoStyle === 'studio' || pianoStyle === 'midnight' ? 10 : 8),
       )
     }
 
     const activeColor = activeNotes.get(+midiNote)
     if (activeColor) {
-      if (pianoStyle === 'minimal') {
-        ctx.save()
-        ctx.globalAlpha = 0.85
-        ctx.fillStyle = activeColor
-        roundRect(ctx, left, pianoTopY, keyW, height, { topRadius: 0, bottomRadius: 2 })
-        ctx.restore()
-      } else {
-        const keyGrad = ctx.createLinearGradient(0, pianoTopY, 0, pianoTopY + height)
-        keyGrad.addColorStop(0, activeColor)
-        keyGrad.addColorStop(0.6, activeColor)
-        keyGrad.addColorStop(1, pianoStyle === 'midnight' ? 'rgba(20, 22, 30, 0.5)' : 'rgba(255,253,240,0.22)')
-        ctx.save()
-        ctx.globalAlpha = pianoStyle === 'studio' ? 0.92 : 0.88
-        ctx.fillStyle = keyGrad
-        roundRect(ctx, left, pianoTopY, keyW, height, {
-          topRadius: 0,
-          bottomRadius: width / 10,
-        })
-        ctx.restore()
-      }
+      ctx.save()
+      ctx.globalAlpha = pianoStyle === 'minimal' ? 0.92 : 0.94
+      ctx.fillStyle = activeColor
+      roundRect(ctx, left, pianoTopY, keyW, height, {
+        topRadius: 0,
+        bottomRadius: pianoStyle === 'minimal' ? 2 : width / 10,
+      })
+      ctx.restore()
     }
   }
 
@@ -207,13 +196,9 @@ export async function drawPianoRoll(
       let posY = isPressed ? pianoTopY : pianoTopY - 2
       ctx.drawImage(img, left, posY, width, blackHeight)
       if (activeColor) {
-        const blackGrad = ctx.createLinearGradient(0, posY, 0, posY + blackHeight)
-        blackGrad.addColorStop(0, activeColor)
-        blackGrad.addColorStop(0.8, activeColor)
-        blackGrad.addColorStop(1, 'rgba(15, 18, 28, 0.35)')
         ctx.save()
-        ctx.globalAlpha = 0.92
-        ctx.fillStyle = blackGrad
+        ctx.globalAlpha = 0.95
+        ctx.fillStyle = activeColor
         roundRect(ctx, left + 1, posY, Math.max(2, width - 2), blackHeight - 2, {
           topRadius: 0,
           bottomRadius: Math.max(2, width / 5),
@@ -260,13 +245,9 @@ export async function drawPianoRoll(
       })
 
       if (activeColor) {
-        const activeGrad = ctx.createLinearGradient(0, posY, 0, posY + bHeight)
-        activeGrad.addColorStop(0, activeColor)
-        activeGrad.addColorStop(0.85, activeColor)
-        activeGrad.addColorStop(1, 'rgba(15, 18, 28, 0.45)')
         ctx.save()
-        ctx.globalAlpha = 0.94
-        ctx.fillStyle = activeGrad
+        ctx.globalAlpha = 0.95
+        ctx.fillStyle = activeColor
         roundRect(ctx, left, posY, width, bHeight, {
           topRadius: 0,
           bottomRadius: radius,
@@ -282,23 +263,45 @@ export async function drawPianoRoll(
         bottomRadius: 2,
       })
     } else {
-      // Midnight dark piano style
+      // Midnight dark piano style (muted grey sibling of studio)
       const posY = pianoTopY
       const bHeight = isPressed ? blackHeight - 2 : blackHeight
       const radius = Math.max(2, width / 5)
-      ctx.fillStyle = '#090a0e'
+
+      if (!isPressed) {
+        ctx.save()
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
+        roundRect(ctx, left + 1.5, posY + 2, width + 1, bHeight + 1.5, {
+          topRadius: 0,
+          bottomRadius: radius,
+        })
+        ctx.restore()
+      }
+
+      const bodyGrad = ctx.createLinearGradient(left, posY, left + width, posY)
+      bodyGrad.addColorStop(0, '#121418')
+      bodyGrad.addColorStop(0.22, '#24272f')
+      bodyGrad.addColorStop(0.82, '#1b1d24')
+      bodyGrad.addColorStop(1, '#0f1014')
+      ctx.fillStyle = bodyGrad
       roundRect(ctx, left, posY, width, bHeight, {
         topRadius: 0,
         bottomRadius: radius,
       })
-      ctx.save()
-      ctx.strokeStyle = '#252834'
-      ctx.lineWidth = 0.8
-      ctx.strokeRect(left + 0.5, posY, Math.max(1, width - 1), bHeight - 1)
-      ctx.restore()
+
+      const lipHeight = Math.min(7, Math.max(4, bHeight * 0.08))
+      const lipGrad = ctx.createLinearGradient(0, posY + bHeight - lipHeight, 0, posY + bHeight)
+      lipGrad.addColorStop(0, isPressed ? '#262932' : '#363a44')
+      lipGrad.addColorStop(1, '#14161b')
+      ctx.fillStyle = lipGrad
+      roundRect(ctx, left + 0.5, posY + bHeight - lipHeight, Math.max(2, width - 1), lipHeight, {
+        topRadius: 0,
+        bottomRadius: radius,
+      })
+
       if (activeColor) {
         ctx.save()
-        ctx.globalAlpha = 0.92
+        ctx.globalAlpha = 0.94
         ctx.fillStyle = activeColor
         roundRect(ctx, left, posY, width, bHeight, {
           topRadius: 0,
@@ -312,7 +315,7 @@ export async function drawPianoRoll(
   // Soft fallboard felt shadow cast downward across the top of the keybed
   if (pianoStyle !== 'minimal') {
     const topShadow = ctx.createLinearGradient(0, pianoTopY, 0, pianoTopY + 13)
-    topShadow.addColorStop(0, pianoStyle === 'midnight' ? 'rgba(0, 0, 0, 0.6)' : 'rgba(0, 0, 0, 0.46)')
+    topShadow.addColorStop(0, 'rgba(0, 0, 0, 0.46)')
     topShadow.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = topShadow
     ctx.fillRect(0, pianoTopY, measurements.pianoWidth, 13)

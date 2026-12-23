@@ -1,101 +1,241 @@
+import { fetchSong } from '@/features/data'
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
+import type { SongMetadata, SongNote, SustainEvent } from '@/types'
+import { formatTime } from '@/utils'
 import clsx from 'clsx'
-import { Shuffle, Volume2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Pause, Shuffle, Volume2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-type DeckItem = {
-  id: string
-  title: string
-  composer: string
-  keySig: string
-  bpm: string
-  accent: string
-  bars: number[]
-  snippet: number[]
+const ACCENT_PALETTE = ['#38bdf8', '#30b0c7', '#34d399', '#0a84ff', '#f59e0b']
+
+type PreviewSession = {
+  notes: SongNote[]
+  sustain: SustainEvent[]
+  durationSec: number
+  songTimeSec: number
+  noteIdx: number
+  sustainIdx: number
+  lastTickAt: number
+  activeNotes: Map<number, number>
 }
 
-const DECK_ITEMS: DeckItem[] = [
-  {
-    id: 'ode-to-joy.mid',
-    title: 'Ode to Joy',
-    composer: 'Beethoven',
-    keySig: 'G maj',
-    bpm: '120 BPM',
-    accent: '#38bdf8',
-    bars: [95, 100, 88, 92, 100, 76, 94, 100],
-    snippet: [64, 64, 65, 67],
-  },
-  {
-    id: 'canon-in-d.mid',
-    title: 'Canon in D',
-    composer: 'Pachelbel',
-    keySig: 'D maj',
-    bpm: '72 BPM',
-    accent: '#30b0c7',
-    bars: [100, 96, 91, 84, 70, 90, 95, 88],
-    snippet: [66, 64, 62, 61],
-  },
-  {
-    id: 'gymnopedie-no1.mid',
-    title: 'Gymnopédie No. 1',
-    composer: 'Erik Satie',
-    keySig: 'D maj',
-    bpm: '78 BPM',
-    accent: '#34d399',
-    bars: [92, 94, 100, 85, 91, 96, 82, 90],
-    snippet: [66, 69, 67, 66],
-  },
-]
+function hashString(str: string): number {
+  let h = 2166136261
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
 
-export function BentoCardDeck() {
+function shuffledIndices(count: number): number[] {
+  const arr = Array.from({ length: count }, (_, i) => i)
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function getPreviewBars(id: string): number[] {
+  const h = hashString(id)
+  return Array.from({ length: 8 }, (_, i) => 40 + (((h >>> (i * 3)) & 7) * 8))
+}
+
+function parseTitleAndArtist(meta: SongMetadata): { title: string; subtitle: string } {
+  const dashIdx = meta.title.indexOf(' - ')
+  if (dashIdx > 0) {
+    return {
+      title: meta.title.slice(0, dashIdx).trim(),
+      subtitle: meta.title.slice(dashIdx + 3).trim(),
+    }
+  }
+  const subtitle =
+    meta.source === 'local'
+      ? 'Imported score'
+      : meta.source === 'recording'
+        ? 'Saved replay'
+        : 'Classical'
+  return { title: meta.title, subtitle }
+}
+
+function getMetaTag(meta: SongMetadata): string {
+  const parts: string[] = []
+  if (meta.difficulty) parts.push(`Lv ${meta.difficulty}`)
+  if (meta.duration > 0) parts.push(formatTime(meta.duration))
+  return parts.join(' · ') || 'Ready to play'
+}
+
+export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
   const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
-  const [frontIdx, setFrontIdx] = useState(0)
-  const [playingStep, setPlayingStep] = useState<number | null>(null)
-  const timersRef = useRef<number[]>([])
+  const [order, setOrder] = useState<number[]>([])
+  const [cursor, setCursor] = useState(0)
+  const [playingSongId, setPlayingSongId] = useState<string | null>(null)
+  const [loadingSongId, setLoadingSongId] = useState<string | null>(null)
+  const [beatTick, setBeatTick] = useState(0)
+  const intervalRef = useRef<number | null>(null)
+  const sessionRef = useRef<PreviewSession | null>(null)
 
-  const clearTimers = () => {
-    timersRef.current.forEach((id) => window.clearTimeout(id))
-    timersRef.current = []
-  }
-
-  const shuffle = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    clearTimers()
-    setPlayingStep(null)
-    setFrontIdx((prev) => (prev + 1) % DECK_ITEMS.length)
-  }
-
-  const playSnippet = (item: DeckItem, e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    clearTimers()
-    item.snippet.forEach((midi, i) => {
-      const t = window.setTimeout(() => {
-        setPlayingStep(i)
-        synth.playNote(midi, 82)
-        const stopT = window.setTimeout(() => synth.stopNote(midi), 320)
-        timersRef.current.push(stopT)
-      }, i * 320)
-      timersRef.current.push(t)
+  useEffect(() => {
+    if (songs.length === 0) {
+      setOrder([])
+      setCursor(0)
+      return
+    }
+    setOrder((prev) => {
+      if (prev.length === songs.length) return prev
+      return shuffledIndices(songs.length)
     })
-    const endT = window.setTimeout(() => setPlayingStep(null), item.snippet.length * 320 + 180)
-    timersRef.current.push(endT)
+  }, [songs.length])
+
+  const stopPreview = useCallback(() => {
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+    const s = sessionRef.current
+    if (s) {
+      synth.setSustain?.(false)
+      for (const midiNote of s.activeNotes.keys()) {
+        synth.stopNote(midiNote)
+      }
+      s.activeNotes.clear()
+    }
+    sessionRef.current = null
+    setPlayingSongId(null)
+    setLoadingSongId(null)
+  }, [synth])
+
+  useEffect(() => stopPreview, [stopPreview])
+
+  const visibleCards = useMemo(() => {
+    if (songs.length === 0) return []
+    const seq = order.length === songs.length ? order : songs.map((_, i) => i)
+    const count = Math.min(3, seq.length)
+    const items: Array<{ song: SongMetadata; offset: number }> = []
+    for (let offset = 0; offset < count; offset++) {
+      const idx = seq[(cursor + offset) % seq.length]
+      items.push({ song: songs[idx], offset })
+    }
+    return items
+  }, [songs, order, cursor])
+
+  const handleShuffle = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    stopPreview()
+    if (songs.length <= 1) return
+    if (cursor + 1 >= order.length) {
+      setOrder(shuffledIndices(songs.length))
+      setCursor(0)
+    } else {
+      setCursor((prev) => prev + 1)
+    }
+  }
+
+  const startPlayback = useCallback(
+    async (meta: SongMetadata, e: React.MouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (playingSongId === meta.id) {
+        stopPreview()
+        return
+      }
+      stopPreview()
+      setLoadingSongId(meta.id)
+      try {
+        const song = await fetchSong(meta.id, meta.source)
+        const sorted = [...song.notes].sort((a, b) => a.time - b.time)
+        if (sorted.length === 0) {
+          setLoadingSongId(null)
+          return
+        }
+        const sustain = [...(song.sustainEvents ?? [])].sort((a, b) => a.time - b.time)
+        const startTime = sorted[0].time
+        const totalDur =
+          song.duration || sorted[sorted.length - 1].time + sorted[sorted.length - 1].duration
+        const durationSec = Math.max(totalDur, startTime + 12)
+        const firstNoteIdx = sorted.findIndex((n) => n.time >= startTime - 1e-4)
+        const firstSusIdx = sustain.findIndex((ev) => ev.time >= startTime - 1e-4)
+
+        sessionRef.current = {
+          notes: sorted,
+          sustain,
+          durationSec,
+          songTimeSec: startTime,
+          noteIdx: firstNoteIdx === -1 ? sorted.length : firstNoteIdx,
+          sustainIdx: firstSusIdx === -1 ? sustain.length : firstSusIdx,
+          lastTickAt: performance.now(),
+          activeNotes: new Map(),
+        }
+        setLoadingSongId(null)
+        setPlayingSongId(meta.id)
+
+        intervalRef.current = window.setInterval(() => {
+          const s = sessionRef.current
+          if (!s) return
+          const now = performance.now()
+          const dt = Math.min(0.1, Math.max(0, (now - s.lastTickAt) / 1000))
+          s.lastTickAt = now
+          s.songTimeSec += dt
+
+          if (s.songTimeSec >= s.durationSec) {
+            stopPreview()
+            return
+          }
+
+          for (const [midiNote, stopAtSec] of s.activeNotes.entries()) {
+            if (s.songTimeSec >= stopAtSec) {
+              s.activeNotes.delete(midiNote)
+              synth.stopNote(midiNote)
+            }
+          }
+
+          while (s.sustainIdx < s.sustain.length && s.sustain[s.sustainIdx].time <= s.songTimeSec) {
+            synth.setSustain?.(s.sustain[s.sustainIdx].value)
+            s.sustainIdx++
+          }
+
+          let played = false
+          while (s.noteIdx < s.notes.length && s.notes[s.noteIdx].time <= s.songTimeSec) {
+            const note = s.notes[s.noteIdx]
+            const vel =
+              typeof note.velocity === 'number'
+                ? Math.max(20, Math.min(115, Math.round(note.velocity)))
+                : 74
+            const durSec = Math.min(2.4, Math.max(0.14, note.duration))
+            synth.playNote(note.midiNote, vel)
+            s.activeNotes.set(note.midiNote, note.time + durSec)
+            s.noteIdx++
+            played = true
+          }
+          if (played) {
+            setBeatTick((t) => t + 1)
+          }
+        }, 20)
+      } catch {
+        setLoadingSongId(null)
+        setPlayingSongId(null)
+      }
+    },
+    [playingSongId, stopPreview, synth],
+  )
+
+  if (visibleCards.length === 0) {
+    return null
   }
 
   return (
     <div className="relative mt-auto flex h-44 w-full items-end justify-center pt-4 select-none">
       <button
         type="button"
-        onClick={shuffle}
+        onClick={handleShuffle}
         aria-label="Shuffle library preview cards"
         title="Click to shuffle cards"
         className="relative h-36 w-full max-w-[236px] cursor-pointer outline-none"
       >
-        {DECK_ITEMS.map((item, idx) => {
-          const offset = (idx - frontIdx + DECK_ITEMS.length) % DECK_ITEMS.length
-          // offset 0 = front, 1 = middle-right tilted, 2 = back-left tilted
+        {visibleCards.map(({ song, offset }) => {
           const transform =
             offset === 0
               ? 'translate3d(0, 0, 0) rotate(0deg) scale(1)'
@@ -104,10 +244,15 @@ export function BentoCardDeck() {
                 : 'translate3d(-16px, -16px, 0) rotate(-6deg) scale(0.88)'
           const zIndex = offset === 0 ? 30 : offset === 1 ? 20 : 10
           const opacity = offset === 0 ? 1 : offset === 1 ? 0.82 : 0.58
+          const accent = ACCENT_PALETTE[hashString(song.id) % ACCENT_PALETTE.length]
+          const bars = getPreviewBars(song.id)
+          const isPlaying = playingSongId === song.id
+          const isLoading = loadingSongId === song.id
+          const { title, subtitle } = parseTitleAndArtist(song)
 
           return (
             <div
-              key={item.id}
+              key={song.id}
               style={{
                 transform,
                 zIndex,
@@ -119,44 +264,58 @@ export function BentoCardDeck() {
               <div className="flex items-center justify-between gap-2">
                 <span
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: item.accent }}
+                  style={{ backgroundColor: accent }}
                 />
                 <span className="font-mono text-[10px] text-sr-ink-2">
-                  {item.keySig} · {item.bpm}
+                  {getMetaTag(song)}
                 </span>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-sr-ink">{item.title}</div>
-                  <div className="text-[11px] text-sr-ink-2">{item.composer}</div>
+                  <div className="truncate text-sm font-semibold text-sr-ink">{title}</div>
+                  <div className="truncate text-[11px] text-sr-ink-2">{subtitle}</div>
                 </div>
                 {offset === 0 && (
                   <span
                     role="button"
                     tabIndex={0}
-                    title="Listen to preview"
-                    aria-label={`Listen to ${item.title}`}
-                    onClick={(e) => playSnippet(item, e)}
+                    title={isPlaying ? 'Stop preview' : 'Listen to preview'}
+                    aria-label={isPlaying ? `Stop ${song.title}` : `Listen to ${song.title}`}
+                    onClick={(e) => void startPlayback(song, e)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') playSnippet(item, e as unknown as React.MouseEvent)
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        void startPlayback(song, e as unknown as React.MouseEvent)
+                      }
                     }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-sr-line bg-sr-surface-2 text-sr-ink-2 transition hover:border-sr-line-2 hover:text-sr-ink"
+                    className={clsx(
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition',
+                      isPlaying
+                        ? 'border-[#0a84ff]/40 bg-[#0a84ff] text-white'
+                        : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink',
+                    )}
                   >
-                    <Volume2 className="h-3.5 w-3.5" />
+                    {isLoading ? (
+                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    ) : isPlaying ? (
+                      <Pause className="h-3 w-3 fill-current" />
+                    ) : (
+                      <Volume2 className="h-3.5 w-3.5" />
+                    )}
                   </span>
                 )}
               </div>
-              <div className="mt-3 flex items-end gap-1">
-                {item.bars.map((val, bIdx) => (
+              <div className="mt-3 flex h-3 items-center gap-1">
+                {bars.map((val, bIdx) => (
                   <div
                     key={bIdx}
+                    style={{
+                      height: `${Math.max(4, Math.round((val / 100) * 10))}px`,
+                    }}
                     className={clsx(
-                      'h-2 flex-1 rounded-full transition-all duration-150',
-                      offset === 0 && playingStep !== null && bIdx % 4 === playingStep
+                      'flex-1 rounded-full transition-all duration-150',
+                      offset === 0 && isPlaying && bIdx === beatTick % bars.length
                         ? 'scale-y-125 bg-[#0a84ff]'
-                        : val >= 90
-                          ? 'bg-emerald-500/85'
-                          : 'bg-sr-surface-3',
+                        : 'bg-sr-surface-3',
                     )}
                   />
                 ))}

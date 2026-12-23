@@ -13,7 +13,7 @@ export interface TooltipProps extends Omit<AriaTooltipProps, 'children'> {
 }
 
 const styles = tv({
-  base: 'group rounded-lg border border-sr-line bg-sr-surface-3 px-2.5 py-1 text-xs font-medium text-sr-ink shadow-lg will-change-transform',
+  base: 'pointer-events-none select-none group rounded-lg border border-sr-line bg-sr-surface-3 px-2.5 py-1 text-xs font-medium text-sr-ink shadow-lg will-change-transform',
   variants: {
     isEntering: {
       true: 'animate-in fade-in placement-bottom:slide-in-from-top-0.5 placement-top:slide-in-from-bottom-0.5 placement-left:slide-in-from-right-0.5 placement-right:slide-in-from-left-0.5 ease-out duration-200',
@@ -28,7 +28,7 @@ export function Tooltip({ children, ...props }: TooltipProps) {
   return (
     <AriaTooltip
       {...props}
-      offset={8}
+      offset={props.offset ?? 10}
       className={composeRenderProps(props.className, (className, renderProps) =>
         styles({ ...renderProps, className }),
       )}
