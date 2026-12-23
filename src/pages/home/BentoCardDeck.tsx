@@ -257,13 +257,13 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
   }
 
   return (
-    <div className="relative mt-auto flex h-48 w-full items-end justify-center pt-5 select-none">
-      <div className="group/deck relative h-38 w-full">
+    <div className="relative -mx-1 mt-auto flex h-64 w-[calc(100%+0.5rem)] items-end justify-center pt-8 select-none">
+      <div className="group/deck relative h-48 w-full">
         <button
           type="button"
           onClick={handleShuffle}
           aria-label="Shuffle library preview cards"
-          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3 hover:text-sr-ink absolute -top-5 right-0 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium shadow-sm transition active:scale-95"
+          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3 hover:text-sr-ink absolute -top-9 right-0 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-sm transition active:scale-95"
         >
           <Shuffle className="h-3 w-3" />
           <span>Shuffle</span>
@@ -307,16 +307,18 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
                   opacity,
                   transition: 'transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease',
                 }}
-                className="border-sr-line bg-sr-surface absolute inset-x-0 bottom-0 rounded-2xl border p-4 text-left shadow-lg"
+                className="border-sr-line bg-sr-surface absolute inset-x-0 bottom-0 flex min-h-[144px] flex-col rounded-2xl border p-5 text-left shadow-lg"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
-                  <span className="text-sr-ink-2 font-mono text-[10px]">{getMetaTag(song)}</span>
+                  <span className="text-sr-ink-2 font-mono text-[11px]">{getMetaTag(song)}</span>
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2">
+                <div className="mt-2 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-sr-ink truncate text-[15px] font-semibold">{title}</div>
-                    <div className="text-sr-ink-2 truncate text-[11px]">{subtitle}</div>
+                    <div className="text-sr-ink truncate text-lg leading-snug font-semibold tracking-[-0.015em]">
+                      {title}
+                    </div>
+                    <div className="text-sr-ink-2 mt-0.5 truncate text-xs">{subtitle}</div>
                   </div>
                   {offset === 0 && (
                     <span
@@ -347,12 +349,12 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
                     </span>
                   )}
                 </div>
-                <div className="mt-3.5 flex h-4 items-center gap-1.5">
+                <div className="mt-auto flex h-4 items-center gap-1.5 pt-4">
                   {bars.map((val, bIdx) => (
                     <div
                       key={bIdx}
                       style={{
-                        height: `${Math.max(6, Math.round((val / 100) * 14))}px`,
+                        height: `${Math.max(4, Math.round((val / 100) * 10))}px`,
                       }}
                       className={clsx(
                         'flex-1 rounded-full transition-all duration-150',
