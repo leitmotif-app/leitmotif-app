@@ -40,8 +40,7 @@ function buildRandomChord(includeInversions: boolean): ChordPrompt {
   }
   voiced.sort((a, b) => a - b)
 
-  const inversionLabel =
-    inv === 0 ? 'Root position' : inv === 1 ? '1st inversion' : '2nd inversion'
+  const inversionLabel = inv === 0 ? 'Root position' : inv === 1 ? '1st inversion' : '2nd inversion'
 
   return {
     id: `${rootIdx}-${spec.suffix}-${inv}-${Math.random()}`,
@@ -86,8 +85,7 @@ export default function ChordDrillPage() {
     const heldPcs = new Set(sorted.map((n) => ((n % 12) + 12) % 12))
     const allPresent = Array.from(prompt.targetPcs).every((pc) => heldPcs.has(pc))
     const noExtra = Array.from(heldPcs).every((pc) => prompt.targetPcs.has(pc))
-    const bassMatches =
-      !includeInversions || ((sorted[0] % 12) + 12) % 12 === prompt.targetBassPc
+    const bassMatches = !includeInversions || ((sorted[0] % 12) + 12) % 12 === prompt.targetBassPc
 
     if (allPresent && noExtra && bassMatches) {
       setFeedback('hit')
@@ -148,7 +146,7 @@ export default function ChordDrillPage() {
   return (
     <>
       <title>Chord Drill | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[920px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -157,22 +155,22 @@ export default function ChordDrillPage() {
             subtitle="Play all notes of the chord together on MIDI or hold multiple keys on A-K."
             badges={
               <>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-emerald-600 dark:text-emerald-400">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-emerald-600 dark:text-emerald-400">
                   Score: {score}
                 </span>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-sr-ink">
+                <span className="border-sr-line bg-sr-surface-2 text-sr-ink rounded-full border px-3 py-1">
                   Streak: {streak}
                 </span>
               </>
             }
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-sr-line bg-sr-surface-2/90 p-4">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-wrap items-center justify-between gap-4 rounded-[22px] border p-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={playPromptChord}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+                className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90"
               >
                 <Volume2 className="h-3.5 w-3.5" />
                 Hear Chord
@@ -183,12 +181,12 @@ export default function ChordDrillPage() {
                   setStreak(0)
                   nextChord()
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-3.5 py-1.5 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Skip
               </button>
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-sr-ink-2">
+              <label className="text-sr-ink-2 flex cursor-pointer items-center gap-2 text-xs">
                 <input
                   type="checkbox"
                   checked={includeInversions}
@@ -201,7 +199,7 @@ export default function ChordDrillPage() {
                 />
                 Inversions
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-sr-ink-2">
+              <label className="text-sr-ink-2 flex cursor-pointer items-center gap-2 text-xs">
                 <input
                   type="checkbox"
                   checked={showHint}
@@ -212,18 +210,18 @@ export default function ChordDrillPage() {
               </label>
             </div>
 
-            <span className="font-mono text-xs text-sr-ink-2">
+            <span className="text-sr-ink-2 font-mono text-xs">
               Held: <strong className="text-sr-ink">{heldLabels.join(' · ') || 'None'}</strong>
             </span>
           </div>
 
-          <div className="flex flex-col items-center justify-between gap-4 rounded-[26px] border border-sr-line bg-sr-surface-2/90 p-6 sm:flex-row">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-col items-center justify-between gap-4 rounded-[26px] border p-6 sm:flex-row">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs text-sr-ink-2">
+              <div className="text-sr-ink-2 inline-flex items-center gap-1.5 text-xs">
                 <Layers className="h-3.5 w-3.5" />
                 <span>{prompt.inversionLabel}</span>
               </div>
-              <h2 className="mt-1 text-3xl font-semibold tracking-tight text-sr-ink">
+              <h2 className="text-sr-ink mt-1 text-3xl font-semibold tracking-tight">
                 {prompt.label}
               </h2>
             </div>
@@ -234,8 +232,10 @@ export default function ChordDrillPage() {
                 Correct!
               </span>
             ) : (
-              <span className="rounded-full border border-sr-line bg-sr-surface px-3 py-1 font-mono text-xs text-sr-ink-2">
-                {showHint ? prompt.notes.map(formatMidiNote).join(' · ') : `${prompt.notes.length} notes`}
+              <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-3 py-1 font-mono text-xs">
+                {showHint
+                  ? prompt.notes.map(formatMidiNote).join(' · ')
+                  : `${prompt.notes.length} notes`}
               </span>
             )}
           </div>

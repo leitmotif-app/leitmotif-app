@@ -1,19 +1,5 @@
 export type KEY_SIGNATURE =
-  | 'Cb'
-  | 'Gb'
-  | 'Db'
-  | 'Ab'
-  | 'Eb'
-  | 'Bb'
-  | 'F'
-  | 'C'
-  | 'G'
-  | 'D'
-  | 'A'
-  | 'E'
-  | 'B'
-  | 'F#'
-  | 'C#'
+  'Cb' | 'Gb' | 'Db' | 'Ab' | 'Eb' | 'Bb' | 'F' | 'C' | 'G' | 'D' | 'A' | 'E' | 'B' | 'F#' | 'C#'
 
 export function getKeySignatures(): KEY_SIGNATURE[] {
   return ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#']

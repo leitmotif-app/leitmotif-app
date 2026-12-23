@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test'
 import { InstrumentName } from '@/features/synth/types'
+import { describe, expect, it } from 'bun:test'
 import {
   convertHexColorToIntArr,
   diffKeys,

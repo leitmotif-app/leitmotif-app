@@ -63,8 +63,7 @@ export function FeaturedSongsPreview({
       }
     } catch {}
   }, [])
-  const activeSong =
-    orderedSongs.find((s) => s.id === selectedSongId) ?? orderedSongs[0] ?? null
+  const activeSong = orderedSongs.find((s) => s.id === selectedSongId) ?? orderedSongs[0] ?? null
   const songId = activeSong?.id ?? 'ode-to-joy.mid'
   const source: SongSource = activeSong?.source ?? 'builtin'
   const showPlaceholder = !playerState.canPlay
@@ -85,26 +84,26 @@ export function FeaturedSongsPreview({
   return (
     <div
       className={clsx(
-        'relative flex h-[400px] w-full flex-col overflow-hidden rounded-xl border border-sr-line bg-sr-surface shadow-2xl',
+        'border-sr-line bg-sr-surface relative flex h-[400px] w-full flex-col overflow-hidden rounded-xl border shadow-2xl',
         className,
       )}
       style={{ marginTop }}
     >
       {/* Top Preview Controls */}
-      <div className="z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-sr-line bg-sr-surface px-3.5">
+      <div className="border-sr-line bg-sr-surface z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3.5">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             aria-label={playerState.playing ? 'Pause preview' : 'Play preview'}
             className={clsx(
-              'flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface transition hover:opacity-90 active:scale-95',
+              'bg-sr-ink text-sr-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:opacity-90 active:scale-95',
               !playerState.canPlay && 'cursor-progress opacity-60',
             )}
             onClick={() => player.toggle()}
           >
             {playerState.playing ? <Pause size={13} /> : <Play size={13} className="ml-0.5" />}
           </button>
-          <div className="flex rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[11px] font-medium">
+          <div className="border-sr-line bg-sr-surface-2 flex rounded-md border p-0.5 text-[11px] font-medium">
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -127,7 +126,7 @@ export function FeaturedSongsPreview({
             <select
               aria-label="Preview song"
               value={songId}
-              className="max-w-[170px] cursor-pointer appearance-none truncate rounded-md border border-sr-line-2 bg-sr-surface py-1 pr-7 pl-2.5 text-xs font-medium text-sr-ink transition outline-none hover:bg-sr-surface-2 focus:border-sr-accent"
+              className="border-sr-line-2 bg-sr-surface text-sr-ink hover:bg-sr-surface-2 focus:border-sr-accent max-w-[170px] cursor-pointer appearance-none truncate rounded-md border py-1 pr-7 pl-2.5 text-xs font-medium transition outline-none"
               onChange={(e) => {
                 setSelectedSongId(e.target.value)
                 player.stop()
@@ -143,7 +142,7 @@ export function FeaturedSongsPreview({
                 <option value="ode-to-joy.mid">Ode to Joy</option>
               )}
             </select>
-            <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-sr-ink-2">
+            <span className="text-sr-ink-2 pointer-events-none absolute inset-y-0 right-2 flex items-center">
               <ChevronDown className="h-3.5 w-3.5" />
             </span>
           </div>
@@ -152,7 +151,7 @@ export function FeaturedSongsPreview({
             target="_blank"
             rel="noopener noreferrer"
             title="Open in new tab"
-            className="inline-flex items-center gap-1.5 rounded-md border border-sr-line-2 bg-sr-surface px-2.5 py-1 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-2"
+            className="border-sr-line-2 bg-sr-surface text-sr-ink hover:bg-sr-surface-2 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition"
           >
             <span>
               {resumeTime > 0
@@ -174,9 +173,9 @@ export function FeaturedSongsPreview({
       >
         <SongPreview songId={songId} source={source} visualization={mode} />
         {showPlaceholder && (
-          <div className="absolute inset-0 flex items-center justify-center bg-sr-surface-2/80">
+          <div className="bg-sr-surface-2/80 absolute inset-0 flex items-center justify-center">
             {showSpinner && (
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-sr-ink border-t-transparent" />
+              <div className="border-sr-ink h-7 w-7 animate-spin rounded-full border-2 border-t-transparent" />
             )}
           </div>
         )}

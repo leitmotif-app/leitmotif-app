@@ -1,9 +1,9 @@
 import type { User } from '@supabase/supabase-js'
 import { atom, getDefaultStore } from 'jotai'
-import { type PropsWithChildren, useEffect } from 'react'
+import { useEffect, type PropsWithChildren } from 'react'
 import { isSupabaseConfigured, supabase } from './supabase'
 import { startSyncListener, stopSyncListener, syncOnSignIn } from './sync'
-import { type UserProfile, validateUsername } from './types'
+import { validateUsername, type UserProfile } from './types'
 
 export const authUserAtom = atom<User | null>(null)
 export const userProfileAtom = atom<UserProfile | null>(null)
@@ -126,7 +126,10 @@ export async function signInWithGoogle(): Promise<{ error: string | null }> {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined,
+      redirectTo:
+        typeof window !== 'undefined'
+          ? window.location.origin + window.location.pathname
+          : undefined,
     },
   })
   return { error: error?.message ?? null }

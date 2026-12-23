@@ -2,10 +2,7 @@ import { Select, Tooltip } from '@/components'
 import { SelectItem } from '@/components/Select'
 import { PickInstrument } from '@/features/controls'
 import { Player, usePlayer } from '@/features/player'
-import {
-  PIANO_ROLL_PALETTES,
-  resolveHandColors,
-} from '@/features/SongVisualization/handColors'
+import { PIANO_ROLL_PALETTES, resolveHandColors } from '@/features/SongVisualization/handColors'
 import {
   DEFAULT_PIANO_ROLL_OPTIONS,
   DEFAULT_SCORE_OPTIONS,

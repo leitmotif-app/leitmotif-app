@@ -21,5 +21,11 @@ export {
   syncStatusAtom,
   THEME_CHANGE_EVENT,
 } from './sync'
-export { type CloudSyncPayload, type GlobalPrefs, type SyncStatus, type UserProfile, validateUsername } from './types'
+export {
+  type CloudSyncPayload,
+  type GlobalPrefs,
+  type SyncStatus,
+  type UserProfile,
+  validateUsername,
+} from './types'
 export { UsernameModal } from './UsernameModal'

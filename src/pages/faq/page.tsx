@@ -24,41 +24,46 @@ export default function BlogPage() {
   return (
     <>
       <title>Frequently Asked Questions</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[740px] flex-1 flex-col gap-8 px-6 pt-10 pb-20">
           <header className="lm-fade-up flex flex-col gap-2.5">
-            <span className="font-mono text-[11px] font-medium tracking-widest text-sr-ink-2 uppercase">
+            <span className="text-sr-ink-2 font-mono text-[11px] font-medium tracking-widest uppercase">
               FAQ
             </span>
-            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-sr-ink sm:text-4xl">
+            <h1 className="text-sr-ink text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
               Frequently Asked Questions
             </h1>
-            <p className="text-sm leading-relaxed text-sr-ink-2">
+            <p className="text-sr-ink-2 text-sm leading-relaxed">
               Answers to common questions about Leitmotif.
             </p>
           </header>
 
           <section className="lm-fade-up flex flex-col gap-2.5">
-            <details className="group rounded-2xl border border-sr-line bg-sr-surface-2/90 px-5 py-3.5">
-              <summary className="cursor-pointer list-none text-sm font-semibold text-sr-ink">
+            <details className="group border-sr-line bg-sr-surface-2/90 rounded-2xl border px-5 py-3.5">
+              <summary className="text-sr-ink cursor-pointer list-none text-sm font-semibold">
                 Where can I get songs?
               </summary>
-              <div className="mt-3 flex flex-col gap-4 text-sm leading-relaxed text-sr-ink-2">
+              <div className="text-sr-ink-2 mt-3 flex flex-col gap-4 text-sm leading-relaxed">
                 <ul className="flex flex-col gap-2">
                   <li>
-                    <strong className="font-semibold text-sr-ink">MuseScore:</strong> Official scores
-                    and community arrangements you can download with a MuseScore account.
+                    <strong className="text-sr-ink font-semibold">MuseScore:</strong> Official
+                    scores and community arrangements you can download with a MuseScore account.
                   </li>
                   <li>
-                    <strong className="font-semibold text-sr-ink">IMSLP &amp; Mutopia Project:</strong>{' '}
+                    <strong className="text-sr-ink font-semibold">
+                      IMSLP &amp; Mutopia Project:
+                    </strong>{' '}
                     Free public-domain classical sheet music and editions.
                   </li>
                   <li>
-                    <strong className="font-semibold text-sr-ink">Your own files:</strong> Import
+                    <strong className="text-sr-ink font-semibold">Your own files:</strong> Import
                     your personal sheet music or MIDI files directly in the{' '}
-                    <Link to="/songs" className="font-medium text-sr-ink underline underline-offset-4">
+                    <Link
+                      to="/songs"
+                      className="text-sr-ink font-medium underline underline-offset-4"
+                    >
                       Library
                     </Link>
                     .
@@ -70,12 +75,12 @@ export default function BlogPage() {
             {FAQS.map((item) => (
               <details
                 key={item.q}
-                className="group rounded-2xl border border-sr-line bg-sr-surface-2/90 px-5 py-3.5"
+                className="group border-sr-line bg-sr-surface-2/90 rounded-2xl border px-5 py-3.5"
               >
-                <summary className="cursor-pointer list-none text-sm font-semibold text-sr-ink">
+                <summary className="text-sr-ink cursor-pointer list-none text-sm font-semibold">
                   {item.q}
                 </summary>
-                <p className="mt-2 text-sm leading-relaxed text-sr-ink-2">{item.a}</p>
+                <p className="text-sr-ink-2 mt-2 text-sm leading-relaxed">{item.a}</p>
               </details>
             ))}
           </section>

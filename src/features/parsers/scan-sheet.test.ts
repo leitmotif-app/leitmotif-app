@@ -18,7 +18,13 @@ function setPixel(img: ScanImageData, x: number, y: number, val = 0) {
   img.data[idx + 3] = 255
 }
 
-function drawStaff(img: ScanImageData, leftX: number, rightX: number, topY: number, spacing: number) {
+function drawStaff(
+  img: ScanImageData,
+  leftX: number,
+  rightX: number,
+  topY: number,
+  spacing: number,
+) {
   for (let i = 0; i < 5; i++) {
     const y = topY + i * spacing
     for (let x = leftX; x <= rightX; x++) {

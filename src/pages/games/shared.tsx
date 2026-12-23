@@ -73,7 +73,7 @@ export function ClefToggle({
         { id: 'bass', label: 'Bass' },
       ]
   return (
-    <div className="inline-flex items-center rounded-full border border-sr-line bg-sr-surface p-0.5">
+    <div className="border-sr-line bg-sr-surface inline-flex items-center rounded-full border p-0.5">
       {options.map((opt) => (
         <button
           key={opt.id}
@@ -125,7 +125,9 @@ let sharedAudioCtx: AudioContext | null = null
 function getAudioCtx(): AudioContext | null {
   if (!isBrowser()) return null
   if (!sharedAudioCtx) {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     if (Ctx) sharedAudioCtx = new Ctx()
   }
   if (sharedAudioCtx?.state === 'suspended') {
@@ -198,17 +200,19 @@ export function GameHeader({
       <div>
         <Link
           to="/games"
-          className="inline-flex items-center gap-1 rounded-full border border-sr-line bg-sr-surface-2 px-2.5 py-1 text-[11px] font-medium text-sr-ink-2 transition hover:text-sr-ink"
+          className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:text-sr-ink inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           <span>Games</span>
         </Link>
-        <h1 className="mt-2.5 text-2xl font-semibold tracking-[-0.025em] text-sr-ink sm:text-3xl">
+        <h1 className="text-sr-ink mt-2.5 text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
           {title}
         </h1>
-        <p className="mt-1 text-[13px] text-sr-ink-2">{subtitle}</p>
+        <p className="text-sr-ink-2 mt-1 text-[13px]">{subtitle}</p>
       </div>
-      {badges && <div className="flex flex-wrap items-center gap-2 font-mono text-xs">{badges}</div>}
+      {badges && (
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">{badges}</div>
+      )}
     </div>
   )
 }
@@ -260,11 +264,7 @@ function drawNoteWithLedgers(
   ctx.fillStyle = color
   if (accidental) {
     ctx.font = `${staffSpace * 3.4}px Leland`
-    ctx.fillText(
-      accidental === '#' ? glyphs.accidentalSharp : glyphs.accidentalFlat,
-      x - 20,
-      y,
-    )
+    ctx.fillText(accidental === '#' ? glyphs.accidentalSharp : glyphs.accidentalFlat, x - 20, y)
   }
 
   ctx.font = `${staffSpace * 4}px Leland`
@@ -427,7 +427,7 @@ export function StaffCanvas({
   }, [notes, activeIndex, feedback, showLabels, completedMask, clef, chordNotes])
 
   return (
-    <div className="overflow-hidden rounded-[22px] border border-sr-line bg-[#faf7f0] shadow-sm">
+    <div className="border-sr-line overflow-hidden rounded-[22px] border bg-[#faf7f0] shadow-sm">
       <canvas ref={canvasRef} width={820} height={canvasHeight} className="h-auto w-full" />
     </div>
   )
@@ -588,30 +588,33 @@ export function OnScreenPiano({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between px-1 text-[11px] text-sr-ink-2">
+      <div className="text-sr-ink-2 flex items-center justify-between px-1 text-[11px]">
         <span>
-          Range: <strong className="font-mono text-sr-ink">C{baseOctave}-C{baseOctave + 2}</strong> (↑/↓
-          or bottom-left keys shift octave)
+          Range:{' '}
+          <strong className="text-sr-ink font-mono">
+            C{baseOctave}-C{baseOctave + 2}
+          </strong>{' '}
+          (↑/↓ or bottom-left keys shift octave)
         </span>
-        <div className="inline-flex items-center gap-1 rounded-full border border-sr-line bg-sr-surface-2 px-1.5 py-0.5">
+        <div className="border-sr-line bg-sr-surface-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5">
           <button
             type="button"
             onClick={() => setBaseOctave((o) => Math.max(1, o - 1))}
-            className="cursor-pointer rounded-full px-2 py-0.5 font-mono text-[11px] text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink"
+            className="text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink cursor-pointer rounded-full px-2 py-0.5 font-mono text-[11px]"
           >
             Oct -
           </button>
           <button
             type="button"
             onClick={() => setBaseOctave((o) => Math.min(5, o + 1))}
-            className="cursor-pointer rounded-full px-2 py-0.5 font-mono text-[11px] text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink"
+            className="text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink cursor-pointer rounded-full px-2 py-0.5 font-mono text-[11px]"
           >
             Oct +
           </button>
         </div>
       </div>
 
-      <div className="relative h-36 w-full select-none overflow-hidden rounded-[22px] border border-sr-line bg-sr-surface-2 p-2 shadow-inner">
+      <div className="border-sr-line bg-sr-surface-2 relative h-36 w-full overflow-hidden rounded-[22px] border p-2 shadow-inner select-none">
         <div className="relative flex h-full w-full gap-1">
           {whiteKeys.map((k) => {
             const isPressed = pressedMidis.has(k.midi)

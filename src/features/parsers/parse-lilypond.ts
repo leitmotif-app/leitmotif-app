@@ -123,9 +123,7 @@ function extractBraceBlock(src: string, openBraceIdx: number): { content: string
  */
 export default function parseLilyPond(rawSource: string): Song {
   // Strip % line comments and %{ ... %} block comments
-  const cleaned = rawSource
-    .replace(/%\{[\s\S]*?%\}/g, ' ')
-    .replace(/%[^\n]*/g, ' ')
+  const cleaned = rawSource.replace(/%\{[\s\S]*?%\}/g, ' ').replace(/%[^\n]*/g, ' ')
 
   let timeSig = { numerator: 4, denominator: 4 }
   let bpm = 120
@@ -148,7 +146,11 @@ export default function parseLilyPond(rawSource: string): Song {
   }
 
   // Extract staff music blocks: look for \relative ... { ... } or \new Staff ... { ... }
-  type StaffChunk = { name: string; content: string; relativeRef: { step: string; octave: number } | null }
+  type StaffChunk = {
+    name: string
+    content: string
+    relativeRef: { step: string; octave: number } | null
+  }
   const chunks: StaffChunk[] = []
 
   const relRegex = /\\relative(?:\s+([a-g][',]*))?\s*\{/g
@@ -160,7 +162,9 @@ export default function parseLilyPond(rawSource: string): Song {
     chunks.push({
       name: chunks.length === 0 ? 'Right Hand' : 'Left Hand',
       content,
-      relativeRef: refPitch ? { step: refPitch.step, octave: refPitch.octave } : { step: 'c', octave: 4 },
+      relativeRef: refPitch
+        ? { step: refPitch.step, octave: refPitch.octave }
+        : { step: 'c', octave: 4 },
     })
     relRegex.lastIndex = endIdx + 1
   }
@@ -204,7 +208,19 @@ export default function parseLilyPond(rawSource: string): Song {
     let m: RegExpExecArray | null
 
     while ((m = tokenRegex.exec(body)) !== null) {
-      const [, chordRaw, chordDur, chordDots, noteRaw, noteDur, noteDots, restRaw, restDur, restDots, tieRaw] = m
+      const [
+        ,
+        chordRaw,
+        chordDur,
+        chordDots,
+        noteRaw,
+        noteDur,
+        noteDots,
+        restRaw,
+        restDur,
+        restDots,
+        tieRaw,
+      ] = m
 
       if (tieRaw) {
         for (const n of lastNotes) {
@@ -333,7 +349,9 @@ export default function parseLilyPond(rawSource: string): Song {
   const ppq = 480
   const bpms: Bpm[] = [{ time: 0, bpm }]
   const duration =
-    notes.length > 0 ? Math.max(...notes.map((n) => n.time + n.duration)) : measureCount * measureDurationSec
+    notes.length > 0
+      ? Math.max(...notes.map((n) => n.time + n.duration))
+      : measureCount * measureDurationSec
 
   return {
     duration,

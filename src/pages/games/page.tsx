@@ -1,15 +1,21 @@
 import { AppBar, MarketingFooter } from '@/components'
 import { getSynthStub } from '@/features/synth'
 import { useLazyStableRef } from '@/hooks'
-import { Calendar, Drum, Ear, Flame, Gauge, Layers, ListMusic, Music2, Timer, Volume2 } from 'lucide-react'
+import {
+  Calendar,
+  Drum,
+  Ear,
+  Flame,
+  Gauge,
+  Layers,
+  ListMusic,
+  Music2,
+  Timer,
+  Volume2,
+} from 'lucide-react'
 import { PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import {
-  getDailyDateKey,
-  getDailySeed,
-  mulberry32,
-  playPercussionHit,
-} from './shared'
+import { getDailyDateKey, getDailySeed, mulberry32, playPercussionHit } from './shared'
 
 const DAILY_POOL = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77]
 const SCALE_PREVIEWS = ['C Major', 'G Major', 'A Minor', 'F Major', 'D Minor', 'Eb Major']
@@ -84,16 +90,16 @@ export default function GamesHubPage() {
   return (
     <>
       <title>Games | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen w-full flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen w-full flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col px-6 pt-10 pb-20">
           <header className="lm-fade-up flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-semibold tracking-[-0.03em] text-sr-ink sm:text-4xl">
+              <h1 className="text-sr-ink text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                 Practice Games
               </h1>
-              <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-sr-ink-2">
+              <p className="text-sr-ink-2 mt-1.5 max-w-xl text-[15px] leading-relaxed">
                 Interactive sight-reading, rhythm, and scale drills. Play with MIDI, microphone,
                 Spacebar, or laptop keys.
               </p>
@@ -108,7 +114,7 @@ export default function GamesHubPage() {
           <section className="lm-fade-up mt-8">
             <div
               onPointerMove={updateSpotlight}
-              className="lm-card lm-spotlight-card relative flex flex-col justify-between gap-6 overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/85 p-7 backdrop-blur-xl lg:flex-row lg:items-center"
+              className="lm-card lm-spotlight-card border-sr-line bg-sr-surface-2/85 relative flex flex-col justify-between gap-6 overflow-hidden rounded-[28px] border p-7 backdrop-blur-xl lg:flex-row lg:items-center"
             >
               <div className="flex flex-wrap items-center justify-between gap-6">
                 <div className="max-w-lg">
@@ -117,17 +123,17 @@ export default function GamesHubPage() {
                       <Calendar className="h-5 w-5" strokeWidth={2.1} />
                     </span>
                     <div>
-                      <span className="font-mono text-[11px] font-medium text-sr-ink-2">
+                      <span className="text-sr-ink-2 font-mono text-[11px] font-medium">
                         Featured · {dateKey}
                       </span>
-                      <h2 className="text-2xl font-semibold tracking-[-0.025em] text-sr-ink">
+                      <h2 className="text-sr-ink text-2xl font-semibold tracking-[-0.025em]">
                         Daily Étude
                       </h2>
                     </div>
                   </div>
-                  <p className="mt-3 text-[13.5px] leading-relaxed text-sr-ink-2">
-                    One shared 16-note sight-reading phrase generated fresh every morning. Listen
-                    to today&apos;s motif or jump straight in.
+                  <p className="text-sr-ink-2 mt-3 text-[13.5px] leading-relaxed">
+                    One shared 16-note sight-reading phrase generated fresh every morning. Listen to
+                    today&apos;s motif or jump straight in.
                   </p>
                 </div>
 
@@ -135,14 +141,14 @@ export default function GamesHubPage() {
                   <button
                     type="button"
                     onClick={listenDailyPreview}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-4 py-2 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                    className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition"
                   >
-                    <Volume2 className="h-3.5 w-3.5 text-sr-ink-2" />
+                    <Volume2 className="text-sr-ink-2 h-3.5 w-3.5" />
                     <span>Listen motif</span>
                   </button>
                   <Link
                     to="/daily"
-                    className="lm-pill-cta inline-flex items-center rounded-full bg-sr-ink px-5 py-2 text-xs font-semibold text-sr-surface transition hover:opacity-90 active:scale-95"
+                    className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-5 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-95"
                   >
                     <span>Play Today&apos;s Étude</span>
                     <span className="lm-pill-arrow" aria-hidden="true">
@@ -162,7 +168,7 @@ export default function GamesHubPage() {
               onPointerMove={updateSpotlight}
               onMouseEnter={() => setTempoHover(true)}
               onMouseLeave={() => setTempoHover(false)}
-              className="lm-fade-up lm-card lm-spotlight-card group flex flex-col justify-between rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex flex-col justify-between rounded-[26px] border p-6 backdrop-blur-xl"
               style={{ animationDelay: '50ms' }}
             >
               <div>
@@ -170,26 +176,26 @@ export default function GamesHubPage() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#ff2d55] text-white shadow-sm">
                     <Gauge className="h-5 w-5" strokeWidth={2.1} />
                   </div>
-                  <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#ff2d55]">
+                  <span className="border-sr-line bg-sr-surface rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#ff2d55]">
                     {tempoDemoBpm} BPM
                   </span>
                 </div>
-                <h2 className="mt-4 text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                <h2 className="text-sr-ink mt-4 text-[19px] font-semibold tracking-[-0.02em]">
                   Tempo Climb
                 </h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-sr-ink-2">
+                <p className="text-sr-ink-2 mt-1 text-[13px] leading-relaxed">
                   Starts at 72 BPM and climbs +2 BPM per note until you miss.
                 </p>
               </div>
               <div className="mt-5">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-sr-surface">
+                <div className="bg-sr-surface h-1.5 w-full overflow-hidden rounded-full">
                   <div
                     className="h-full rounded-full bg-[#ff2d55] transition-all duration-300"
                     style={{ width: `${Math.min(100, ((tempoDemoBpm - 60) / 70) * 100)}%` }}
                   />
                 </div>
                 <div className="mt-4">
-                  <span className="inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface">
+                  <span className="bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold">
                     <span>Start climb</span>
                     <span className="lm-pill-arrow" aria-hidden="true">
                       →
@@ -202,7 +208,7 @@ export default function GamesHubPage() {
             {/* Beat Echo (Interactive Tap Dots inside card) */}
             <div
               onPointerMove={updateSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group flex flex-col justify-between rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex flex-col justify-between rounded-[26px] border p-6 backdrop-blur-xl"
               style={{ animationDelay: '90ms' }}
             >
               <div>
@@ -213,21 +219,21 @@ export default function GamesHubPage() {
                   >
                     <Ear className="h-5 w-5" strokeWidth={2.1} />
                   </Link>
-                  <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                  <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                     Echo rounds
                   </span>
                 </div>
                 <Link to="/beat-echo" className="mt-4 block">
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                  <h2 className="text-sr-ink text-[19px] font-semibold tracking-[-0.02em]">
                     Beat Echo
                   </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-sr-ink-2">
+                  <p className="text-sr-ink-2 mt-1 text-[13px] leading-relaxed">
                     Hear a rhythmic bar and echo it back cleanly. Try the pads below.
                   </p>
                 </Link>
               </div>
               <div className="mt-5 flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-sr-line bg-sr-surface px-3 py-2">
+                <div className="border-sr-line bg-sr-surface flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
                   {[0, 1, 2, 3].map((dot) => (
                     <button
                       key={dot}
@@ -248,7 +254,7 @@ export default function GamesHubPage() {
                 </div>
                 <Link
                   to="/beat-echo"
-                  className="lm-pill-cta inline-flex w-fit items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface"
+                  className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex w-fit items-center rounded-full px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <span>Play Beat Echo</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
@@ -261,7 +267,7 @@ export default function GamesHubPage() {
             {/* Scale Sprint */}
             <div
               onPointerMove={updateSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group flex flex-col justify-between rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex flex-col justify-between rounded-[26px] border p-6 backdrop-blur-xl"
               style={{ animationDelay: '130ms' }}
             >
               <div>
@@ -272,15 +278,15 @@ export default function GamesHubPage() {
                   >
                     <Timer className="h-5 w-5" strokeWidth={2.1} />
                   </Link>
-                  <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                  <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                     60s sprint
                   </span>
                 </div>
                 <Link to="/scale-sprint" className="mt-4 block">
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                  <h2 className="text-sr-ink text-[19px] font-semibold tracking-[-0.02em]">
                     Scale Sprint
                   </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-sr-ink-2">
+                  <p className="text-sr-ink-2 mt-1 text-[13px] leading-relaxed">
                     Play randomized scales back-to-back in 60 seconds.
                   </p>
                 </Link>
@@ -289,14 +295,14 @@ export default function GamesHubPage() {
                 <button
                   type="button"
                   onClick={() => setScaleIdx((i) => (i + 1) % SCALE_PREVIEWS.length)}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-sr-line bg-sr-surface px-3 py-2 text-xs text-sr-ink transition hover:border-sr-line-2"
+                  className="border-sr-line bg-sr-surface text-sr-ink hover:border-sr-line-2 flex w-full cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-xs transition"
                 >
                   <span className="font-mono font-medium">{SCALE_PREVIEWS[scaleIdx]}</span>
-                  <span className="text-[10px] text-sr-ink-3">Cycle key</span>
+                  <span className="text-sr-ink-3 text-[10px]">Cycle key</span>
                 </button>
                 <Link
                   to="/scale-sprint"
-                  className="lm-pill-cta inline-flex w-fit items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface"
+                  className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex w-fit items-center rounded-full px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <span>Start sprint</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
@@ -310,7 +316,7 @@ export default function GamesHubPage() {
             <Link
               to="/chord-drill"
               onPointerMove={updateSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group flex flex-col justify-between rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex flex-col justify-between rounded-[26px] border p-6 backdrop-blur-xl"
               style={{ animationDelay: '160ms' }}
             >
               <div>
@@ -318,19 +324,19 @@ export default function GamesHubPage() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#0a84ff] text-white shadow-sm">
                     <Layers className="h-5 w-5" strokeWidth={2.1} />
                   </div>
-                  <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                  <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                     Inversions
                   </span>
                 </div>
-                <h2 className="mt-4 text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                <h2 className="text-sr-ink mt-4 text-[19px] font-semibold tracking-[-0.02em]">
                   Chord Drill
                 </h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-sr-ink-2">
+                <p className="text-sr-ink-2 mt-1 text-[13px] leading-relaxed">
                   Play Major, Minor, and 7th chords &amp; inversions together on MIDI or keys.
                 </p>
               </div>
               <div className="mt-5">
-                <span className="inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface">
+                <span className="bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold">
                   <span>Practice chords</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
@@ -343,7 +349,7 @@ export default function GamesHubPage() {
             <Link
               to="/ear-quiz"
               onPointerMove={updateSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group flex flex-col justify-between rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex flex-col justify-between rounded-[26px] border p-6 backdrop-blur-xl"
               style={{ animationDelay: '190ms' }}
             >
               <div>
@@ -351,19 +357,19 @@ export default function GamesHubPage() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#34c759] text-white shadow-sm">
                     <Music2 className="h-5 w-5" strokeWidth={2.1} />
                   </div>
-                  <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                  <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                     By ear
                   </span>
                 </div>
-                <h2 className="mt-4 text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                <h2 className="text-sr-ink mt-4 text-[19px] font-semibold tracking-[-0.02em]">
                   Ear Quiz
                 </h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-sr-ink-2">
+                <p className="text-sr-ink-2 mt-1 text-[13px] leading-relaxed">
                   Identify intervals and Major, Minor, Diminished, or 7th chords by ear.
                 </p>
               </div>
               <div className="mt-5">
-                <span className="inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface">
+                <span className="bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold">
                   <span>Train your ear</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
@@ -376,7 +382,7 @@ export default function GamesHubPage() {
             <Link
               to="/scale-studio"
               onPointerMove={updateSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group flex flex-col justify-between rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex flex-col justify-between rounded-[26px] border p-6 backdrop-blur-xl"
               style={{ animationDelay: '220ms' }}
             >
               <div>
@@ -384,19 +390,19 @@ export default function GamesHubPage() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#30b0c7] text-white shadow-sm">
                     <ListMusic className="h-5 w-5" strokeWidth={2.1} />
                   </div>
-                  <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                  <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                     Treble &amp; Bass
                   </span>
                 </div>
-                <h2 className="mt-4 text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                <h2 className="text-sr-ink mt-4 text-[19px] font-semibold tracking-[-0.02em]">
                   Scale Studio
                 </h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-sr-ink-2">
+                <p className="text-sr-ink-2 mt-1 text-[13px] leading-relaxed">
                   Major, Minor, and Chromatic scales across all 12 keys with metronome sync.
                 </p>
               </div>
               <div className="mt-5">
-                <span className="inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface">
+                <span className="bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold">
                   <span>Open Scale Studio</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
@@ -409,7 +415,7 @@ export default function GamesHubPage() {
             <Link
               to="/pulse-lab"
               onPointerMove={updateSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group flex items-center justify-between gap-4 rounded-[26px] border border-sr-line bg-sr-surface-2/85 p-6 backdrop-blur-xl sm:col-span-2 lg:col-span-3"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/85 flex items-center justify-between gap-4 rounded-[26px] border p-6 backdrop-blur-xl sm:col-span-2 lg:col-span-3"
               style={{ animationDelay: '250ms' }}
             >
               <div className="flex items-center gap-4">
@@ -417,15 +423,15 @@ export default function GamesHubPage() {
                   <Drum className="h-5 w-5" strokeWidth={2.1} />
                 </div>
                 <div>
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-sr-ink">
+                  <h2 className="text-sr-ink text-[19px] font-semibold tracking-[-0.02em]">
                     Pulse Lab
                   </h2>
-                  <p className="text-[13px] text-sr-ink-2">
+                  <p className="text-sr-ink-2 text-[13px]">
                     4/4 rhythm timing trainer with Spacebar or touch. No piano needed.
                   </p>
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-sr-ink px-4 py-1.5 text-xs font-semibold text-sr-surface">
+              <span className="bg-sr-ink text-sr-surface inline-flex shrink-0 items-center rounded-full px-4 py-1.5 text-xs font-semibold">
                 <span>Open Pulse Lab</span>
                 <span className="lm-pill-arrow" aria-hidden="true">
                   →

@@ -129,7 +129,7 @@ export default function SpeedReadingPage() {
   return (
     <>
       <title>Tempo Climb | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[920px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -142,7 +142,7 @@ export default function SpeedReadingPage() {
                   <Gauge className="h-3.5 w-3.5" />
                   {bpm} BPM
                 </span>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-emerald-600 dark:text-emerald-400">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-emerald-600 dark:text-emerald-400">
                   Score: {score}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-amber-600 dark:text-amber-300">
@@ -153,13 +153,13 @@ export default function SpeedReadingPage() {
             }
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-sr-line bg-sr-surface-2/90 p-4">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border p-4">
             <div className="flex flex-wrap items-center gap-3">
               {phase === 'playing' ? (
                 <button
                   type="button"
                   onClick={() => startGame(clef)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-4 py-1.5 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                  className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-medium transition"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Restart
@@ -168,7 +168,7 @@ export default function SpeedReadingPage() {
                 <button
                   type="button"
                   onClick={() => startGame(clef)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+                  className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90"
                 >
                   <Play className="h-3.5 w-3.5" />
                   {phase === 'gameover' ? 'Try Again' : 'Start Run'}
@@ -182,7 +182,7 @@ export default function SpeedReadingPage() {
               </span>
             )}
             {phase === 'ready' && (
-              <span className="text-xs text-sr-ink-2">Press Start or any key to begin</span>
+              <span className="text-sr-ink-2 text-xs">Press Start or any key to begin</span>
             )}
           </div>
 

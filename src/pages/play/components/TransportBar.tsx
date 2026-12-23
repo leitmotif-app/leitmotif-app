@@ -80,13 +80,13 @@ export default function TransportBar({
   const baseBpm = bpmModifier > 0 ? bpm / bpmModifier : bpm
 
   return (
-    <div className="flex h-12 items-center justify-between border-t border-sr-line/60 px-3.5 text-sr-ink">
+    <div className="border-sr-line/60 text-sr-ink flex h-12 items-center justify-between border-t px-3.5">
       {/* Left group: Restart, Play/Pause circle, Volume */}
       <div className="flex items-center gap-3">
         <TooltipTrigger delay={200}>
           <Button
             aria-label="Restart"
-            className="cursor-pointer text-sr-ink-2 transition outline-none hover:text-sr-ink"
+            className="text-sr-ink-2 hover:text-sr-ink cursor-pointer transition outline-none"
             onPress={onClickRestart}
             onMouseDown={(event) => event.preventDefault()}
           >
@@ -96,12 +96,12 @@ export default function TransportBar({
         </TooltipTrigger>
         <Button
           aria-label={isPlaying ? 'Pause' : 'Play'}
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface shadow-sm transition outline-none hover:opacity-90 active:scale-95"
+          className="bg-sr-ink text-sr-surface flex h-10 w-10 cursor-pointer items-center justify-center rounded-full shadow-sm transition outline-none hover:opacity-90 active:scale-95"
           onPress={onTogglePlaying}
           onMouseDown={(event) => event.preventDefault()}
         >
           {isLoading ? (
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-sr-surface/70 border-t-transparent" />
+            <div className="border-sr-surface/70 h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" />
           ) : isPlaying ? (
             <Pause className="h-5 w-5" />
           ) : (
@@ -109,7 +109,7 @@ export default function TransportBar({
           )}
         </Button>
         <div className="flex items-center gap-2 pl-1">
-          <Volume2 className="h-4 w-4 text-sr-ink-2" />
+          <Volume2 className="text-sr-ink-2 h-4 w-4" />
           <div className="w-16 md:w-20 lg:w-24">
             <Slider
               orientation="horizontal"
@@ -128,18 +128,18 @@ export default function TransportBar({
       <div className="flex items-center gap-2 md:gap-4">
         <div className="flex flex-col items-end select-none">
           <div className="flex items-baseline gap-1 font-mono select-none">
-            <span className="text-sm font-semibold text-sr-ink select-none">{currentTime}</span>
-            <span className="text-[11px] text-sr-ink-2 select-none">/ {duration}</span>
+            <span className="text-sr-ink text-sm font-semibold select-none">{currentTime}</span>
+            <span className="text-sr-ink-2 text-[11px] select-none">/ {duration}</span>
           </div>
-          <span className="text-[10px] font-semibold tracking-wider text-sr-ink-2 uppercase select-none">
+          <span className="text-sr-ink-2 text-[10px] font-semibold tracking-wider uppercase select-none">
             Measure {measure}
           </span>
         </div>
 
-        <div className="hidden h-6 w-px bg-sr-line md:block" />
+        <div className="bg-sr-line hidden h-6 w-px md:block" />
 
         {/* Hand switcher */}
-        <div className="hidden h-[26px] w-[156px] grid-cols-3 rounded-full border border-sr-line bg-sr-surface-2 p-0.5 text-[10px] font-semibold uppercase md:grid">
+        <div className="border-sr-line bg-sr-surface-2 hidden h-[26px] w-[156px] grid-cols-3 rounded-full border p-0.5 text-[10px] font-semibold uppercase md:grid">
           {(['both', 'left', 'right'] as const).map((mode) => (
             <button
               key={mode}
@@ -197,10 +197,10 @@ export default function TransportBar({
             </TooltipTrigger>
 
             {metronomeMenuOpen && (
-              <div className="absolute right-0 bottom-full z-30 mb-2 w-56 space-y-2.5 rounded-md border border-sr-line bg-sr-surface p-3 text-xs text-sr-ink shadow-lg">
+              <div className="border-sr-line bg-sr-surface text-sr-ink absolute right-0 bottom-full z-30 mb-2 w-56 space-y-2.5 rounded-md border p-3 text-xs shadow-lg">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Volume</span>
-                  <div className="flex rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[10px] font-semibold uppercase">
+                  <span className="text-sr-ink-2 font-medium">Volume</span>
+                  <div className="border-sr-line bg-sr-surface-2 flex rounded-md border p-0.5 text-[10px] font-semibold uppercase">
                     {(
                       [
                         { label: 'low', val: 0.35 },
@@ -233,12 +233,12 @@ export default function TransportBar({
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Speed</span>
+                  <span className="text-sr-ink-2 font-medium">Speed</span>
                   <select
                     aria-label="Metronome speed"
                     value={metronome.speed}
                     onChange={(e) => onChangeMetronome({ speed: Number(e.target.value) })}
-                    className="rounded border border-sr-line-2 bg-sr-surface px-2 py-0.5 text-[11px] font-medium text-sr-ink outline-none"
+                    className="border-sr-line-2 bg-sr-surface text-sr-ink rounded border px-2 py-0.5 text-[11px] font-medium outline-none"
                   >
                     {METRONOME_SPEEDS.map((s) => (
                       <option key={s} value={s}>
@@ -248,12 +248,12 @@ export default function TransportBar({
                   </select>
                 </div>
                 <label className="flex cursor-pointer items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Emphasize first beat</span>
+                  <span className="text-sr-ink-2 font-medium">Emphasize first beat</span>
                   <input
                     type="checkbox"
                     checked={metronome.emphasizeFirst}
                     onChange={(e) => onChangeMetronome({ emphasizeFirst: e.target.checked })}
-                    className="h-3.5 w-3.5 accent-sr-accent"
+                    className="accent-sr-accent h-3.5 w-3.5"
                   />
                 </label>
               </div>
@@ -283,7 +283,7 @@ export default function TransportBar({
           />
         </div>
 
-        <div className="h-6 w-px bg-sr-line" />
+        <div className="bg-sr-line h-6 w-px" />
 
         {/* Playback speed */}
         <MenuTrigger>
@@ -305,7 +305,7 @@ export default function TransportBar({
           </TooltipTrigger>
           <Popover
             placement="top"
-            className="min-w-[140px] rounded-md border border-sr-line bg-sr-surface p-1 text-sm shadow-lg"
+            className="border-sr-line bg-sr-surface min-w-[140px] rounded-md border p-1 text-sm shadow-lg"
           >
             <Menu
               className="outline-none"
@@ -323,21 +323,20 @@ export default function TransportBar({
                     id={option.id}
                     key={option.id}
                     className={clsx(
-                      'flex cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-1.5 text-xs font-medium text-sr-ink transition outline-none',
+                      'text-sr-ink flex cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-1.5 text-xs font-medium transition outline-none',
                       'data-[focused]:bg-sr-surface-2',
                       isSelected && 'bg-sr-surface-2 text-sr-accent',
                     )}
                   >
                     <span>
-                      {option.label}{' '}
-                      <span className="text-sr-ink-2">({approxBpm} BPM)</span>
+                      {option.label} <span className="text-sr-ink-2">({approxBpm} BPM)</span>
                     </span>
-                    {isSelected && <Check className="h-3.5 w-3.5 text-sr-accent" />}
+                    {isSelected && <Check className="text-sr-accent h-3.5 w-3.5" />}
                   </MenuItem>
                 )
               })}
             </Menu>
-            <div className="mt-1 flex items-center gap-1 border-t border-sr-line/60 px-1.5 pt-1.5 pb-1">
+            <div className="border-sr-line/60 mt-1 flex items-center gap-1 border-t px-1.5 pt-1.5 pb-1">
               <input
                 type="number"
                 min={1}
@@ -348,19 +347,19 @@ export default function TransportBar({
                   e.stopPropagation()
                   if (e.key === 'Enter') applyCustomSpeed()
                 }}
-                className="w-20 rounded border border-sr-line-2 bg-sr-surface-2 px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-accent"
+                className="border-sr-line-2 bg-sr-surface-2 text-sr-ink focus:border-sr-accent w-20 rounded border px-2 py-1 text-xs outline-none"
               />
               <button
                 type="button"
                 onClick={() => setCustomSpeedUnit((u) => (u === '%' ? 'bpm' : '%'))}
-                className="cursor-pointer rounded border border-sr-line-2 bg-sr-surface-2 px-2 py-1 text-[11px] font-semibold text-sr-ink-2 hover:text-sr-ink"
+                className="border-sr-line-2 bg-sr-surface-2 text-sr-ink-2 hover:text-sr-ink cursor-pointer rounded border px-2 py-1 text-[11px] font-semibold"
               >
                 {customSpeedUnit === '%' ? '%' : 'BPM'}
               </button>
               <button
                 type="button"
                 onClick={applyCustomSpeed}
-                className="cursor-pointer rounded bg-sr-ink px-2 py-1 text-[11px] font-semibold text-sr-surface hover:opacity-90"
+                className="bg-sr-ink text-sr-surface cursor-pointer rounded px-2 py-1 text-[11px] font-semibold hover:opacity-90"
               >
                 Set
               </button>

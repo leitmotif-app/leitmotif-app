@@ -196,11 +196,11 @@ export default function SongPreviewModal({
     <Modal
       show={show && !!id}
       onClose={handleClose}
-      className="overflow-hidden rounded-[26px] border border-sr-line bg-sr-surface p-0 text-sr-ink shadow-2xl"
+      className="border-sr-line bg-sr-surface text-sr-ink overflow-hidden rounded-[26px] border p-0 shadow-2xl"
       modalClassName="max-w-[1060px] w-[min(96vw,1060px)] rounded-[26px] border-none bg-transparent shadow-none"
       overlayClassName="bg-black/60 backdrop-blur-sm"
     >
-      <div className="flex h-[min(90vh,680px)] w-full flex-col bg-sr-surface text-left md:flex-row">
+      <div className="bg-sr-surface flex h-[min(90vh,680px)] w-full flex-col text-left md:flex-row">
         <div
           className="relative min-h-[240px] flex-1 cursor-pointer overflow-hidden bg-[#16181f]"
           onClick={() => player.toggle()}
@@ -213,9 +213,9 @@ export default function SongPreviewModal({
           {id && source && <SongPreview songId={id} source={source} />}
         </div>
 
-        <div className="flex w-full flex-col border-t border-sr-line bg-sr-surface-2 md:w-[400px] md:border-t-0 md:border-l">
+        <div className="border-sr-line bg-sr-surface-2 flex w-full flex-col border-t md:w-[400px] md:border-t-0 md:border-l">
           <div className="px-6 pt-6 pb-4">
-            <span className="text-[11px] font-medium tracking-wide text-sr-ink-3 uppercase">
+            <span className="text-sr-ink-3 text-[11px] font-medium tracking-wide uppercase">
               Free Play Recording
             </span>
             <input
@@ -224,15 +224,15 @@ export default function SongPreviewModal({
               onChange={(e) => setTitle(e.target.value)}
               aria-label="Recording title"
               placeholder="Recording name"
-              className="mt-1.5 w-full rounded-xl border border-sr-line bg-sr-surface px-3 py-2 text-base font-semibold text-sr-ink outline-none focus:border-sr-accent"
+              className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent mt-1.5 w-full rounded-xl border px-3 py-2 text-base font-semibold outline-none"
             />
           </div>
 
           <div className="px-6 pb-4">
-            <div className="rounded-2xl border border-sr-line bg-sr-surface p-3">
+            <div className="border-sr-line bg-sr-surface rounded-2xl border p-3">
               <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1">
                 <Button
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-sr-surface-2 text-sr-ink transition hover:bg-sr-surface-3"
+                  className="bg-sr-surface-2 text-sr-ink hover:bg-sr-surface-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition"
                   onPress={() => player.toggle()}
                   aria-label={playerState.playing ? 'Pause preview' : 'Play preview'}
                 >
@@ -244,7 +244,7 @@ export default function SongPreviewModal({
                 </Button>
                 <div className="flex flex-col gap-1">
                   <SongScrubBar height={7} className="w-full" trackClassName="bg-sr-surface-3" />
-                  <div className="flex items-center justify-between font-mono text-[10px] text-sr-ink-2">
+                  <div className="text-sr-ink-2 flex items-center justify-between font-mono text-[10px]">
                     <span>{currentTime}</span>
                     <span>{duration}</span>
                   </div>
@@ -254,31 +254,31 @@ export default function SongPreviewModal({
           </div>
 
           <div className="flex flex-wrap gap-2 px-6">
-            <div className="rounded-xl border border-sr-line bg-sr-surface px-3 py-1.5">
-              <span className="block text-[10px] font-medium text-sr-ink-3">Notes</span>
-              <span className="font-mono text-xs font-semibold text-sr-ink">{noteCountLabel}</span>
+            <div className="border-sr-line bg-sr-surface rounded-xl border px-3 py-1.5">
+              <span className="text-sr-ink-3 block text-[10px] font-medium">Notes</span>
+              <span className="text-sr-ink font-mono text-xs font-semibold">{noteCountLabel}</span>
             </div>
-            <div className="rounded-xl border border-sr-line bg-sr-surface px-3 py-1.5">
-              <span className="block text-[10px] font-medium text-sr-ink-3">Sound</span>
-              <span className="text-xs font-semibold text-sr-ink">{instrumentLabel}</span>
+            <div className="border-sr-line bg-sr-surface rounded-xl border px-3 py-1.5">
+              <span className="text-sr-ink-3 block text-[10px] font-medium">Sound</span>
+              <span className="text-sr-ink text-xs font-semibold">{instrumentLabel}</span>
             </div>
             {rawBytes && (
-              <div className="rounded-xl border border-sr-line bg-sr-surface px-3 py-1.5">
-                <span className="block text-[10px] font-medium text-sr-ink-3">Size</span>
-                <span className="font-mono text-xs font-semibold text-sr-ink">
+              <div className="border-sr-line bg-sr-surface rounded-xl border px-3 py-1.5">
+                <span className="text-sr-ink-3 block text-[10px] font-medium">Size</span>
+                <span className="text-sr-ink font-mono text-xs font-semibold">
                   {(rawBytes.length / 1024).toFixed(1)} KB
                 </span>
               </div>
             )}
           </div>
 
-          <div className="mt-auto flex flex-col gap-2.5 border-t border-sr-line px-6 py-5">
+          <div className="border-sr-line mt-auto flex flex-col gap-2.5 border-t px-6 py-5">
             {/* Unlimited-length local replay actions */}
             <div className="grid grid-cols-2 gap-2.5">
               <Button
                 isDisabled={!rawBytes || isSaving || isUpToDate}
                 onPress={() => void saveOrRenameReplay(false)}
-                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-sr-surface text-xs font-semibold text-sr-ink transition hover:bg-sr-surface-3 disabled:opacity-50"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition disabled:opacity-50"
               >
                 {isUpToDate ? (
                   <>
@@ -288,7 +288,9 @@ export default function SongPreviewModal({
                 ) : (
                   <>
                     <BookmarkPlus className="h-3.5 w-3.5" />
-                    <span>{isSaving ? 'Saving...' : savedSongId ? 'Save Name' : 'Save Replay'}</span>
+                    <span>
+                      {isSaving ? 'Saving...' : savedSongId ? 'Save Name' : 'Save Replay'}
+                    </span>
                   </>
                 )}
               </Button>
@@ -296,7 +298,7 @@ export default function SongPreviewModal({
               <Button
                 isDisabled={!rawBytes || isSaving}
                 onPress={() => void saveOrRenameReplay(true)}
-                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-sr-ink text-xs font-semibold text-sr-surface transition hover:opacity-90 disabled:opacity-50"
+                className="bg-sr-ink text-sr-surface flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition hover:opacity-90 disabled:opacity-50"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>Open in Player</span>
@@ -312,14 +314,20 @@ export default function SongPreviewModal({
                   const blob = new Blob([rawBytes as BlobPart], { type: 'audio/midi' })
                   downloadBlob(blob, `${safeName}.mid`)
                 }}
-                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-sr-surface text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3 disabled:opacity-50"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-medium transition disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>MIDI</span>
               </Button>
 
               <Button
-                isDisabled={!rawBytes || !instrument || isMp3Rendering || isSoundfontLoading || !isSoundfontReady}
+                isDisabled={
+                  !rawBytes ||
+                  !instrument ||
+                  isMp3Rendering ||
+                  isSoundfontLoading ||
+                  !isSoundfontReady
+                }
                 onPress={async () => {
                   if (!rawBytes || !instrument) return
                   setIsMp3Rendering(true)
@@ -332,7 +340,7 @@ export default function SongPreviewModal({
                     setIsMp3Rendering(false)
                   }
                 }}
-                className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-sr-surface text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3 disabled:opacity-50"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-medium transition disabled:opacity-50"
               >
                 {isMp3Rendering || isSoundfontLoading ? (
                   <Loader width={14} height={14} className="animate-spin" />
@@ -356,7 +364,7 @@ export default function SongPreviewModal({
                 setShareState('copied')
                 window.setTimeout(() => setShareState('idle'), 2000)
               }}
-              className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-sr-line bg-transparent text-xs font-medium text-sr-ink-2 transition hover:border-sr-line-2 hover:text-sr-ink disabled:cursor-not-allowed disabled:opacity-50"
+              className="border-sr-line text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border bg-transparent text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Share className="h-3.5 w-3.5" />
               <span>

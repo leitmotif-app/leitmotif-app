@@ -27,7 +27,7 @@ function playSansVoice(onFinish: () => void) {
 
 function SansFlashOverlay() {
   return (
-    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-[2px] animate-in fade-in duration-100">
+    <div className="animate-in fade-in pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-[2px] duration-100">
       <svg
         viewBox="0 0 24 24"
         className="h-24 w-24 drop-shadow-[0_0_16px_rgba(56,189,248,0.85)]"
@@ -215,7 +215,7 @@ export function MiniPlayableKeys({
 
   return (
     <div
-      className="relative mt-auto h-36 w-full overflow-hidden rounded-2xl border border-sr-line bg-sr-surface-2 p-2.5 shadow-inner select-none"
+      className="border-sr-line bg-sr-surface-2 relative mt-auto h-36 w-full overflow-hidden rounded-2xl border p-2.5 shadow-inner select-none"
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -260,7 +260,9 @@ export function MiniPlayableKeys({
               onPointerCancel={(e) => isPressed && release(k.midi, e)}
               className={clsx(
                 'absolute top-0 z-10 h-[58%] cursor-pointer rounded-b-md border border-white/10 transition-all duration-100 outline-none',
-                isPressed ? 'translate-y-[1.5px] bg-[#3a3a3c] shadow-inner' : 'bg-[#17171c] hover:bg-[#23232b]',
+                isPressed
+                  ? 'translate-y-[1.5px] bg-[#3a3a3c] shadow-inner'
+                  : 'bg-[#17171c] hover:bg-[#23232b]',
               )}
             />
           )

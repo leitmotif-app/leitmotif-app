@@ -1,5 +1,12 @@
 import { KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
-import { Hand, HandSettings, PianoRollOptions, ScoreOptions, Song, VisualizationMode } from '@/types'
+import {
+  Hand,
+  HandSettings,
+  PianoRollOptions,
+  ScoreOptions,
+  Song,
+  VisualizationMode,
+} from '@/types'
 import { Player } from '../player'
 import { renderFallingVis } from './falling-notes'
 import { renderScoreVis } from './score'

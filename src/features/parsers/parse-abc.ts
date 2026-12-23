@@ -116,7 +116,8 @@ export default function parseAbc(text: string): Song {
       } else if (field === 'Q') {
         const eqMatch = value.match(/(?:(\d+)\s*\/\s*(\d+)\s*=\s*)?(\d+)/)
         if (eqMatch) {
-          const refBeats = eqMatch[1] && eqMatch[2] ? (Number(eqMatch[1]) / Number(eqMatch[2])) * 4 : 1
+          const refBeats =
+            eqMatch[1] && eqMatch[2] ? (Number(eqMatch[1]) / Number(eqMatch[2])) * 4 : 1
           bpm = Number(eqMatch[3]) * refBeats
         }
       } else if (field === 'K') {
@@ -337,7 +338,9 @@ export default function parseAbc(text: string): Song {
   const ppq = 480
   const bpms: Bpm[] = [{ time: 0, bpm }]
   const duration =
-    notes.length > 0 ? Math.max(...notes.map((n) => n.time + n.duration)) : measureCount * measureDurationSec
+    notes.length > 0
+      ? Math.max(...notes.map((n) => n.time + n.duration))
+      : measureCount * measureDurationSec
 
   return {
     duration,

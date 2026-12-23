@@ -128,7 +128,12 @@ class InstrumentSynth implements Synth {
   /** Map from note to currently BufferSource */
   playing: Map<
     number,
-    { gainNode: GainNode; velocity: number; softApplied: boolean; sourceNode: AudioBufferSourceNode }
+    {
+      gainNode: GainNode
+      velocity: number
+      softApplied: boolean
+      sourceNode: AudioBufferSourceNode
+    }
   > = new Map()
   activelyHeldNotes: Set<number> = new Set()
   sustainActive = false

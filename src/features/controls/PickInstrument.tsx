@@ -81,17 +81,17 @@ export function PickInstrument({
         title={errorMessage || selectedLabel}
         onClick={() => setOpen((prev) => !prev)}
         className={clsx(
-          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-full border border-sr-line bg-sr-surface-2 font-medium text-sr-ink transition hover:border-sr-line-2 hover:bg-sr-surface-3 disabled:cursor-not-allowed disabled:opacity-50',
+          'border-sr-line bg-sr-surface-2 text-sr-ink hover:border-sr-line-2 hover:bg-sr-surface-3 flex w-full cursor-pointer items-center justify-between gap-2 rounded-full border font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
           triggerStyles[size],
         )}
       >
         <span className="truncate">{selectedLabel}</span>
         {isLoading ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sr-ink-2" />
+          <Loader2 className="text-sr-ink-2 h-3.5 w-3.5 shrink-0 animate-spin" />
         ) : (
           <ChevronDown
             className={clsx(
-              'h-3.5 w-3.5 shrink-0 text-sr-ink-2 transition-transform',
+              'text-sr-ink-2 h-3.5 w-3.5 shrink-0 transition-transform',
               open && 'rotate-180',
             )}
           />
@@ -102,7 +102,7 @@ export function PickInstrument({
         <div
           role="listbox"
           aria-label="Instruments"
-          className="absolute right-0 z-50 mt-1.5 max-h-72 w-60 overflow-y-auto rounded-xl border border-sr-line bg-sr-surface p-1 shadow-2xl backdrop-blur-xl"
+          className="border-sr-line bg-sr-surface absolute right-0 z-50 mt-1.5 max-h-72 w-60 overflow-y-auto rounded-xl border p-1 shadow-2xl backdrop-blur-xl"
         >
           {items.map((item) => {
             const isSelected = item.id === value
@@ -120,7 +120,7 @@ export function PickInstrument({
                 className={clsx(
                   'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition',
                   isSelected
-                    ? 'bg-sr-surface-3 font-semibold text-sr-ink'
+                    ? 'bg-sr-surface-3 text-sr-ink font-semibold'
                     : 'text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink',
                 )}
               >

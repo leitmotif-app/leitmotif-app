@@ -82,7 +82,8 @@ export async function drawPianoRoll(
   activeNotes: Map<number, Color>,
   rawPianoStyle: PianoStyle | string = 'studio',
 ) {
-  const pianoStyle: PianoStyle = rawPianoStyle === 'sightread' ? 'studio' : (rawPianoStyle as PianoStyle)
+  const pianoStyle: PianoStyle =
+    rawPianoStyle === 'sightread' ? 'studio' : (rawPianoStyle as PianoStyle)
   const { whiteHeight, whiteNoteSeparation, blackHeight, lanes } = measurements
   ctx.save()
 
@@ -137,7 +138,12 @@ export async function drawPianoRoll(
     const isC = getKey(+midiNote) == 'C'
     if (isC) {
       const octave = getOctave(+midiNote)
-      ctx.fillStyle = pianoStyle === 'midnight' ? 'rgba(36, 39, 46, 0.78)' : pianoStyle === 'studio' ? 'rgba(75, 72, 66, 0.72)' : 'rgb(190,190,190)'
+      ctx.fillStyle =
+        pianoStyle === 'midnight'
+          ? 'rgba(36, 39, 46, 0.78)'
+          : pianoStyle === 'studio'
+            ? 'rgba(75, 72, 66, 0.72)'
+            : 'rgb(190,190,190)'
       ctx.font = `${width * 0.65}px ${TEXT_FONT}`
       const txt = `C${octave}`
       const { width: textWidth } = ctx.measureText(txt)

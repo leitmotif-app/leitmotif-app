@@ -76,7 +76,7 @@ export default function HomePage() {
             void handleFiles(e.dataTransfer.files)
           }
         }}
-        className="lm-studio-bg relative flex min-h-screen w-full flex-col overflow-x-clip text-sr-ink"
+        className="lm-studio-bg text-sr-ink relative flex min-h-screen w-full flex-col overflow-x-clip"
       >
         <AppBar />
 
@@ -84,7 +84,9 @@ export default function HomePage() {
           ref={fileInputRef}
           type="file"
           multiple
-          accept={[...SUPPORTED_SONG_EXTENSIONS, '.png', '.jpg', '.jpeg', '.webp', 'image/*'].join(',')}
+          accept={[...SUPPORTED_SONG_EXTENSIONS, '.png', '.jpg', '.jpeg', '.webp', 'image/*'].join(
+            ',',
+          )}
           className="hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
@@ -145,7 +147,7 @@ export default function HomePage() {
             setScanModalOpen(false)
             setInitialScanBlob(null)
           }}
-          className="w-[min(94vw,820px)] max-h-[90vh] overflow-visible bg-transparent p-0 text-sr-ink [&>button]:hidden"
+          className="text-sr-ink max-h-[90vh] w-[min(94vw,820px)] overflow-visible bg-transparent p-0 [&>button]:hidden"
           modalClassName="w-auto max-w-none bg-transparent border-none shadow-none p-0"
           overlayClassName="bg-black/65 backdrop-blur-sm"
         >
@@ -165,11 +167,11 @@ export default function HomePage() {
 
         {/* Full-page Drop Overlay */}
         {isDraggingFile && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-sr-surface/75 p-6 backdrop-blur-xl">
-            <div className="flex max-w-md flex-col items-center gap-3 rounded-[28px] border-2 border-dashed border-sr-accent bg-sr-surface-2 px-10 py-12 text-center shadow-2xl">
-              <Upload className="h-8 w-8 text-sr-accent" />
-              <p className="text-lg font-semibold text-sr-ink">Drop sheet music to open</p>
-              <p className="text-xs text-sr-ink-2">
+          <div className="bg-sr-surface/75 fixed inset-0 z-50 flex items-center justify-center p-6 backdrop-blur-xl">
+            <div className="border-sr-accent bg-sr-surface-2 flex max-w-md flex-col items-center gap-3 rounded-[28px] border-2 border-dashed px-10 py-12 text-center shadow-2xl">
+              <Upload className="text-sr-accent h-8 w-8" />
+              <p className="text-sr-ink text-lg font-semibold">Drop sheet music to open</p>
+              <p className="text-sr-ink-2 text-xs">
                 Supports MIDI, MusicXML, MXL, ABC, and LilyPond files.
               </p>
             </div>
@@ -179,10 +181,10 @@ export default function HomePage() {
         <main className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-6 pt-14 pb-20">
           {/* Calm, Welcoming Hero */}
           <section className="lm-fade-up mx-auto flex max-w-2xl flex-col items-center text-center">
-            <h1 className="text-4xl font-semibold tracking-[-0.035em] text-sr-ink sm:text-5xl">
+            <h1 className="text-sr-ink text-4xl font-semibold tracking-[-0.035em] sm:text-5xl">
               Sit down and play.
             </h1>
-            <p className="mt-3.5 max-w-lg text-[16px] leading-relaxed text-sr-ink-2">
+            <p className="text-sr-ink-2 mt-3.5 max-w-lg text-[16px] leading-relaxed">
               Engraved sheet music, expressive free play, and focused rhythm &amp; reading games.
               Built to feel effortless from the first note.
             </p>
@@ -190,7 +192,7 @@ export default function HomePage() {
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/songs"
-                className="lm-pill-cta inline-flex items-center gap-1.5 rounded-full bg-sr-ink px-5 py-2.5 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90 active:scale-95"
+                className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold shadow-sm transition hover:opacity-90 active:scale-95"
               >
                 <span>Open Library</span>
                 <span className="lm-pill-arrow" aria-hidden="true">
@@ -201,9 +203,9 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setImportChooserOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2/85 px-4 py-2.5 text-xs font-medium text-sr-ink backdrop-blur-md transition hover:border-sr-line-2 hover:bg-sr-surface-3 active:scale-95"
+                className="border-sr-line bg-sr-surface-2/85 text-sr-ink hover:border-sr-line-2 hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-medium backdrop-blur-md transition active:scale-95"
               >
-                <Upload className="h-3.5 w-3.5 text-sr-ink-2" />
+                <Upload className="text-sr-ink-2 h-3.5 w-3.5" />
                 <span>Import files</span>
               </button>
             </div>
@@ -215,25 +217,25 @@ export default function HomePage() {
             <Link
               to="/songs"
               onPointerMove={updateCardSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-6 text-sr-ink"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/90 text-sr-ink relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border p-6"
               style={{ animationDelay: '60ms' }}
             >
               <div className="flex items-start justify-between">
                 <div className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[#30b0c7] text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
                   <Library className="h-5 w-5" strokeWidth={2.1} />
                 </div>
-                <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                   {songs.length} pieces
                 </span>
               </div>
-              <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.025em] text-sr-ink">
+              <h2 className="text-sr-ink mt-5 text-[22px] font-semibold tracking-[-0.025em]">
                 Library
               </h2>
-              <p className="mt-1.5 text-[13.5px] leading-relaxed text-sr-ink-2">
+              <p className="text-sr-ink-2 mt-1.5 text-[13.5px] leading-relaxed">
                 Classical repertoire and your imported MIDI, MusicXML, ABC, and LilyPond scores.
               </p>
               <div className="mt-4">
-                <span className="inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface">
+                <span className="bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold">
                   <span>Browse</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
@@ -246,7 +248,7 @@ export default function HomePage() {
             {/* Free Play Card (Multi-Key Interactive Keyboard) */}
             <div
               onPointerMove={updateCardSpotlight}
-              className="lm-fade-up lm-card lm-spotlight-card group relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-6 text-sr-ink"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/90 text-sr-ink relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border p-6"
               style={{ animationDelay: '120ms' }}
             >
               <div className="flex items-start justify-between">
@@ -257,17 +259,17 @@ export default function HomePage() {
                 >
                   <Keyboard className="h-5 w-5" strokeWidth={2.1} />
                 </Link>
-                <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2 transition-colors">
+                <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors">
                   {keyMidis.length > 0
                     ? keyMidis.slice(0, 4).map(formatPitch).join(' · ')
                     : '128 sounds'}
                 </span>
               </div>
               <Link to="/freeplay" className="mt-5 block">
-                <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-sr-ink">
+                <h2 className="text-sr-ink text-[22px] font-semibold tracking-[-0.025em]">
                   Free Play
                 </h2>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-sr-ink-2">
+                <p className="text-sr-ink-2 mt-1.5 text-[13.5px] leading-relaxed">
                   Open canvas with live sustain pedal, metronome, 128 instruments, and MIDI
                   recording.
                 </p>
@@ -275,14 +277,14 @@ export default function HomePage() {
               <div className="mt-4 flex items-center justify-between gap-2">
                 <Link
                   to="/freeplay"
-                  className="lm-pill-cta inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface"
+                  className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <span>Play freely</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
                     →
                   </span>
                 </Link>
-                <span className="font-mono text-[10px] text-sr-ink-3">Keys A-K</span>
+                <span className="text-sr-ink-3 font-mono text-[10px]">Keys A-K</span>
               </div>
               <MiniPlayableKeys onActiveNotesChange={setKeyMidis} />
             </div>
@@ -292,7 +294,7 @@ export default function HomePage() {
               onPointerMove={updateCardSpotlight}
               onMouseEnter={() => setGamesHovered(true)}
               onMouseLeave={() => setGamesHovered(false)}
-              className="lm-fade-up lm-card lm-spotlight-card group relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-6 text-sr-ink"
+              className="lm-fade-up lm-card lm-spotlight-card group border-sr-line bg-sr-surface-2/90 text-sr-ink relative flex min-h-[385px] flex-col overflow-hidden rounded-[28px] border p-6"
               style={{ animationDelay: '180ms' }}
             >
               <div className="flex items-start justify-between">
@@ -303,22 +305,20 @@ export default function HomePage() {
                 >
                   <Gamepad2 className="h-5 w-5" strokeWidth={2.1} />
                 </Link>
-                <span className="rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[11px] text-sr-ink-2">
+                <span className="border-sr-line bg-sr-surface text-sr-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-[11px]">
                   8 modes
                 </span>
               </div>
               <Link to="/games" className="mt-5 block">
-                <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-sr-ink">
-                  Games
-                </h2>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-sr-ink-2">
+                <h2 className="text-sr-ink text-[22px] font-semibold tracking-[-0.025em]">Games</h2>
+                <p className="text-sr-ink-2 mt-1.5 text-[13.5px] leading-relaxed">
                   Daily sight-reading, speed drills, scale sprints, and rhythm training.
                 </p>
               </Link>
               <div className="mt-4">
                 <Link
                   to="/games"
-                  className="lm-pill-cta inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface"
+                  className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <span>Explore games</span>
                   <span className="lm-pill-arrow" aria-hidden="true">
@@ -328,38 +328,38 @@ export default function HomePage() {
               </div>
 
               {/* Interactive iOS Quick-Launch List */}
-              <div className="mt-auto flex flex-col divide-y divide-sr-line overflow-hidden rounded-2xl border border-sr-line bg-sr-surface">
+              <div className="divide-sr-line border-sr-line bg-sr-surface mt-auto flex flex-col divide-y overflow-hidden rounded-2xl border">
                 <Link
                   to="/daily"
-                  className="flex items-center justify-between px-3.5 py-2.5 text-xs transition hover:bg-sr-surface-2"
+                  className="hover:bg-sr-surface-2 flex items-center justify-between px-3.5 py-2.5 text-xs transition"
                 >
-                  <span className="flex items-center gap-2 font-medium text-sr-ink">
+                  <span className="text-sr-ink flex items-center gap-2 font-medium">
                     <Calendar className="h-3.5 w-3.5 text-[#34c759]" />
                     Daily Étude
                   </span>
-                  <span className="text-[11px] text-sr-ink-2">Play →</span>
+                  <span className="text-sr-ink-2 text-[11px]">Play →</span>
                 </Link>
                 <Link
                   to="/tempo-climb"
-                  className="flex items-center justify-between px-3.5 py-2.5 text-xs transition hover:bg-sr-surface-2"
+                  className="hover:bg-sr-surface-2 flex items-center justify-between px-3.5 py-2.5 text-xs transition"
                 >
-                  <span className="flex items-center gap-2 font-medium text-sr-ink">
+                  <span className="text-sr-ink flex items-center gap-2 font-medium">
                     <Gauge className="h-3.5 w-3.5 text-[#ff2d55]" />
                     Tempo Climb
                   </span>
-                  <span className="font-mono text-[11px] text-sr-ink-2 transition-all">
+                  <span className="text-sr-ink-2 font-mono text-[11px] transition-all">
                     {demoBpm} BPM
                   </span>
                 </Link>
                 <Link
                   to="/scale-sprint"
-                  className="flex items-center justify-between px-3.5 py-2.5 text-xs transition hover:bg-sr-surface-2"
+                  className="hover:bg-sr-surface-2 flex items-center justify-between px-3.5 py-2.5 text-xs transition"
                 >
-                  <span className="flex items-center gap-2 font-medium text-sr-ink">
+                  <span className="text-sr-ink flex items-center gap-2 font-medium">
                     <Timer className="h-3.5 w-3.5 text-[#ff9500]" />
                     Scale Sprint
                   </span>
-                  <span className="text-[11px] text-sr-ink-2">60s →</span>
+                  <span className="text-sr-ink-2 text-[11px]">60s →</span>
                 </Link>
               </div>
             </div>

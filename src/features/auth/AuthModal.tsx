@@ -1,8 +1,8 @@
 import { X as XMark } from '@/icons'
 import { useAtom } from 'jotai'
 import { Loader2 } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
-import { Button, Dialog, Modal as RACModal, ModalOverlay } from 'react-aria-components'
+import { useState, type FormEvent } from 'react'
+import { Button, Dialog, ModalOverlay, Modal as RACModal } from 'react-aria-components'
 import { authModalOpenAtom, signInWithEmail, signInWithGoogle, signUpWithEmail } from './context'
 import { isSupabaseConfigured } from './supabase'
 
@@ -87,31 +87,31 @@ export function AuthModal() {
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
     >
-      <RACModal className="w-full max-w-[380px] rounded-2xl border border-sr-line bg-sr-surface text-sr-ink shadow-2xl outline-none">
+      <RACModal className="border-sr-line bg-sr-surface text-sr-ink w-full max-w-[380px] rounded-2xl border shadow-2xl outline-none">
         <Dialog aria-label="Sign in to Leitmotif" className="relative p-6 outline-none">
           <Button
             onPress={close}
             aria-label="Close"
-            className="absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+            className="text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition"
           >
             <XMark height={18} width={18} />
           </Button>
 
-          <h2 className="font-serif text-xl font-bold tracking-[-0.02em] text-sr-ink">
+          <h2 className="text-sr-ink font-serif text-xl font-bold tracking-[-0.02em]">
             {mode === 'signin' ? 'Sign in to Leitmotif' : 'Create your account'}
           </h2>
-          <p className="mt-1 text-xs text-sr-ink-2">
+          <p className="text-sr-ink-2 mt-1 text-xs">
             Sync your settings and bar mastery across devices.
           </p>
 
           {!isSupabaseConfigured ? (
-            <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-sr-ink">
+            <div className="text-sr-ink mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed">
               Supabase is not configured yet. Add{' '}
-              <code className="rounded bg-sr-surface-2 px-1 py-0.5 font-mono text-[11px]">
+              <code className="bg-sr-surface-2 rounded px-1 py-0.5 font-mono text-[11px]">
                 VITE_SUPABASE_URL
               </code>{' '}
               and{' '}
-              <code className="rounded bg-sr-surface-2 px-1 py-0.5 font-mono text-[11px]">
+              <code className="bg-sr-surface-2 rounded px-1 py-0.5 font-mono text-[11px]">
                 VITE_SUPABASE_PUBLISHABLE_KEY
               </code>{' '}
               to <code className="font-mono text-[11px]">.env.local</code> and restart the dev
@@ -119,7 +119,7 @@ export function AuthModal() {
             </div>
           ) : (
             <>
-              <div className="mt-5 grid grid-cols-2 rounded-xl border border-sr-line bg-sr-surface-2 p-1 text-xs font-medium">
+              <div className="border-sr-line bg-sr-surface-2 mt-5 grid grid-cols-2 rounded-xl border p-1 text-xs font-medium">
                 <button
                   type="button"
                   onClick={() => switchMode('signin')}
@@ -148,21 +148,24 @@ export function AuthModal() {
                 type="button"
                 disabled={busy}
                 onClick={handleGoogle}
-                className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-sr-line bg-sr-surface-2 px-4 py-2.5 text-sm font-medium text-sr-ink transition hover:border-sr-ink/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-sr-line bg-sr-surface-2 text-sr-ink hover:border-sr-ink/30 mt-4 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <GoogleIcon />
                 <span>Continue with Google</span>
               </button>
 
-              <div className="my-4 flex items-center gap-3 text-[11px] text-sr-ink-2">
-                <span className="h-px flex-1 bg-sr-line" />
+              <div className="text-sr-ink-2 my-4 flex items-center gap-3 text-[11px]">
+                <span className="bg-sr-line h-px flex-1" />
                 <span>or with email</span>
-                <span className="h-px flex-1 bg-sr-line" />
+                <span className="bg-sr-line h-px flex-1" />
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-sr-ink-2" htmlFor="auth-email">
+                  <label
+                    className="text-sr-ink-2 mb-1 block text-xs font-medium"
+                    htmlFor="auth-email"
+                  >
                     Email
                   </label>
                   <input
@@ -173,12 +176,15 @@ export function AuthModal() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-sr-line bg-sr-surface-2 px-3 py-2 text-sm text-sr-ink placeholder:text-sr-ink-2/60 focus:border-sr-ink/50 focus:outline-none"
+                    className="border-sr-line bg-sr-surface-2 text-sr-ink placeholder:text-sr-ink-2/60 focus:border-sr-ink/50 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-sr-ink-2" htmlFor="auth-password">
+                  <label
+                    className="text-sr-ink-2 mb-1 block text-xs font-medium"
+                    htmlFor="auth-password"
+                  >
                     Password
                   </label>
                   <input
@@ -190,7 +196,7 @@ export function AuthModal() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'signup' ? 'At least 6 characters' : '••••••••'}
-                    className="w-full rounded-xl border border-sr-line bg-sr-surface-2 px-3 py-2 text-sm text-sr-ink placeholder:text-sr-ink-2/60 focus:border-sr-ink/50 focus:outline-none"
+                    className="border-sr-line bg-sr-surface-2 text-sr-ink placeholder:text-sr-ink-2/60 focus:border-sr-ink/50 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none"
                   />
                 </div>
 
@@ -209,7 +215,7 @@ export function AuthModal() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sr-ink px-4 py-2.5 text-sm font-semibold text-sr-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="bg-sr-ink text-sr-surface mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {busy && <Loader2 size={15} className="animate-spin" />}
                   <span>{mode === 'signin' ? 'Sign in' : 'Create account'}</span>

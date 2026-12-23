@@ -1,4 +1,12 @@
-import type { Bpm, DynamicMarking, Song, SongMeasure, SongNote, SustainEvent, Tracks } from '@/types'
+import type {
+  Bpm,
+  DynamicMarking,
+  Song,
+  SongMeasure,
+  SongNote,
+  SustainEvent,
+  Tracks,
+} from '@/types'
 import { getKeySignatureFromMidi, KEY_SIGNATURE } from '../theory/key-signature'
 
 const STEP_TO_SEMITONE: Record<string, number> = {
@@ -106,10 +114,7 @@ export async function extractMxlToXmlString(bytes: Uint8Array): Promise<string> 
 
   // Fallback: first .musicxml or .xml file outside META-INF
   for (const [name, data] of files.entries()) {
-    if (
-      !name.startsWith('META-INF/') &&
-      (name.endsWith('.musicxml') || name.endsWith('.xml'))
-    ) {
+    if (!name.startsWith('META-INF/') && (name.endsWith('.musicxml') || name.endsWith('.xml'))) {
       return decoder.decode(data)
     }
   }
@@ -386,7 +391,10 @@ export default function parseMusicXml(txt: string): Song {
           const step = getDirectChildText(pitchEl, 'step') ?? 'C'
           const octave = Number(getDirectChildText(pitchEl, 'octave') ?? 4)
           const alter = Number(getDirectChildText(pitchEl, 'alter') ?? 0)
-          const midiNote = Math.max(0, Math.min(127, pitchToMidi(step, octave, alter) + partTransposeSemis))
+          const midiNote = Math.max(
+            0,
+            Math.min(127, pitchToMidi(step, octave, alter) + partTransposeSemis),
+          )
 
           const staffNum = Number(getDirectChildText(child, 'staff') ?? 1)
           const trackId = nextTrackOffset + Math.max(0, Math.min(stavesCount - 1, staffNum - 1))

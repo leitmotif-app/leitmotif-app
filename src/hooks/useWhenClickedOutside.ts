@@ -1,5 +1,5 @@
-import { useInteractOutside } from 'react-aria'
 import { RefObject } from 'react'
+import { useInteractOutside } from 'react-aria'
 
 export default function useWhenClickedOutside(
   handleMouseEvent: (e: MouseEvent) => void,

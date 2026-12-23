@@ -26,7 +26,7 @@ type SongDetailsPaneProps = {
 export default function SongDetailsPane({ songMeta }: SongDetailsPaneProps) {
   if (!songMeta) {
     return (
-      <div className="flex h-full flex-col items-center justify-center rounded-lg border border-sr-line bg-sr-surface p-6 text-center text-sm text-sr-ink-2">
+      <div className="border-sr-line bg-sr-surface text-sr-ink-2 flex h-full flex-col items-center justify-center rounded-lg border p-6 text-center text-sm">
         Select a song from the library to preview it and view Bar Mastery progress.
       </div>
     )
@@ -100,7 +100,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto rounded-lg border border-sr-line bg-sr-surface p-4 text-sr-ink">
+    <div className="border-sr-line bg-sr-surface text-sr-ink flex h-full flex-col overflow-y-auto rounded-lg border p-4">
       {/* Header */}
       <div className="mb-3 flex flex-col gap-1 pr-9">
         {isRenamingTitle ? (
@@ -117,12 +117,12 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
               onChange={(e) => setDraftTitle(e.target.value)}
               autoFocus
               aria-label="Song title"
-              className="min-w-0 flex-1 rounded-lg border border-sr-line bg-sr-surface-2 px-2.5 py-1 text-sm font-semibold text-sr-ink outline-none focus:border-sr-accent"
+              className="border-sr-line bg-sr-surface-2 text-sr-ink focus:border-sr-accent min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-sm font-semibold outline-none"
             />
             <button
               type="submit"
               aria-label="Save name"
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-sr-ink text-sr-surface"
+              className="bg-sr-ink text-sr-surface flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md"
             >
               <Check className="h-3.5 w-3.5" />
             </button>
@@ -133,14 +133,14 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
                 setIsRenamingTitle(false)
                 setDraftTitle(songMeta.title)
               }}
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-sr-line bg-sr-surface-2 text-sr-ink-2"
+              className="border-sr-line bg-sr-surface-2 text-sr-ink-2 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </form>
         ) : (
           <div className="flex items-center gap-1.5">
-            <h3 className="truncate text-base font-semibold text-sr-ink" title={songMeta.title}>
+            <h3 className="text-sr-ink truncate text-base font-semibold" title={songMeta.title}>
               {songMeta.title}
             </h3>
             {canRename && (
@@ -152,17 +152,23 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
                   setDraftTitle(songMeta.title)
                   setIsRenamingTitle(true)
                 }}
-                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-sr-ink-3 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+                className="text-sr-ink-3 hover:bg-sr-surface-2 hover:text-sr-ink flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition"
               >
                 <Pencil className="h-3 w-3" />
               </button>
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sr-ink-2">
-          <span>Key: <strong className="font-medium text-sr-ink">{keySig}</strong></span>
-          <span>Time: <strong className="font-medium text-sr-ink">{timeSig}</strong></span>
-          <span>Tempo: <strong className="font-medium text-sr-ink">{bpm}</strong></span>
+        <div className="text-sr-ink-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span>
+            Key: <strong className="text-sr-ink font-medium">{keySig}</strong>
+          </span>
+          <span>
+            Time: <strong className="text-sr-ink font-medium">{timeSig}</strong>
+          </span>
+          <span>
+            Tempo: <strong className="text-sr-ink font-medium">{bpm}</strong>
+          </span>
           {song && (
             <span>
               {trackCount} {trackCount === 1 ? 'track' : 'tracks'} · {noteCount} notes
@@ -173,7 +179,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
       </div>
 
       {/* Preview Mode Switcher */}
-      <div className="mb-2 grid grid-cols-3 rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[11px] font-semibold">
+      <div className="border-sr-line bg-sr-surface-2 mb-2 grid grid-cols-3 rounded-md border p-0.5 text-[11px] font-semibold">
         {(
           [
             { id: 'score', label: 'Score' },
@@ -198,7 +204,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
       </div>
 
       {/* Interactive Mini Preview */}
-      <div className="relative mb-3 h-56 w-full overflow-hidden rounded-md border border-sr-line bg-paper">
+      <div className="border-sr-line bg-paper relative mb-3 h-56 w-full overflow-hidden rounded-md border">
         <SongPreview
           songId={songMeta.id}
           source={songMeta.source}
@@ -212,7 +218,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
         <button
           type="button"
           onClick={() => openPlayer(false)}
-          className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-sr-ink px-3 py-2 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+          className="bg-sr-ink text-sr-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition hover:opacity-90"
         >
           <Play className="h-3.5 w-3.5" />
           Play
@@ -220,7 +226,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
         <button
           type="button"
           onClick={() => openPlayer(true)}
-          className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-sr-accent bg-sr-accent/10 px-3 py-2 text-xs font-semibold text-sr-accent transition hover:bg-sr-accent/20"
+          className="border-sr-accent bg-sr-accent/10 text-sr-accent hover:bg-sr-accent/20 flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition"
         >
           <Target className="h-3.5 w-3.5" />
           Practice
@@ -229,7 +235,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
 
       {/* Playlists Assignment */}
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium text-sr-ink-3">Playlists:</span>
+        <span className="text-sr-ink-3 text-[11px] font-medium">Playlists:</span>
         {playlists.map((pl) => {
           const active = pl.songIds.includes(songMeta.id)
           return (
@@ -263,11 +269,11 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
               onChange={(e) => setNewPlaylistName(e.target.value)}
               placeholder="Name..."
               autoFocus
-              className="w-24 rounded-full border border-sr-line bg-sr-surface-2 px-2.5 py-0.5 text-[11px] text-sr-ink outline-none focus:border-sr-accent"
+              className="border-sr-line bg-sr-surface-2 text-sr-ink focus:border-sr-accent w-24 rounded-full border px-2.5 py-0.5 text-[11px] outline-none"
             />
             <button
               type="submit"
-              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+              className="bg-sr-ink text-sr-surface flex h-5 w-5 cursor-pointer items-center justify-center rounded-full"
             >
               <Check className="h-2.5 w-2.5" />
             </button>
@@ -277,7 +283,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
                 setIsAddingPlaylist(false)
                 setNewPlaylistName('')
               }}
-              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface-2 text-sr-ink-2"
+              className="border-sr-line bg-sr-surface-2 text-sr-ink-2 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border"
             >
               <X className="h-2.5 w-2.5" />
             </button>
@@ -286,7 +292,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
           <button
             type="button"
             onClick={() => setIsAddingPlaylist(true)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-sr-line-2 px-2 py-0.5 text-[11px] text-sr-ink-2 transition hover:border-sr-ink hover:text-sr-ink"
+            className="border-sr-line-2 text-sr-ink-2 hover:border-sr-ink hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-[11px] transition"
           >
             <Plus className="h-2.5 w-2.5" />
             <span>New</span>
@@ -295,15 +301,15 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
       </div>
 
       {/* Bar Mastery Progress Section */}
-      <div className="space-y-2.5 border-t border-sr-line pt-3">
+      <div className="border-sr-line space-y-2.5 border-t pt-3">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs font-semibold text-sr-ink">Progress</div>
-            <div className="text-[11px] text-sr-ink-2">
+            <div className="text-sr-ink text-xs font-semibold">Progress</div>
+            <div className="text-sr-ink-2 text-[11px]">
               {summary.percent}% mastered ({summary.masteredCount} / {summary.totalBars} bars)
             </div>
           </div>
-          <div className="flex rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[10px] font-semibold uppercase">
+          <div className="border-sr-line bg-sr-surface-2 flex rounded-md border p-0.5 text-[10px] font-semibold uppercase">
             {(['both', 'left', 'right'] as const).map((h) => (
               <button
                 key={h}
@@ -358,7 +364,7 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
             <button
               type="button"
               onClick={() => setShowBarTable((prev) => !prev)}
-              className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-sr-ink-2 transition hover:text-sr-ink"
+              className="text-sr-ink-2 hover:text-sr-ink flex cursor-pointer items-center gap-1 text-[11px] font-medium transition"
             >
               <ChevronDown
                 className={clsx('h-3.5 w-3.5 transition-transform', showBarTable && 'rotate-180')}
@@ -366,9 +372,9 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
               {showBarTable ? 'Hide bar accuracy table' : 'Expand bar accuracy table'}
             </button>
             {showBarTable && (
-              <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-sr-line">
+              <div className="border-sr-line mt-2 max-h-48 overflow-y-auto rounded-md border">
                 <table className="w-full text-left font-mono text-[11px]">
-                  <thead className="sticky top-0 border-b border-sr-line bg-sr-surface-2 text-sr-ink-2">
+                  <thead className="border-sr-line bg-sr-surface-2 text-sr-ink-2 sticky top-0 border-b">
                     <tr>
                       <th className="px-2 py-1 font-semibold">Bar</th>
                       <th className="px-2 py-1 font-semibold">Both</th>
@@ -376,14 +382,14 @@ function SongDetailsPaneContent({ songMeta }: { songMeta: SongMetadata }) {
                       <th className="px-2 py-1 font-semibold">Right</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-sr-line">
+                  <tbody className="divide-sr-line divide-y">
                     {barNumbers.map((barNum) => {
                       const rec = songMastery?.bars[barNum]
                       const fmt = (h: PracticeHand) =>
                         rec?.[h] ? `${rec[h]!.bestAccuracy}% @ ${rec[h]!.bestTempo}%` : '-'
                       return (
                         <tr key={barNum} className="text-sr-ink">
-                          <td className="px-2 py-1 text-sr-ink-2">{barNum}</td>
+                          <td className="text-sr-ink-2 px-2 py-1">{barNum}</td>
                           <td className="px-2 py-1">{fmt('both')}</td>
                           <td className="px-2 py-1">{fmt('left')}</td>
                           <td className="px-2 py-1">{fmt('right')}</td>

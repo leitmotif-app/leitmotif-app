@@ -1,4 +1,9 @@
-import type { BarHandStats, BarMasteryRecord, PracticeHand, SongMasteryData } from '@/features/persist/mastery'
+import type {
+  BarHandStats,
+  BarMasteryRecord,
+  PracticeHand,
+  SongMasteryData,
+} from '@/features/persist/mastery'
 import type { SongConfig } from '@/types'
 import type { CloudSyncPayload, GlobalPrefs } from './types'
 

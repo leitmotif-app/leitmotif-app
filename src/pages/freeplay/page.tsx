@@ -202,7 +202,7 @@ export default function FreePlay() {
           onChange={(name) => setInstrumentName(name)}
         />
         {emptyNotice && (
-          <div className="pointer-events-none fixed top-16 left-1/2 z-40 -translate-x-1/2 rounded-full border border-sr-line bg-sr-surface-2 px-4 py-1.5 text-xs font-medium text-sr-ink shadow-lg backdrop-blur-md">
+          <div className="border-sr-line bg-sr-surface-2 text-sr-ink pointer-events-none fixed top-16 left-1/2 z-40 -translate-x-1/2 rounded-full border px-4 py-1.5 text-xs font-medium shadow-lg backdrop-blur-md">
             No notes recorded yet. Play some keys before stopping.
           </div>
         )}
@@ -231,14 +231,14 @@ export default function FreePlay() {
 
           {/* Focused Free Play Settings Drawer (only settings that actually apply to live play) */}
           {isSettingsOpen && (
-            <div className="fixed top-14 right-0 bottom-0 z-30 flex w-[min(300px,90vw)] flex-col overflow-y-auto border-l border-sr-line bg-sr-surface/95 shadow-2xl backdrop-blur-xl">
-              <div className="flex items-center justify-between border-b border-sr-line px-4 py-3">
-                <span className="text-sm font-semibold tracking-tight text-sr-ink">Settings</span>
+            <div className="border-sr-line bg-sr-surface/95 fixed top-14 right-0 bottom-0 z-30 flex w-[min(300px,90vw)] flex-col overflow-y-auto border-l shadow-2xl backdrop-blur-xl">
+              <div className="border-sr-line flex items-center justify-between border-b px-4 py-3">
+                <span className="text-sr-ink text-sm font-semibold tracking-tight">Settings</span>
                 <button
                   type="button"
                   aria-label="Close settings"
                   onClick={() => setSettingsOpen(false)}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+                  className="text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -247,13 +247,13 @@ export default function FreePlay() {
               <div className="flex flex-1 flex-col gap-5 px-4 py-4">
                 {/* Piano style */}
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-sr-ink-2">Piano style</span>
+                  <span className="text-sr-ink-2 text-xs font-medium">Piano style</span>
                   <select
                     value={pianoRollOptions.pianoStyle}
                     onChange={(e) =>
                       updatePianoRollOptions({ pianoStyle: e.target.value as PianoStyle })
                     }
-                    className="h-9 rounded-xl border border-sr-line bg-sr-surface-2 px-3 text-xs text-sr-ink outline-none focus:border-sr-ink/40"
+                    className="border-sr-line bg-sr-surface-2 text-sr-ink focus:border-sr-ink/40 h-9 rounded-xl border px-3 text-xs outline-none"
                   >
                     {PIANO_STYLE_ITEMS.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -265,7 +265,7 @@ export default function FreePlay() {
 
                 {/* Note colors */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-sr-ink-2" htmlFor="fp-palette">
+                  <label className="text-sr-ink-2 text-xs font-medium" htmlFor="fp-palette">
                     Note colors
                   </label>
                   <select
@@ -274,7 +274,7 @@ export default function FreePlay() {
                     onChange={(e) =>
                       updatePianoRollOptions({ colorPreset: e.target.value as PianoRollPaletteId })
                     }
-                    className="h-9 rounded-xl border border-sr-line bg-sr-surface-2 px-3 text-xs text-sr-ink outline-none focus:border-sr-ink/40"
+                    className="border-sr-line bg-sr-surface-2 text-sr-ink focus:border-sr-ink/40 h-9 rounded-xl border px-3 text-xs outline-none"
                   >
                     {PIANO_PALETTE_ITEMS.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -285,7 +285,7 @@ export default function FreePlay() {
 
                   {pianoRollOptions.colorPreset === 'custom' && (
                     <div className="mt-1 grid grid-cols-2 gap-2">
-                      <label className="flex items-center justify-between rounded-xl border border-sr-line bg-sr-surface-2 px-2.5 py-1.5 text-[11px] text-sr-ink-2">
+                      <label className="border-sr-line bg-sr-surface-2 text-sr-ink-2 flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-[11px]">
                         <span>Left</span>
                         <input
                           type="color"
@@ -303,7 +303,7 @@ export default function FreePlay() {
                           className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
                         />
                       </label>
-                      <label className="flex items-center justify-between rounded-xl border border-sr-line bg-sr-surface-2 px-2.5 py-1.5 text-[11px] text-sr-ink-2">
+                      <label className="border-sr-line bg-sr-surface-2 text-sr-ink-2 flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-[11px]">
                         <span>Right</span>
                         <input
                           type="color"
@@ -327,7 +327,7 @@ export default function FreePlay() {
 
                 {/* Note labels */}
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-sr-ink-2">Note labels</span>
+                  <span className="text-sr-ink-2 text-xs font-medium">Note labels</span>
                   <select
                     value={activeConfig.noteLabels}
                     onChange={(e) =>
@@ -336,7 +336,7 @@ export default function FreePlay() {
                         noteLabels: e.target.value as NOTE_LABELS,
                       })
                     }
-                    className="h-9 rounded-xl border border-sr-line bg-sr-surface-2 px-3 text-xs text-sr-ink outline-none focus:border-sr-ink/40"
+                    className="border-sr-line bg-sr-surface-2 text-sr-ink focus:border-sr-ink/40 h-9 rounded-xl border px-3 text-xs outline-none"
                   >
                     <option value="none">None</option>
                     <option value="alphabetical">Alphabet (C, D, E)</option>
@@ -345,10 +345,10 @@ export default function FreePlay() {
                 </label>
 
                 {/* Output volume */}
-                <div className="mt-auto space-y-2 border-t border-sr-line pt-4">
+                <div className="border-sr-line mt-auto space-y-2 border-t pt-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-sr-ink-2">Output volume</span>
-                    <span className="font-mono text-[11px] font-medium text-sr-ink tabular-nums">
+                    <span className="text-sr-ink-2 text-xs font-medium">Output volume</span>
+                    <span className="text-sr-ink font-mono text-[11px] font-medium tabular-nums">
                       {Math.round(volume * 100)}%
                     </span>
                   </div>
@@ -364,7 +364,7 @@ export default function FreePlay() {
                           setVolume(0)
                         }
                       }}
-                      className="flex cursor-pointer items-center justify-center text-sr-ink-2 transition hover:text-sr-ink"
+                      className="text-sr-ink-2 hover:text-sr-ink flex cursor-pointer items-center justify-center transition"
                     >
                       {volume === 0 ? (
                         <VolumeX className="h-4 w-4" />

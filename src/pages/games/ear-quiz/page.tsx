@@ -113,7 +113,7 @@ export default function EarQuizPage() {
   return (
     <>
       <title>Ear Quiz | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -122,19 +122,19 @@ export default function EarQuizPage() {
             subtitle="Listen carefully and identify the interval or chord quality by ear."
             badges={
               <>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-emerald-600 dark:text-emerald-400">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-emerald-600 dark:text-emerald-400">
                   Score: {score}
                 </span>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-sr-ink">
+                <span className="border-sr-line bg-sr-surface-2 text-sr-ink rounded-full border px-3 py-1">
                   Streak: {streak}
                 </span>
               </>
             }
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-sr-line bg-sr-surface-2/90 p-4">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-wrap items-center justify-between gap-4 rounded-[22px] border p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex rounded-full border border-sr-line bg-sr-surface p-0.5">
+              <div className="border-sr-line bg-sr-surface inline-flex rounded-full border p-0.5">
                 {(['intervals', 'chords'] as const).map((m) => (
                   <button
                     key={m}
@@ -154,7 +154,7 @@ export default function EarQuizPage() {
                 ))}
               </div>
 
-              <div className="inline-flex rounded-full border border-sr-line bg-sr-surface p-0.5">
+              <div className="border-sr-line bg-sr-surface inline-flex rounded-full border p-0.5">
                 {(['broken', 'harmonic'] as const).map((st) => (
                   <button
                     key={st}
@@ -176,7 +176,7 @@ export default function EarQuizPage() {
               <button
                 type="button"
                 onClick={() => playQuestion(question)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+                className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90"
               >
                 <Volume2 className="h-3.5 w-3.5" />
                 Replay
@@ -184,7 +184,7 @@ export default function EarQuizPage() {
               <button
                 type="button"
                 onClick={() => loadNext()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-3.5 py-1.5 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 New
@@ -192,8 +192,8 @@ export default function EarQuizPage() {
             </div>
           </div>
 
-          <div className="rounded-[26px] border border-sr-line bg-sr-surface-2/90 p-6">
-            <p className="mb-4 text-xs text-sr-ink-2">
+          <div className="border-sr-line bg-sr-surface-2/90 rounded-[26px] border p-6">
+            <p className="text-sr-ink-2 mb-4 text-xs">
               {picked === null
                 ? `What ${mode === 'intervals' ? 'interval' : 'chord quality'} did you hear?`
                 : picked === question.answer

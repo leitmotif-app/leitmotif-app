@@ -235,11 +235,7 @@ export function spellMidiNote(midiNote: number, keySignature: KEY_SIGNATURE): Pi
   }
 }
 
-export function getStaffRow(
-  step: ScoreNoteHead['step'],
-  octave: number,
-  clef: Clef,
-): number {
+export function getStaffRow(step: ScoreNoteHead['step'], octave: number, clef: Clef): number {
   const diatonicRow = octave * 7 + STEP_INDEX[step]
   const topRow = clef === 'treble' ? TREBLE_TOP_ROW : BASS_TOP_ROW
   return topRow - diatonicRow
@@ -259,10 +255,7 @@ type NoteSegment = {
   finger?: 1 | 2 | 3 | 4 | 5
 }
 
-function getTimeSignatureAt(
-  song: Song,
-  time: number,
-): { numerator: number; denominator: number } {
+function getTimeSignatureAt(song: Song, time: number): { numerator: number; denominator: number } {
   const list = song.timeSignatures
   if (list && list.length > 0) {
     let active = list[0]
@@ -418,7 +411,8 @@ function normalizeRolledSegments(segments: NoteSegment[]): {
   }
 
   const sorted = [...segments].sort(
-    (a, b) => a.noteStartTime - b.noteStartTime || a.startSlot - b.startSlot || a.midiNote - b.midiNote,
+    (a, b) =>
+      a.noteStartTime - b.noteStartTime || a.startSlot - b.startSlot || a.midiNote - b.midiNote,
   )
   const normalized: NoteSegment[] = []
   const arpeggioSlots = new Set<number>()
@@ -468,7 +462,9 @@ function normalizeRolledSegments(segments: NoteSegment[]): {
     const totalSpan = seg.noteStartTime - anchor.noteStartTime
     const slotSpan = seg.startSlot - anchor.startSlot
     const anchorDur = anchor.noteEndTime - anchor.noteStartTime
-    const overlap = Math.min(seg.noteEndTime, anchor.noteEndTime) - Math.max(seg.noteStartTime, anchor.noteStartTime)
+    const overlap =
+      Math.min(seg.noteEndTime, anchor.noteEndTime) -
+      Math.max(seg.noteStartTime, anchor.noteStartTime)
     const overlapRatio = overlap / Math.max(0.01, Math.min(dur, anchorDur))
     const duplicatePitch = cluster.some((c) => c.midiNote === seg.midiNote)
 
@@ -551,7 +547,8 @@ function partitionMeasureVoices(
 
       if (group.length >= 2 && maxEnd - minEnd >= 4) {
         const longSegs = group.filter(
-          (g) => g.endSlot >= maxEnd - 2 && g.endSlot >= nextStart + 3 && g.endSlot - startSlot >= 7,
+          (g) =>
+            g.endSlot >= maxEnd - 2 && g.endSlot >= nextStart + 3 && g.endSlot - startSlot >= 7,
         )
         const shortSegs = group.filter((g) => !longSegs.includes(g))
         if (longSegs.length > 0 && shortSegs.length > 0) {
@@ -650,9 +647,7 @@ function buildStaffMeasure(
       if (seg.midiNote < minMidi) minMidi = seg.midiNote
       if (seg.midiNote > maxMidi) maxMidi = seg.midiNote
     }
-    ottavaAlta = prevOttavaAlta
-      ? maxMidi >= 86 && minMidi >= 74
-      : maxMidi >= 89 && minMidi >= 76
+    ottavaAlta = prevOttavaAlta ? maxMidi >= 86 && minMidi >= 74 : maxMidi >= 89 && minMidi >= 76
   }
 
   const { normalized, arpeggioSlots } = normalizeRolledSegments(segments)
@@ -693,7 +688,10 @@ function buildStaffMeasure(
     voiceSegs: NoteSegment[],
     voice: 1 | 2 | undefined,
     emitOuterRests: boolean,
-  ): { events: ScoreEvent[]; rawGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }> } => {
+  ): {
+    events: ScoreEvent[]
+    rawGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }>
+  } => {
     const byStartSlot = new Map<number, NoteSegment[]>()
     for (const seg of voiceSegs) {
       const existing = byStartSlot.get(seg.startSlot)
@@ -790,7 +788,8 @@ function buildStaffMeasure(
           dotted: part.dotted,
           notes: noteHeads,
           beamCount: getBeamCount(part.durationType),
-          arpeggiated: isFirstPart && arpeggioSlots.has(startSlot) && noteHeads.length >= 2 ? true : undefined,
+          arpeggiated:
+            isFirstPart && arpeggioSlots.has(startSlot) && noteHeads.length >= 2 ? true : undefined,
           voice,
         })
 
@@ -832,7 +831,8 @@ function buildStaffMeasure(
         const isSubEighth = ev.beamCount >= 2
 
         if (currentRefs.length > 0) {
-          const canJoinHalfBar = isFourFour && !isSubEighth && !currentHasSubEighth && halfBucket === currentHalfBucket
+          const canJoinHalfBar =
+            isFourFour && !isSubEighth && !currentHasSubEighth && halfBucket === currentHalfBucket
           const canJoinBeat = beatBucket === currentBeatBucket
           if (!canJoinBeat && !canJoinHalfBar) {
             flush()
@@ -965,14 +965,18 @@ export function buildScoreModel(
       const segEndSec = Math.min(mEnd, noteEnd)
       const startSlot = Math.min(
         totalSlots - 1,
-        Math.max(0, Math.round(((segStartSec - mStart) / Math.max(0.001, m.duration)) * totalSlots)),
+        Math.max(
+          0,
+          Math.round(((segStartSec - mStart) / Math.max(0.001, m.duration)) * totalSlots),
+        ),
       )
-      const rawEndSlot = Math.round(((segEndSec - mStart) / Math.max(0.001, m.duration)) * totalSlots)
+      const rawEndSlot = Math.round(
+        ((segEndSec - mStart) / Math.max(0.001, m.duration)) * totalSlots,
+      )
       const endSlot = Math.min(totalSlots, Math.max(startSlot + 1, rawEndSlot))
 
       const continuesNext =
-        mIdx + 1 < measures.length &&
-        noteEnd - mEnd > (m.duration / totalSlots) * 0.45
+        mIdx + 1 < measures.length && noteEnd - mEnd > (m.duration / totalSlots) * 0.45
 
       const segment: NoteSegment = {
         noteIndex: stableNoteIndex,
@@ -1022,9 +1026,7 @@ export function buildScoreModel(
     const ts = measureTimeSigs[idx]
     const prevTs = idx > 0 ? measureTimeSigs[idx - 1] : null
     const timeSignatureChanged =
-      idx === 0 ||
-      prevTs!.numerator !== ts.numerator ||
-      prevTs!.denominator !== ts.denominator
+      idx === 0 || prevTs!.numerator !== ts.numerator || prevTs!.denominator !== ts.denominator
     const totalSlots = measureTotalSlots[idx]
 
     let dynamic: DynamicMarking | undefined
@@ -1046,12 +1048,16 @@ export function buildScoreModel(
     }
 
     const upperClef =
-      idx === 0 ? currentUpperClef : chooseMeasureClef(trebleBuckets[idx], currentUpperClef, keySignature)
+      idx === 0
+        ? currentUpperClef
+        : chooseMeasureClef(trebleBuckets[idx], currentUpperClef, keySignature)
     const upperClefChanged = idx > 0 && upperClef !== currentUpperClef
     currentUpperClef = upperClef
 
     const lowerClef =
-      idx === 0 ? currentLowerClef : chooseMeasureClef(bassBuckets[idx], currentLowerClef, keySignature)
+      idx === 0
+        ? currentLowerClef
+        : chooseMeasureClef(bassBuckets[idx], currentLowerClef, keySignature)
     const lowerClefChanged = idx > 0 && lowerClef !== currentLowerClef
     currentLowerClef = lowerClef
 
@@ -1078,7 +1084,15 @@ export function buildScoreModel(
       timeSignatureChanged,
       dynamic,
       treble: upperStaff,
-      bass: buildStaffMeasure(lowerClef, bassBuckets[idx], m, totalSlots, ts, keySignature, lowerClefChanged),
+      bass: buildStaffMeasure(
+        lowerClef,
+        bassBuckets[idx],
+        m,
+        totalSlots,
+        ts,
+        keySignature,
+        lowerClefChanged,
+      ),
     }
   })
 

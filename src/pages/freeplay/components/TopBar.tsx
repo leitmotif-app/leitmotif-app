@@ -64,7 +64,8 @@ export default function TopBar({
   const holdTimeoutRef = useRef<number | null>(null)
   const holdIntervalRef = useRef<number | null>(null)
 
-  const showControls = !autoHide || isHovered || isMetronomeOpen || isSettingsOpen || isRecordingAudio
+  const showControls =
+    !autoHide || isHovered || isMetronomeOpen || isSettingsOpen || isRecordingAudio
 
   const stopBpmHold = () => {
     if (holdTimeoutRef.current !== null) {
@@ -79,8 +80,7 @@ export default function TopBar({
 
   const startBpmHold = (delta: number) => {
     stopBpmHold()
-    const step = (amount: number) =>
-      setMetronomeBpm((b) => Math.max(20, Math.min(300, b + amount)))
+    const step = (amount: number) => setMetronomeBpm((b) => Math.max(20, Math.min(300, b + amount)))
     step(delta)
     holdTimeoutRef.current = window.setTimeout(() => {
       holdIntervalRef.current = window.setInterval(() => {
@@ -135,14 +135,7 @@ export default function TopBar({
     const intervalMs = Math.max(100, Math.round((60 / effectiveBpm) * 1000))
     const id = window.setInterval(playClick, intervalMs)
     return () => window.clearInterval(id)
-  }, [
-    metronomeOn,
-    metronomeBpm,
-    metronomeSpeed,
-    accentEvery,
-    metronomeVolume,
-    metronomeSynth,
-  ])
+  }, [metronomeOn, metronomeBpm, metronomeSpeed, accentEvery, metronomeVolume, metronomeSynth])
 
   return (
     <>
@@ -151,14 +144,14 @@ export default function TopBar({
         <ButtonWithTooltip tooltip="Back">
           <Link
             to="/"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-sr-line bg-sr-surface-2/95 text-sr-ink shadow-sm backdrop-blur-md transition hover:bg-sr-surface-3"
+            className="border-sr-line bg-sr-surface-2/95 text-sr-ink hover:bg-sr-surface-3 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition"
           >
             <ArrowLeft size={16} />
           </Link>
         </ButtonWithTooltip>
         <span
           className={clsx(
-            'text-sm font-semibold tracking-[-0.01em] text-sr-ink transition-opacity duration-200',
+            'text-sr-ink text-sm font-semibold tracking-[-0.01em] transition-opacity duration-200',
             showControls ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
         >
@@ -169,7 +162,7 @@ export default function TopBar({
       {/* Hover trigger zone at top edge when bar is hidden */}
       <div
         className={clsx(
-          'fixed top-0 left-0 right-0 z-20 transition-all duration-200',
+          'fixed top-0 right-0 left-0 z-20 transition-all duration-200',
           autoHide && !showControls ? 'h-5' : 'h-14',
         )}
         onMouseEnter={() => setIsHovered(true)}
@@ -177,7 +170,7 @@ export default function TopBar({
       >
         <div
           className={clsx(
-            'flex h-14 w-full items-center border-b border-sr-line bg-sr-surface px-4 text-sr-ink transition-all duration-200 ease-out',
+            'border-sr-line bg-sr-surface text-sr-ink flex h-14 w-full items-center border-b px-4 transition-all duration-200 ease-out',
             showControls
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none -translate-y-full opacity-0',
@@ -204,9 +197,9 @@ export default function TopBar({
               </button>
 
               {isMetronomeOpen && (
-                <div className="absolute right-0 z-50 mt-2 w-64 space-y-3 rounded-2xl border border-sr-line bg-sr-surface p-3.5 shadow-2xl backdrop-blur-xl">
+                <div className="border-sr-line bg-sr-surface absolute right-0 z-50 mt-2 w-64 space-y-3 rounded-2xl border p-3.5 shadow-2xl backdrop-blur-xl">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-sr-ink">Metronome</span>
+                    <span className="text-sr-ink text-xs font-semibold">Metronome</span>
                     <button
                       type="button"
                       onClick={() => setMetronomeOn((m) => !m)}
@@ -222,8 +215,8 @@ export default function TopBar({
                   </div>
 
                   {/* BPM row */}
-                  <div className="flex items-center justify-between rounded-xl border border-sr-line bg-sr-surface-2 px-2 py-1.5">
-                    <span className="pl-1 text-[11px] text-sr-ink-2">BPM</span>
+                  <div className="border-sr-line bg-sr-surface-2 flex items-center justify-between rounded-xl border px-2 py-1.5">
+                    <span className="text-sr-ink-2 pl-1 text-[11px]">BPM</span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -232,7 +225,7 @@ export default function TopBar({
                         onPointerUp={stopBpmHold}
                         onPointerLeave={stopBpmHold}
                         onPointerCancel={stopBpmHold}
-                        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-xs text-sr-ink select-none transition hover:bg-sr-surface-3"
+                        className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border text-xs transition select-none"
                       >
                         -
                       </button>
@@ -265,7 +258,7 @@ export default function TopBar({
                             ;(e.currentTarget as HTMLInputElement).blur()
                           }
                         }}
-                        className="w-11 bg-transparent text-center font-mono text-xs font-medium text-sr-ink outline-none"
+                        className="text-sr-ink w-11 bg-transparent text-center font-mono text-xs font-medium outline-none"
                       />
                       <button
                         type="button"
@@ -274,7 +267,7 @@ export default function TopBar({
                         onPointerUp={stopBpmHold}
                         onPointerLeave={stopBpmHold}
                         onPointerCancel={stopBpmHold}
-                        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-xs text-sr-ink select-none transition hover:bg-sr-surface-3"
+                        className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border text-xs transition select-none"
                       >
                         +
                       </button>
@@ -283,8 +276,8 @@ export default function TopBar({
 
                   {/* Speed multiplier */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-sr-ink-2">Speed</span>
-                    <div className="flex items-center rounded-full border border-sr-line bg-sr-surface-2 p-0.5">
+                    <span className="text-sr-ink-2 text-[11px]">Speed</span>
+                    <div className="border-sr-line bg-sr-surface-2 flex items-center rounded-full border p-0.5">
                       {([0.5, 1, 2] as const).map((sp) => (
                         <button
                           key={sp}
@@ -309,7 +302,8 @@ export default function TopBar({
                       type="button"
                       onClick={() =>
                         setAccentEvery(
-                          (cur) => ACCENT_CYCLE[(ACCENT_CYCLE.indexOf(cur) + 1) % ACCENT_CYCLE.length],
+                          (cur) =>
+                            ACCENT_CYCLE[(ACCENT_CYCLE.indexOf(cur) + 1) % ACCENT_CYCLE.length],
                         )
                       }
                       title="Cycle first-beat emphasis (4/4, 3/4, 2/4, 6/8, Off)"
@@ -328,7 +322,7 @@ export default function TopBar({
                         setMetronomeVolume((v) => (v < 0.5 ? 0.65 : v < 0.85 ? 0.95 : 0.35))
                       }
                       title="Metronome volume"
-                      className="cursor-pointer rounded-full bg-sr-surface-2 px-2.5 py-1 text-[11px] font-medium text-sr-ink-2 transition hover:bg-sr-surface-3 hover:text-sr-ink"
+                      className="bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition"
                     >
                       Vol: {metronomeVolume < 0.5 ? 'Low' : metronomeVolume < 0.85 ? 'Med' : 'High'}
                     </button>
@@ -348,7 +342,7 @@ export default function TopBar({
                 type="button"
                 onClick={onClickMidi}
                 onMouseDown={(event) => event.preventDefault()}
-                className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-3 text-xs font-medium text-sr-ink-2 transition hover:bg-sr-surface-3 hover:text-sr-ink"
+                className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition"
               >
                 {hasMidiConnected ? (
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -398,7 +392,7 @@ export default function TopBar({
                     return next
                   })
                 }}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface-2 text-sr-ink-2 transition hover:bg-sr-surface-3 hover:text-sr-ink"
+                className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition"
               >
                 {autoHide ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
               </button>
@@ -450,7 +444,7 @@ function RecordPillButton({ isRecording, tooltip, onClick, className }: RecordPi
           'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition',
           isRecording
             ? 'border border-rose-500/40 bg-rose-500/15 text-rose-500 hover:bg-rose-500/20'
-            : 'border border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink',
+            : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink border',
         )}
         onClick={onClick}
         onMouseDown={(event) => event.preventDefault()}

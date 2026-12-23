@@ -8,7 +8,9 @@ const NOTE_RELEASE_SECONDS = 0.5
 const MP3_BITRATE = 192
 const MP3_BLOCK_SIZE = 1152
 
-function buildSustainIntervals(cc64: Array<{ time: number; value: number }>): Array<[number, number]> {
+function buildSustainIntervals(
+  cc64: Array<{ time: number; value: number }>,
+): Array<[number, number]> {
   const intervals: Array<[number, number]> = []
   let activeStart: number | null = null
   const sorted = [...cc64].sort((a, b) => a.time - b.time)
@@ -40,7 +42,10 @@ function getSustainedEndTime(
   return noteOffTime
 }
 
-function normalizeChannelPair(left: Float32Array, right?: Float32Array): [Float32Array, Float32Array?] {
+function normalizeChannelPair(
+  left: Float32Array,
+  right?: Float32Array,
+): [Float32Array, Float32Array?] {
   let maxAbs = 0
   for (let i = 0; i < left.length; i++) {
     const a = Math.abs(left[i])
@@ -126,7 +131,11 @@ export async function renderMidiToMp3(
 
       const startTime = Math.max(0, note.time)
       const noteOffTime = startTime + Math.max(0.05, note.duration)
-      const sustainedReleaseStart = getSustainedEndTime(noteOffTime, sustainIntervals, durationSeconds)
+      const sustainedReleaseStart = getSustainedEndTime(
+        noteOffTime,
+        sustainIntervals,
+        durationSeconds,
+      )
       const maxStopTime = startTime + buffer.duration
       const stopTime = Math.min(maxStopTime, sustainedReleaseStart + NOTE_RELEASE_SECONDS)
       const releaseStart = Math.max(startTime, Math.min(sustainedReleaseStart, stopTime - 0.04))

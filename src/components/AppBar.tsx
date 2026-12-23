@@ -79,7 +79,7 @@ export default function AppBar() {
 
   return (
     <header
-      className="sticky top-0 z-40 w-full border-b border-sr-line/80 bg-sr-surface/80 text-sr-ink backdrop-blur-xl"
+      className="border-sr-line/80 bg-sr-surface/80 text-sr-ink sticky top-0 z-40 w-full border-b backdrop-blur-xl"
       style={{
         paddingLeft: 'calc(100vw - 100%)',
       }}
@@ -88,15 +88,19 @@ export default function AppBar() {
         {/* Left: Brand */}
         <Link
           to="/"
-          className="group flex items-center gap-2.5 text-sr-ink transition hover:opacity-80"
+          className="group text-sr-ink flex items-center gap-2.5 transition hover:opacity-80"
         >
-          <Logo height={26} width={26} className="transition-transform duration-300 group-hover:scale-105" />
+          <Logo
+            height={26}
+            width={26}
+            className="transition-transform duration-300 group-hover:scale-105"
+          />
           <span className="text-[17px] font-semibold tracking-[-0.025em]">Leitmotif</span>
         </Link>
 
         {/* Center: iOS Segmented Navigation Pill */}
         <nav
-          className="hidden items-center gap-0.5 rounded-full border border-sr-line bg-sr-surface-2/85 p-1 md:flex"
+          className="border-sr-line bg-sr-surface-2/85 hidden items-center gap-0.5 rounded-full border p-1 md:flex"
           aria-label="Main navigation"
         >
           {navItems.map((nav) => (
@@ -109,7 +113,7 @@ export default function AppBar() {
           {hasMidi && (
             <span
               title={`${enabledInputs.size} MIDI keyboard connected`}
-              className="hidden items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-2.5 py-1 text-[11px] font-medium text-sr-ink-2 sm:inline-flex"
+              className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium sm:inline-flex"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               midi
@@ -120,7 +124,7 @@ export default function AppBar() {
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-sr-ink-2 transition hover:border-sr-line hover:bg-sr-surface-2 hover:text-sr-ink"
+            className="text-sr-ink-2 hover:border-sr-line hover:bg-sr-surface-2 hover:text-sr-ink flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-transparent transition"
           >
             {isDark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
@@ -130,14 +134,14 @@ export default function AppBar() {
             rel="noreferrer"
             aria-label="GitHub"
             title="GitHub"
-            className="hidden h-8 w-8 items-center justify-center rounded-full border border-transparent text-sr-ink-2 transition hover:border-sr-line hover:bg-sr-surface-2 hover:text-sr-ink sm:flex"
+            className="text-sr-ink-2 hover:border-sr-line hover:bg-sr-surface-2 hover:text-sr-ink hidden h-8 w-8 items-center justify-center rounded-full border border-transparent transition sm:flex"
           >
             <GitHub size={16} />
           </a>
           <AccountButton />
           <Link
             to="/songs"
-            className="lm-pill-cta ml-1 inline-flex items-center rounded-full bg-sr-ink px-3.5 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90 active:scale-95"
+            className="lm-pill-cta bg-sr-ink text-sr-surface ml-1 inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold transition hover:opacity-90 active:scale-95"
           >
             <span>play</span>
             <span className="lm-pill-arrow" aria-hidden="true">
@@ -163,7 +167,10 @@ function AccountButton() {
 
   if (loading) {
     return (
-      <div className="hidden h-8 w-8 items-center justify-center text-sr-ink-2 sm:flex" aria-hidden="true">
+      <div
+        className="text-sr-ink-2 hidden h-8 w-8 items-center justify-center sm:flex"
+        aria-hidden="true"
+      >
         <Loader2 size={14} className="animate-spin" />
       </div>
     )
@@ -174,7 +181,7 @@ function AccountButton() {
       <button
         type="button"
         onClick={() => openAuthModal(true)}
-        className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-3 text-xs font-medium text-sr-ink transition hover:border-sr-ink/30 sm:inline-flex"
+        className="border-sr-line bg-sr-surface-2 text-sr-ink hover:border-sr-ink/30 hidden h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition sm:inline-flex"
       >
         <User size={13} />
         <span>sign in</span>
@@ -189,7 +196,7 @@ function AccountButton() {
     <MenuTrigger>
       <Button
         aria-label="Account menu"
-        className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 pr-2.5 pl-1 text-xs font-medium text-sr-ink transition hover:border-sr-ink/30 focus:outline-none sm:inline-flex"
+        className="border-sr-line bg-sr-surface-2 text-sr-ink hover:border-sr-ink/30 hidden h-8 cursor-pointer items-center gap-1.5 rounded-full border pr-2.5 pl-1 text-xs font-medium transition focus:outline-none sm:inline-flex"
       >
         {profile?.avatar_url ? (
           <img
@@ -199,24 +206,24 @@ function AccountButton() {
             className="h-6 w-6 rounded-full object-cover"
           />
         ) : (
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sr-ink text-[11px] font-semibold text-sr-surface">
+          <span className="bg-sr-ink text-sr-surface flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold">
             {initial}
           </span>
         )}
         <span className="max-w-[110px] truncate">{label}</span>
       </Button>
-      <Popover className="w-[230px] rounded-2xl border border-sr-line bg-sr-surface p-2 text-sr-ink shadow-2xl">
+      <Popover className="border-sr-line bg-sr-surface text-sr-ink w-[230px] rounded-2xl border p-2 shadow-2xl">
         <div className="px-3 py-2">
           <div className="flex items-center gap-1.5">
-            <p className="truncate text-sm font-semibold text-sr-ink">{label}</p>
+            <p className="text-sr-ink truncate text-sm font-semibold">{label}</p>
             {profile?.is_admin && (
               <span className="rounded-full border border-indigo-400/40 bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300">
                 admin
               </span>
             )}
           </div>
-          {user.email && <p className="truncate text-[11px] text-sr-ink-2">{user.email}</p>}
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-sr-ink-2">
+          {user.email && <p className="text-sr-ink-2 truncate text-[11px]">{user.email}</p>}
+          <div className="text-sr-ink-2 mt-1.5 flex items-center gap-1.5 text-[11px]">
             {syncStatus === 'syncing' && (
               <>
                 <Loader2 size={11} className="animate-spin" />
@@ -243,18 +250,18 @@ function AccountButton() {
             )}
           </div>
         </div>
-        <Separator className="mx-2 my-1 border-t border-sr-line" />
+        <Separator className="border-sr-line mx-2 my-1 border-t" />
         <RacMenu className="outline-none">
           <MenuItem
             onAction={() => openUsernameModal(true)}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+            className="text-sr-ink data-[focused]:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition outline-none"
           >
             <Pencil size={13} />
             <span>Change username</span>
           </MenuItem>
           <MenuItem
             onAction={() => void signOut()}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-red-400 transition outline-none data-[focused]:bg-sr-surface-2"
+            className="data-[focused]:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-red-400 transition outline-none"
           >
             <LogOut size={13} />
             <span>Sign out</span>
@@ -276,26 +283,26 @@ function SmallWindowNav() {
     <MenuTrigger>
       <Button
         aria-label="Open menu"
-        className="flex h-8 w-8 items-center justify-center rounded-full text-sr-ink transition hover:bg-sr-surface-2"
+        className="text-sr-ink hover:bg-sr-surface-2 flex h-8 w-8 items-center justify-center rounded-full transition"
       >
         <Menu height={18} width={18} />
       </Button>
-      <Popover className="w-[min(90vw,260px)] rounded-2xl border border-sr-line bg-sr-surface p-2 text-sr-ink shadow-2xl">
+      <Popover className="border-sr-line bg-sr-surface text-sr-ink w-[min(90vw,260px)] rounded-2xl border p-2 shadow-2xl">
         <RacMenu className="outline-none">
           {[...navItems, ...mobileExtraItems].map((nav) => (
             <MenuItem
               key={nav.route}
               onAction={() => navigate(nav.route)}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+              className="text-sr-ink data-[focused]:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition outline-none"
             >
               {nav.label}
             </MenuItem>
           ))}
-          <Separator className="mx-2 my-1 border-t border-sr-line" />
+          <Separator className="border-sr-line mx-2 my-1 border-t" />
           {!user ? (
             <MenuItem
               onAction={() => openAuthModal(true)}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+              className="text-sr-ink data-[focused]:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition outline-none"
             >
               <User size={15} />
               <span>sign in</span>
@@ -304,14 +311,14 @@ function SmallWindowNav() {
             <>
               <MenuItem
                 onAction={() => openUsernameModal(true)}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink transition outline-none data-[focused]:bg-sr-surface-2"
+                className="text-sr-ink data-[focused]:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition outline-none"
               >
                 <Pencil size={15} />
                 <span>{profile?.username ? `@${profile.username}` : 'set username'}</span>
               </MenuItem>
               <MenuItem
                 onAction={() => void signOut()}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-red-400 transition outline-none data-[focused]:bg-sr-surface-2"
+                className="data-[focused]:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-red-400 transition outline-none"
               >
                 <LogOut size={15} />
                 <span>sign out</span>
@@ -321,7 +328,7 @@ function SmallWindowNav() {
           <MenuItem
             href={GITHUB_URL}
             target="_blank"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-sr-ink-2 transition outline-none data-[focused]:bg-sr-surface-2"
+            className="text-sr-ink-2 data-[focused]:bg-sr-surface-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition outline-none"
             aria-label="GitHub"
           >
             <GitHub size={15} />
@@ -344,9 +351,7 @@ function NavItem({ item }: { item: NavItemDef }) {
       to={item.route}
       className={clsx(
         'rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200',
-        isActive
-          ? 'bg-sr-surface text-sr-ink shadow-sm'
-          : 'text-sr-ink-2 hover:text-sr-ink',
+        isActive ? 'bg-sr-surface text-sr-ink shadow-sm' : 'text-sr-ink-2 hover:text-sr-ink',
       )}
     >
       {item.label}

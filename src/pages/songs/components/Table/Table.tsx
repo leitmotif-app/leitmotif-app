@@ -83,7 +83,7 @@ export default function Table({
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-sr-line bg-sr-surface"
+      className="border-sr-line bg-sr-surface flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border"
       style={{
         ['--sort-icon-gap' as any]: '1.25rem',
         fontVariantNumeric: 'tabular-nums',
@@ -101,12 +101,12 @@ export default function Table({
             })
           }
         >
-          <TableHeader className="table w-full table-fixed bg-sr-surface-2">
+          <TableHeader className="bg-sr-surface-2 table w-full table-fixed">
             <Column
               id="title"
               isRowHeader
               allowsSorting
-              className="cursor-pointer border-b border-sr-line px-4 py-2 text-left text-[11px] font-semibold tracking-wider text-sr-ink-2 uppercase outline-none"
+              className="border-sr-line text-sr-ink-2 cursor-pointer border-b px-4 py-2 text-left text-[11px] font-semibold tracking-wider uppercase outline-none"
             >
               {({ sortDirection }) => (
                 <div className="relative flex items-center">
@@ -118,7 +118,7 @@ export default function Table({
             <Column
               id="progress"
               allowsSorting
-              className="w-28 cursor-pointer border-b border-sr-line px-3 py-2 text-right text-[11px] font-semibold tracking-wider text-sr-ink-2 uppercase outline-none"
+              className="border-sr-line text-sr-ink-2 w-28 cursor-pointer border-b px-3 py-2 text-right text-[11px] font-semibold tracking-wider uppercase outline-none"
             >
               {({ sortDirection }) => (
                 <div className="flex items-center justify-end gap-1">
@@ -130,7 +130,7 @@ export default function Table({
             <Column
               id="lastPlayed"
               allowsSorting
-              className="hidden w-32 cursor-pointer border-b border-sr-line px-3 py-2 text-right text-[11px] font-semibold tracking-wider text-sr-ink-2 uppercase outline-none sm:table-cell"
+              className="border-sr-line text-sr-ink-2 hidden w-32 cursor-pointer border-b px-3 py-2 text-right text-[11px] font-semibold tracking-wider uppercase outline-none sm:table-cell"
             >
               {({ sortDirection }) => (
                 <div className="flex items-center justify-end gap-1">
@@ -142,7 +142,7 @@ export default function Table({
             <Column
               id="duration"
               allowsSorting
-              className="w-24 cursor-pointer border-b border-sr-line px-4 py-2 text-right text-[11px] font-semibold tracking-wider text-sr-ink-2 uppercase outline-none"
+              className="border-sr-line text-sr-ink-2 w-24 cursor-pointer border-b px-4 py-2 text-right text-[11px] font-semibold tracking-wider uppercase outline-none"
             >
               {({ sortDirection }) => (
                 <div className="flex items-center justify-end gap-1">
@@ -156,7 +156,7 @@ export default function Table({
             className="block flex-1 overflow-y-auto"
             items={sorted}
             renderEmptyState={() => (
-              <div className="p-8 text-center text-sm text-sr-ink-2">No matching songs</div>
+              <div className="text-sr-ink-2 p-8 text-center text-sm">No matching songs</div>
             )}
           >
             {(item) => {
@@ -167,19 +167,19 @@ export default function Table({
                 <Row
                   id={item.id}
                   className={clsx(
-                    'table w-full table-fixed cursor-pointer border-b border-sr-line/60 text-sr-ink transition-colors outline-none',
-                    isSelected
-                      ? 'bg-sr-accent/10 text-sr-ink'
-                      : 'hover:bg-sr-surface-2/70',
+                    'border-sr-line/60 text-sr-ink table w-full table-fixed cursor-pointer border-b transition-colors outline-none',
+                    isSelected ? 'bg-sr-accent/10 text-sr-ink' : 'hover:bg-sr-surface-2/70',
                   )}
                   onAction={() => onSelectRow(item.id)}
                 >
                   <Cell className="truncate px-4 py-2.5 text-sm font-medium">{item.title}</Cell>
-                  <Cell className="w-28 px-3 py-2.5 text-right font-mono text-xs text-sr-ink-2">
+                  <Cell className="text-sr-ink-2 w-28 px-3 py-2.5 text-right font-mono text-xs">
                     {mastery ? (
                       <span
                         className={clsx(
-                          progressPct >= 90 ? 'font-semibold text-[#66800b] dark:text-[#879a39]' : 'text-sr-ink',
+                          progressPct >= 90
+                            ? 'font-semibold text-[#66800b] dark:text-[#879a39]'
+                            : 'text-sr-ink',
                         )}
                       >
                         {progressPct}%
@@ -188,27 +188,30 @@ export default function Table({
                       '-'
                     )}
                   </Cell>
-                  <Cell className="hidden w-32 px-3 py-2.5 text-right text-xs text-sr-ink-2 sm:table-cell">
+                  <Cell className="text-sr-ink-2 hidden w-32 px-3 py-2.5 text-right text-xs sm:table-cell">
                     {formatRelativeDate(mastery?.lastPlayedAt)}
                   </Cell>
-                  <Cell className="w-24 px-4 py-2.5 text-right font-mono text-xs text-sr-ink-2">
+                  <Cell className="text-sr-ink-2 w-24 px-4 py-2.5 text-right font-mono text-xs">
                     <div className="flex items-center justify-end gap-2">
                       <span>{formatTime(item.duration)}</span>
-                      {onDeleteSong && (isUploadedSongId(item.id) || item.source === 'recording') && (
-                        <button
-                          type="button"
-                          aria-label={`Delete ${item.title}`}
-                          title={item.source === 'recording' ? 'Delete replay' : 'Delete imported song'}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onDeleteSong(item.id)
-                          }}
-                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-3 transition hover:border-red-500/40 hover:text-red-500"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      )}
+                      {onDeleteSong &&
+                        (isUploadedSongId(item.id) || item.source === 'recording') && (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${item.title}`}
+                            title={
+                              item.source === 'recording' ? 'Delete replay' : 'Delete imported song'
+                            }
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onDeleteSong(item.id)
+                            }}
+                            className="border-sr-line bg-sr-surface text-sr-ink-3 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border transition hover:border-red-500/40 hover:text-red-500"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
                     </div>
                   </Cell>
                 </Row>
@@ -232,11 +235,11 @@ function SortIcon({ direction }: { direction?: 'ascending' | 'descending' }) {
 
 export function TableSkeleton() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-sr-line bg-sr-surface">
-      <div className="h-9 border-b border-sr-line bg-sr-surface-2" />
+    <div className="border-sr-line bg-sr-surface flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+      <div className="border-sr-line bg-sr-surface-2 h-9 border-b" />
       <div className="space-y-2 p-4">
         {Array.from({ length: 10 }).map((_, i) => (
-          <div key={i} className="h-8 animate-pulse rounded bg-sr-surface-2" />
+          <div key={i} className="bg-sr-surface-2 h-8 animate-pulse rounded" />
         ))}
       </div>
     </div>

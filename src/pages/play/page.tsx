@@ -125,8 +125,9 @@ export default function PlaySongPage() {
     id,
     recording,
     practice,
-  }: { source: SongSource; id: string; recording?: string; practice?: string } =
-    Object.fromEntries(searchParams) as any
+  }: { source: SongSource; id: string; recording?: string; practice?: string } = Object.fromEntries(
+    searchParams,
+  ) as any
 
   // If source or id is messed up, redirect to the homepage
   if (!source || !id) {
@@ -208,11 +209,7 @@ export default function PlaySongPage() {
     [songConfig.practiceOptions],
   )
   const practiceHand: PracticeHand =
-    songConfig.left && songConfig.right
-      ? 'both'
-      : songConfig.left
-        ? 'left'
-        : 'right'
+    songConfig.left && songConfig.right ? 'both' : songConfig.left ? 'left' : 'right'
   const masteredBars = useMemo(() => {
     const songMastery = masteryMap[id]
     if (!songMastery || !practiceOptions.enabled) return undefined
@@ -623,15 +620,15 @@ export default function PlaySongPage() {
             onSelectNote={(hit) => setSelectedNote(hit)}
           />
           {!isRecording && isEditMode && songConfig.visualization === 'score' && (
-            <div className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-sr-line bg-sr-surface px-3 py-1.5 text-xs text-sr-ink shadow-lg">
+            <div className="border-sr-line bg-sr-surface text-sr-ink absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs shadow-lg">
               {selectedNote ? (
                 <>
-                  <span className="font-mono font-semibold text-sr-accent">
+                  <span className="text-sr-accent font-mono font-semibold">
                     {getKey(selectedNote.originalMidiNote)}
                     {getOctave(selectedNote.originalMidiNote)}
                   </span>
                   <span className="text-sr-ink-2">Bar {selectedNote.measure}</span>
-                  <div className="h-4 w-px bg-sr-line" />
+                  <div className="bg-sr-line h-4 w-px" />
                   <button
                     type="button"
                     onClick={async () => {
@@ -639,7 +636,7 @@ export default function PlaySongPage() {
                       await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
                       setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
                     }}
-                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                    className="border-sr-line-2 hover:bg-sr-surface-2 cursor-pointer rounded border px-1.5 py-0.5 font-medium"
                   >
                     −1
                   </button>
@@ -650,7 +647,7 @@ export default function PlaySongPage() {
                       await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
                       setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
                     }}
-                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                    className="border-sr-line-2 hover:bg-sr-surface-2 cursor-pointer rounded border px-1.5 py-0.5 font-medium"
                   >
                     +1
                   </button>
@@ -661,7 +658,7 @@ export default function PlaySongPage() {
                       await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
                       setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
                     }}
-                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                    className="border-sr-line-2 hover:bg-sr-surface-2 cursor-pointer rounded border px-1.5 py-0.5 font-medium"
                   >
                     −Oct
                   </button>
@@ -672,11 +669,11 @@ export default function PlaySongPage() {
                       await saveSongNoteEdit(id, selectedNote.noteIndex, { midiNote: nextMidi })
                       setSelectedNote({ ...selectedNote, originalMidiNote: nextMidi })
                     }}
-                    className="cursor-pointer rounded border border-sr-line-2 px-1.5 py-0.5 font-medium hover:bg-sr-surface-2"
+                    className="border-sr-line-2 hover:bg-sr-surface-2 cursor-pointer rounded border px-1.5 py-0.5 font-medium"
                   >
                     +Oct
                   </button>
-                  <div className="h-4 w-px bg-sr-line" />
+                  <div className="bg-sr-line h-4 w-px" />
                   <span className="text-sr-ink-2">Finger:</span>
                   {([1, 2, 3, 4, 5] as const).map((f) => {
                     const isCurrent = selectedNote.finger === f
@@ -703,7 +700,7 @@ export default function PlaySongPage() {
                       </button>
                     )
                   })}
-                  <div className="h-4 w-px bg-sr-line" />
+                  <div className="bg-sr-line h-4 w-px" />
                   <button
                     type="button"
                     onClick={async () => {
@@ -714,7 +711,7 @@ export default function PlaySongPage() {
                       await saveSongNoteEdit(id, selectedNote.noteIndex, { track: otherTrack })
                       setSelectedNote({ ...selectedNote, track: otherTrack })
                     }}
-                    className="cursor-pointer rounded border border-sr-line-2 px-2 py-0.5 font-medium hover:bg-sr-surface-2"
+                    className="border-sr-line-2 hover:bg-sr-surface-2 cursor-pointer rounded border px-2 py-0.5 font-medium"
                   >
                     Switch hand
                   </button>
@@ -736,14 +733,14 @@ export default function PlaySongPage() {
               )}
               {songEdits && Object.keys(songEdits).length > 0 && (
                 <>
-                  <div className="h-4 w-px bg-sr-line" />
+                  <div className="bg-sr-line h-4 w-px" />
                   <button
                     type="button"
                     onClick={async () => {
                       await clearSongEdits(id)
                       setSelectedNote(null)
                     }}
-                    className="cursor-pointer rounded px-2 py-0.5 font-medium text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink"
+                    className="text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink cursor-pointer rounded px-2 py-0.5 font-medium"
                   >
                     Reset edits
                   </button>
@@ -755,7 +752,7 @@ export default function PlaySongPage() {
                   setEditMode(false)
                   setSelectedNote(null)
                 }}
-                className="ml-1 cursor-pointer rounded bg-sr-ink px-2 py-0.5 font-semibold text-sr-surface hover:opacity-90"
+                className="bg-sr-ink text-sr-surface ml-1 cursor-pointer rounded px-2 py-0.5 font-semibold hover:opacity-90"
               >
                 Done
               </button>
@@ -781,7 +778,7 @@ export default function PlaySongPage() {
         </div>
         {!isRecording && (
           <div className="z-20 px-3 pb-2.5">
-            <div className="rounded-2xl border border-sr-line bg-sr-surface/92 shadow-lg backdrop-blur-md">
+            <div className="border-sr-line bg-sr-surface/92 rounded-2xl border shadow-lg backdrop-blur-md">
               <TimelineStrip
                 song={song}
                 rangeSelection={selectedRange}

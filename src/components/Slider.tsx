@@ -20,10 +20,10 @@ export function Slider(props: RadixSlider.SliderProps) {
         )}
       >
         <RadixSlider.Range
-          className={clsx('bg-[#0a84ff] absolute flex', isHorizontal ? 'h-full' : 'w-2')}
+          className={clsx('absolute flex bg-[#0a84ff]', isHorizontal ? 'h-full' : 'w-2')}
         />
       </RadixSlider.Track>
-      <RadixSlider.Thumb className="bg-[#38bdf8] hover:bg-white flex h-3 w-3 rounded-full transition hover:scale-125 focus:outline-hidden" />
+      <RadixSlider.Thumb className="flex h-3 w-3 rounded-full bg-[#38bdf8] transition hover:scale-125 hover:bg-white focus:outline-hidden" />
     </RadixSlider.Root>
   )
 }

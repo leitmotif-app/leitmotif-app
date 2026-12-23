@@ -9,7 +9,16 @@ import {
 } from '@/features/parsers'
 import { importMusicFiles } from '@/features/persist'
 import { getKey, getKeySignatures, KEY_SIGNATURE } from '@/features/theory'
-import { ClipboardPaste, Crop, Minus, MousePointerClick, Play, Plus, RefreshCw, X } from 'lucide-react'
+import {
+  ClipboardPaste,
+  Crop,
+  Minus,
+  MousePointerClick,
+  Play,
+  Plus,
+  RefreshCw,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 type CropRect = { x: number; y: number; w: number; h: number } // normalized 0..1
@@ -35,12 +44,8 @@ function makeCroppedCanvas(
 ): HTMLCanvasElement | null {
   const sx = crop ? Math.round(crop.x * sourceCanvas.width) : 0
   const sy = crop ? Math.round(crop.y * sourceCanvas.height) : 0
-  const sw = crop
-    ? Math.max(20, Math.round(crop.w * sourceCanvas.width))
-    : sourceCanvas.width
-  const sh = crop
-    ? Math.max(20, Math.round(crop.h * sourceCanvas.height))
-    : sourceCanvas.height
+  const sw = crop ? Math.max(20, Math.round(crop.w * sourceCanvas.width)) : sourceCanvas.width
+  const sh = crop ? Math.max(20, Math.round(crop.h * sourceCanvas.height)) : sourceCanvas.height
 
   const out = document.createElement('canvas')
   out.width = sw
@@ -593,7 +598,7 @@ export default function ScanSheetModal({
 
   return (
     <div
-      className={`mx-auto flex max-h-[88vh] flex-col overflow-hidden rounded-2xl border border-sr-line bg-sr-surface text-sr-ink shadow-2xl ${
+      className={`border-sr-line bg-sr-surface text-sr-ink mx-auto flex max-h-[88vh] flex-col overflow-hidden rounded-2xl border shadow-2xl ${
         activePage ? 'w-full' : 'w-full max-w-[460px]'
       }`}
       onDragOver={(e) => {
@@ -613,14 +618,14 @@ export default function ScanSheetModal({
       }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-sr-line px-5 py-3.5">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-sr-ink">
+      <div className="border-sr-line flex items-center justify-between border-b px-5 py-3.5">
+        <h2 className="text-sr-ink text-[15px] font-semibold tracking-[-0.01em]">
           Paste sheet music
         </h2>
         <button
           type="button"
           onClick={onClose}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+          className="text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition"
           aria-label="Close paste scanner"
         >
           <X className="h-4 w-4" />
@@ -630,13 +635,13 @@ export default function ScanSheetModal({
       {/* Pages strip + toolbar (only shown once at least one page is loaded) */}
       {activePage && (
         <>
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-sr-line bg-sr-surface-2/30 px-5 py-2">
+          <div className="border-sr-line bg-sr-surface-2/30 flex flex-wrap items-center gap-1.5 border-b px-5 py-2">
             {pages.map((p, idx) => (
               <div
                 key={p.id}
-                className={`inline-flex items-center gap-1 rounded-full border pl-2.5 pr-1 py-0.5 text-xs transition ${
+                className={`inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2.5 text-xs transition ${
                   p.id === activePage.id
-                    ? 'border-sr-line-2 bg-sr-surface-3 font-medium text-sr-ink'
+                    ? 'border-sr-line-2 bg-sr-surface-3 text-sr-ink font-medium'
                     : 'border-sr-line bg-sr-surface text-sr-ink-2 hover:text-sr-ink'
                 }`}
               >
@@ -652,7 +657,7 @@ export default function ScanSheetModal({
                   type="button"
                   aria-label={`Remove page ${idx + 1}`}
                   onClick={() => removePage(p.id)}
-                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink"
+                  className="text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink flex h-4 w-4 cursor-pointer items-center justify-center rounded-full"
                 >
                   <X className="h-2.5 w-2.5" />
                 </button>
@@ -661,21 +666,21 @@ export default function ScanSheetModal({
             <button
               type="button"
               onClick={pasteFromClipboardButton}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-sr-line-2 px-2.5 py-0.5 text-xs text-sr-ink-2 transition hover:border-sr-ink/40 hover:text-sr-ink"
+              className="border-sr-line-2 text-sr-ink-2 hover:border-sr-ink/40 hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed px-2.5 py-0.5 text-xs transition"
             >
               <Plus className="h-3 w-3" />
               <span>Add page</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-b border-sr-line bg-sr-surface-2/40 px-5 py-2">
-            <div className="inline-flex rounded-full border border-sr-line bg-sr-surface p-0.5 text-xs">
+          <div className="border-sr-line bg-sr-surface-2/40 flex flex-wrap items-center gap-2 border-b px-5 py-2">
+            <div className="border-sr-line bg-sr-surface inline-flex rounded-full border p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setToolMode('edit')}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
                   toolMode === 'edit'
-                    ? 'bg-sr-surface-3 font-medium text-sr-ink'
+                    ? 'bg-sr-surface-3 text-sr-ink font-medium'
                     : 'text-sr-ink-2 hover:text-sr-ink'
                 }`}
               >
@@ -687,7 +692,7 @@ export default function ScanSheetModal({
                 onClick={() => setToolMode('crop')}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition ${
                   toolMode === 'crop'
-                    ? 'bg-sr-surface-3 font-medium text-sr-ink'
+                    ? 'bg-sr-surface-3 text-sr-ink font-medium'
                     : 'text-sr-ink-2 hover:text-sr-ink'
                 }`}
               >
@@ -698,7 +703,7 @@ export default function ScanSheetModal({
 
             {toolMode === 'edit' && (
               <div
-                className="inline-flex items-center gap-1 rounded-full border border-sr-line bg-sr-surface px-2 py-0.5 text-[11px] text-sr-ink-2"
+                className="border-sr-line bg-sr-surface text-sr-ink-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
                 title="Note length when clicking an empty spot on a staff to add a note"
               >
                 <span className="pl-0.5 text-[10px] opacity-70">Add:</span>
@@ -709,7 +714,7 @@ export default function ScanSheetModal({
                     onClick={() => setAddDuration(d)}
                     className={`cursor-pointer rounded-full px-2 py-0.5 transition ${
                       addDuration === d
-                        ? 'bg-sr-ink font-semibold text-sr-surface'
+                        ? 'bg-sr-ink text-sr-surface font-semibold'
                         : 'hover:bg-sr-surface-2 hover:text-sr-ink'
                     }`}
                   >
@@ -719,12 +724,12 @@ export default function ScanSheetModal({
               </div>
             )}
 
-            <div className="inline-flex items-center gap-0.5 rounded-full border border-sr-line bg-sr-surface px-1 py-0.5 text-[11px] text-sr-ink-2">
+            <div className="border-sr-line bg-sr-surface text-sr-ink-2 inline-flex items-center gap-0.5 rounded-full border px-1 py-0.5 text-[11px]">
               <button
                 type="button"
                 aria-label="Zoom out"
                 onClick={() => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
-                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-sr-surface-2 hover:text-sr-ink"
+                className="hover:bg-sr-surface-2 hover:text-sr-ink flex h-5 w-5 cursor-pointer items-center justify-center rounded-full"
               >
                 <Minus className="h-3 w-3" />
               </button>
@@ -732,7 +737,7 @@ export default function ScanSheetModal({
                 type="button"
                 title="Reset zoom to 100%"
                 onClick={() => setZoom(1)}
-                className="min-w-[40px] cursor-pointer text-center font-mono text-[10px] text-sr-ink hover:opacity-80"
+                className="text-sr-ink min-w-[40px] cursor-pointer text-center font-mono text-[10px] hover:opacity-80"
               >
                 {Math.round(zoom * 100)}%
               </button>
@@ -749,7 +754,7 @@ export default function ScanSheetModal({
                   }
                   setZoom((z) => Math.min(5, Number((z + 0.25).toFixed(2))))
                 }}
-                className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-sr-surface-2 hover:text-sr-ink"
+                className="hover:bg-sr-surface-2 hover:text-sr-ink flex h-5 w-5 cursor-pointer items-center justify-center rounded-full"
               >
                 <Plus className="h-3 w-3" />
               </button>
@@ -766,7 +771,7 @@ export default function ScanSheetModal({
                   notes: scan?.notes ?? [],
                 }))
               }}
-              className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-3 py-1 text-xs font-medium text-sr-ink-2 transition hover:text-sr-ink"
+              className="border-sr-line bg-sr-surface text-sr-ink-2 hover:text-sr-ink ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition"
             >
               <RefreshCw className="h-3 w-3" />
               <span>{activePage.crop ? 'Reset crop' : 'Rescan'}</span>
@@ -792,14 +797,14 @@ export default function ScanSheetModal({
             }`}
           >
             <div className="space-y-1">
-              <p className="text-sm font-medium text-sr-ink">Drop or paste screenshots</p>
-              <p className="text-xs text-sr-ink-2">
+              <p className="text-sr-ink text-sm font-medium">Drop or paste screenshots</p>
+              <p className="text-sr-ink-2 text-xs">
                 Press{' '}
-                <kbd className="rounded border border-sr-line-2 bg-sr-surface px-1.5 py-0.5 font-mono text-[10px] text-sr-ink">
+                <kbd className="border-sr-line-2 bg-sr-surface text-sr-ink rounded border px-1.5 py-0.5 font-mono text-[10px]">
                   Ctrl+V
                 </kbd>{' '}
                 or{' '}
-                <kbd className="rounded border border-sr-line-2 bg-sr-surface px-1.5 py-0.5 font-mono text-[10px] text-sr-ink">
+                <kbd className="border-sr-line-2 bg-sr-surface text-sr-ink rounded border px-1.5 py-0.5 font-mono text-[10px]">
                   Cmd+V
                 </kbd>{' '}
                 to add one or more pages.
@@ -808,7 +813,7 @@ export default function ScanSheetModal({
             <button
               type="button"
               onClick={pasteFromClipboardButton}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface transition hover:opacity-90 active:scale-95"
+              className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition hover:opacity-90 active:scale-95"
             >
               <ClipboardPaste className="h-3.5 w-3.5" />
               <span>Paste from clipboard</span>
@@ -820,7 +825,7 @@ export default function ScanSheetModal({
           <div className="flex flex-col gap-3">
             <div
               ref={viewportRef}
-              className={`relative overflow-auto rounded-xl border border-sr-line bg-[#18191e] ${
+              className={`border-sr-line relative overflow-auto rounded-xl border bg-[#18191e] ${
                 zoom > 1 ? 'max-h-[460px]' : 'flex max-h-[460px] items-center justify-center'
               }`}
             >
@@ -856,52 +861,54 @@ export default function ScanSheetModal({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-sr-ink-2">
+            <div className="text-sr-ink-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-2">
                 <span className="inline-block h-2 w-2 rounded-full bg-[#0a84ff]" />
                 <span>RH Treble</span>
                 <span className="ml-2 inline-block h-2 w-2 rounded-full bg-[#f59e0b]" />
                 <span>LH Bass</span>
-                <span className="ml-2 text-sr-ink-2">
+                <span className="text-sr-ink-2 ml-2">
                   Click a note to remove, or click a staff line to add
                 </span>
               </span>
-              <span className="font-mono text-[11px] text-sr-ink">
+              <span className="text-sr-ink font-mono text-[11px]">
                 {pages.length} {pages.length === 1 ? 'page' : 'pages'}, {totalNotes}{' '}
                 {totalNotes === 1 ? 'note' : 'notes'}
               </span>
             </div>
 
             {/* Scan settings row */}
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-sr-line bg-sr-surface-2/50 p-3 sm:grid-cols-5">
-              <label className="col-span-2 flex flex-col gap-1 text-[11px] text-sr-ink-2 sm:col-span-1">
+            <div className="border-sr-line bg-sr-surface-2/50 grid grid-cols-2 gap-3 rounded-xl border p-3 sm:grid-cols-5">
+              <label className="text-sr-ink-2 col-span-2 flex flex-col gap-1 text-[11px] sm:col-span-1">
                 <span>Title</span>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="rounded-md border border-sr-line-2 bg-sr-surface px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-ink/50"
+                  className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-ink/50 rounded-md border px-2 py-1 text-xs outline-none"
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-[11px] text-sr-ink-2">
+              <label className="text-sr-ink-2 flex flex-col gap-1 text-[11px]">
                 <span>BPM</span>
                 <input
                   type="number"
                   min={30}
                   max={240}
                   value={bpm}
-                  onChange={(e) => setBpm(Math.max(30, Math.min(240, Number(e.target.value) || 96)))}
-                  className="rounded-md border border-sr-line-2 bg-sr-surface px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-ink/50"
+                  onChange={(e) =>
+                    setBpm(Math.max(30, Math.min(240, Number(e.target.value) || 96)))
+                  }
+                  className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-ink/50 rounded-md border px-2 py-1 text-xs outline-none"
                 />
               </label>
 
-              <label className="flex flex-col gap-1 text-[11px] text-sr-ink-2">
+              <label className="text-sr-ink-2 flex flex-col gap-1 text-[11px]">
                 <span>Key</span>
                 <select
                   value={keySignature}
                   onChange={(e) => setKeySignature(e.target.value as KEY_SIGNATURE)}
-                  className="rounded-md border border-sr-line-2 bg-sr-surface px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-ink/50"
+                  className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-ink/50 rounded-md border px-2 py-1 text-xs outline-none"
                 >
                   {getKeySignatures().map((k) => (
                     <option key={k} value={k}>
@@ -911,12 +918,12 @@ export default function ScanSheetModal({
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-[11px] text-sr-ink-2">
+              <label className="text-sr-ink-2 flex flex-col gap-1 text-[11px]">
                 <span>Time</span>
                 <select
                   value={timeSig}
                   onChange={(e) => setTimeSig(e.target.value as typeof timeSig)}
-                  className="rounded-md border border-sr-line-2 bg-sr-surface px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-ink/50"
+                  className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-ink/50 rounded-md border px-2 py-1 text-xs outline-none"
                 >
                   <option value="4/4">4/4</option>
                   <option value="3/4">3/4</option>
@@ -925,12 +932,12 @@ export default function ScanSheetModal({
                 </select>
               </label>
 
-              <label className="flex flex-col gap-1 text-[11px] text-sr-ink-2">
+              <label className="text-sr-ink-2 flex flex-col gap-1 text-[11px]">
                 <span>Staves</span>
                 <select
                   value={staffMode}
                   onChange={(e) => setStaffMode(e.target.value as StaffMode)}
-                  className="rounded-md border border-sr-line-2 bg-sr-surface px-2 py-1 text-xs text-sr-ink outline-none focus:border-sr-ink/50"
+                  className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-ink/50 rounded-md border px-2 py-1 text-xs outline-none"
                 >
                   <option value="grand">Grand staff</option>
                   <option value="treble">Treble only</option>
@@ -944,11 +951,11 @@ export default function ScanSheetModal({
 
       {/* Footer (only shown once at least one page is loaded) */}
       {activePage && (
-        <div className="flex items-center justify-end gap-2 border-t border-sr-line px-5 py-3">
+        <div className="border-sr-line flex items-center justify-end gap-2 border-t px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-full border border-sr-line px-4 py-1.5 text-xs font-medium text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+            className="border-sr-line text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition"
           >
             Cancel
           </button>
@@ -956,7 +963,7 @@ export default function ScanSheetModal({
             type="button"
             disabled={totalNotes === 0 || isSaving}
             onClick={handleSaveAndPlay}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" />
             <span>{isSaving ? 'Saving...' : 'Save & play'}</span>

@@ -40,7 +40,7 @@ function shuffledIndices(count: number): number[] {
 
 function getPreviewBars(id: string): number[] {
   const h = hashString(id)
-  return Array.from({ length: 8 }, (_, i) => 40 + (((h >>> (i * 3)) & 7) * 8))
+  return Array.from({ length: 8 }, (_, i) => 40 + ((h >>> (i * 3)) & 7) * 8)
 }
 
 function parseTitleAndArtist(meta: SongMetadata): { title: string; subtitle: string } {
@@ -259,21 +259,16 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
                 opacity,
                 transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease',
               }}
-              className="absolute inset-x-0 bottom-0 rounded-2xl border border-sr-line bg-sr-surface p-3.5 text-left shadow-lg"
+              className="border-sr-line bg-sr-surface absolute inset-x-0 bottom-0 rounded-2xl border p-3.5 text-left shadow-lg"
             >
               <div className="flex items-center justify-between gap-2">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: accent }}
-                />
-                <span className="font-mono text-[10px] text-sr-ink-2">
-                  {getMetaTag(song)}
-                </span>
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
+                <span className="text-sr-ink-2 font-mono text-[10px]">{getMetaTag(song)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-sr-ink">{title}</div>
-                  <div className="truncate text-[11px] text-sr-ink-2">{subtitle}</div>
+                  <div className="text-sr-ink truncate text-sm font-semibold">{title}</div>
+                  <div className="text-sr-ink-2 truncate text-[11px]">{subtitle}</div>
                 </div>
                 {offset === 0 && (
                   <span
@@ -323,7 +318,7 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
             </div>
           )
         })}
-        <span className="pointer-events-none absolute -top-2 right-0 z-40 inline-flex items-center gap-1 rounded-full border border-sr-line bg-sr-surface/90 px-2 py-0.5 text-[10px] font-medium text-sr-ink-2 shadow-sm backdrop-blur-sm">
+        <span className="border-sr-line bg-sr-surface/90 text-sr-ink-2 pointer-events-none absolute -top-2 right-0 z-40 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-sm backdrop-blur-sm">
           <Shuffle className="h-2.5 w-2.5" />
           shuffle
         </span>

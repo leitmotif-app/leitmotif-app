@@ -182,7 +182,8 @@ function detectStaves(
 
   if (lineCenters.length < 5) return []
 
-  const rawStaves: Array<{ lineYs: number[]; lineSpacing: number; topY: number; bottomY: number }> = []
+  const rawStaves: Array<{ lineYs: number[]; lineSpacing: number; topY: number; bottomY: number }> =
+    []
   let idx = 0
   while (idx + 4 < lineCenters.length) {
     const slice = lineCenters.slice(idx, idx + 5)
@@ -289,7 +290,8 @@ function isolateNoteheads(
         let bot = yCenter
         if (cleaned[yCenter * width + x] === 0) {
           if (yCenter > 0 && cleaned[(yCenter - 1) * width + x]) top = bot = yCenter - 1
-          else if (yCenter + 1 < height && cleaned[(yCenter + 1) * width + x]) top = bot = yCenter + 1
+          else if (yCenter + 1 < height && cleaned[(yCenter + 1) * width + x])
+            top = bot = yCenter + 1
           else continue
         }
         while (top > 0 && cleaned[(top - 1) * width + x] === 1) top--
@@ -327,7 +329,12 @@ function isolateNoteheads(
             break
           }
         }
-        if (topInk !== -1 && botInk !== -1 && botInk - topInk > 1 && botInk - topInk <= maxLineGap + 1) {
+        if (
+          topInk !== -1 &&
+          botInk !== -1 &&
+          botInk - topInk > 1 &&
+          botInk - topInk <= maxLineGap + 1
+        ) {
           for (let yy = topInk + 1; yy < botInk; yy++) {
             bridgeUpdates.push({ x, y: yy })
           }
@@ -570,9 +577,7 @@ function isClosedHollowOval(
     let hasGap = false
     let hasSecond = false
     for (let i = start; i <= end; i++) {
-      const ink = horizontal
-        ? noteMask[fixed * width + i] === 1
-        : noteMask[i * width + fixed] === 1
+      const ink = horizontal ? noteMask[fixed * width + i] === 1 : noteMask[i * width + fixed] === 1
       if (!hasFirst) {
         if (ink) hasFirst = true
       } else if (!hasGap) {
@@ -587,7 +592,11 @@ function isClosedHollowOval(
 
   // Check across a small band around midY (horizontal) and midX (vertical)
   let hOk = false
-  for (let y = Math.max(minY, midY - Math.floor(bh * 0.12)); y <= Math.min(maxY, midY + Math.floor(bh * 0.12)); y++) {
+  for (
+    let y = Math.max(minY, midY - Math.floor(bh * 0.12));
+    y <= Math.min(maxY, midY + Math.floor(bh * 0.12));
+    y++
+  ) {
     if (countTransitions(true, y, minX, maxX)) {
       hOk = true
       break
@@ -596,7 +605,11 @@ function isClosedHollowOval(
   if (!hOk) return false
 
   let vOk = false
-  for (let x = Math.max(minX, midX - Math.floor(bw * 0.12)); x <= Math.min(maxX, midX + Math.floor(bw * 0.12)); x++) {
+  for (
+    let x = Math.max(minX, midX - Math.floor(bw * 0.12));
+    x <= Math.min(maxX, midX + Math.floor(bw * 0.12));
+    x++
+  ) {
     if (countTransitions(false, x, minY, maxY)) {
       vOk = true
       break
@@ -721,7 +734,10 @@ export function buildSongFromDetectedNotes(
 
   songNotes.sort((a, b) => a.time - b.time || a.midiNote - b.midiNote)
 
-  const totalBeats = Math.max(beatsPerMeasure, Math.ceil(cursorBeats / beatsPerMeasure) * beatsPerMeasure)
+  const totalBeats = Math.max(
+    beatsPerMeasure,
+    Math.ceil(cursorBeats / beatsPerMeasure) * beatsPerMeasure,
+  )
   const measureCount = Math.max(1, Math.round(totalBeats / beatsPerMeasure))
   const measureDurSec = beatsPerMeasure * secPerBeat
   const measures: SongMeasure[] = Array.from({ length: measureCount }, (_, i) => ({

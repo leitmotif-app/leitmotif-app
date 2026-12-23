@@ -1,4 +1,10 @@
-import { getFixedDoNoteFromKey, getKeyDetails, glyphs, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
+import {
+  getFixedDoNoteFromKey,
+  getKeyDetails,
+  glyphs,
+  KEY_SIGNATURE,
+  NOTE_LABELS,
+} from '@/features/theory'
 import { Clef, Hand, HandSettings, ScoreMeasureNumbersMode, ScoreOptions, Song } from '@/types'
 import { GivenState } from './canvas-renderer'
 import {
@@ -154,10 +160,7 @@ export function getScoreNoteAtClientPoint(x: number, y: number): ScoreNoteHit | 
   return bestHit
 }
 
-export function getScoreSeekTimeAtClientPoint(
-  x: number,
-  y: number,
-): number | null {
+export function getScoreSeekTimeAtClientPoint(x: number, y: number): number | null {
   if (!cachedLayout) return null
   return findSeekTimeAtPoint(cachedLayout.layout, x, y + scoreScrollY)
 }
@@ -232,10 +235,7 @@ function findActiveMeasure(layout: ScoreLayout, time: number): LayoutMeasure | n
   return best
 }
 
-function shouldShowMeasureNumber(
-  measure: LayoutMeasure,
-  mode: ScoreMeasureNumbersMode,
-): boolean {
+function shouldShowMeasureNumber(measure: LayoutMeasure, mode: ScoreMeasureNumbersMode): boolean {
   const num = measure.data.number
   switch (mode) {
     case 'none':
@@ -268,12 +268,7 @@ function drawLine(
   ctx.stroke()
 }
 
-function drawFiveStaffLines(
-  ctx: CanvasRenderingContext2D,
-  x1: number,
-  x2: number,
-  topY: number,
-) {
+function drawFiveStaffLines(ctx: CanvasRenderingContext2D, x1: number, x2: number, topY: number) {
   ctx.beginPath()
   ctx.strokeStyle = activePalette.staffLine
   ctx.lineWidth = 1
@@ -612,8 +607,7 @@ function drawStaffMeasure(
       chord.notes.length > 0
         ? Math.min(...chord.notes.map((n) => staffTopY + n.staffRow * SCORE_HALF_SPACE))
         : staffTopY
-    const stemTopY =
-      lev.stemDir === -1 && chord.durationType !== 'whole' ? lev.stemTipY : staffTopY
+    const stemTopY = lev.stemDir === -1 && chord.durationType !== 'whole' ? lev.stemTipY : staffTopY
     const topObstructionY = Math.min(staffTopY, minNoteY, stemTopY)
 
     if (noteLabels !== 'none' && chord.notes.length > 0) {
@@ -648,7 +642,11 @@ function drawStaffMeasure(
         const note = fingeredNotes[fIdx]
         const isSelected = selectedNoteIndex != null && note.noteIndex === selectedNoteIndex
         ctx.fillStyle = isSelected ? activePalette.selectedNote : activePalette.ink
-        ctx.fillText(String(note.finger), lev.x + SCORE_NOTEHEAD_WIDTH * 0.5, baseFingerY - fIdx * 11)
+        ctx.fillText(
+          String(note.finger),
+          lev.x + SCORE_NOTEHEAD_WIDTH * 0.5,
+          baseFingerY - fIdx * 11,
+        )
       }
       ctx.restore()
     }
@@ -660,11 +658,7 @@ function drawStaffMeasure(
   }
 }
 
-function drawBeamGroup(
-  ctx: CanvasRenderingContext2D,
-  beam: LayoutBeam,
-  staff: LayoutStaffMeasure,
-) {
+function drawBeamGroup(ctx: CanvasRenderingContext2D, beam: LayoutBeam, staff: LayoutStaffMeasure) {
   const { startX, endX, startY, endY, stemDir, group } = beam
   const color = activePalette.ink
 
@@ -858,20 +852,8 @@ function drawSystem(
     }
 
     // Draw notes, rests, stems, beams, ties for treble & bass
-    drawStaffMeasure(
-      ctx,
-      m.treble,
-      m,
-      state.noteLabels,
-      state.selectedNoteIndex,
-    )
-    drawStaffMeasure(
-      ctx,
-      m.bass,
-      m,
-      state.noteLabels,
-      state.selectedNoteIndex,
-    )
+    drawStaffMeasure(ctx, m.treble, m, state.noteLabels, state.selectedNoteIndex)
+    drawStaffMeasure(ctx, m.bass, m, state.noteLabels, state.selectedNoteIndex)
 
     // Dynamic marking (pp, p, mp, mf, f, ff) placed cleanly between staves without hitting notes/stems
     if (m.data.dynamic) {
@@ -910,7 +892,10 @@ function drawSystem(
       const dynY =
         minBaselineY <= maxBaselineY
           ? Math.min(maxBaselineY, Math.max(minBaselineY, idealY))
-          : Math.min(maxBaselineY, Math.max(sys.trebleTopY + SCORE_STAFF_HEIGHT + 14, (minBaselineY + maxBaselineY) / 2))
+          : Math.min(
+              maxBaselineY,
+              Math.max(sys.trebleTopY + SCORE_STAFF_HEIGHT + 14, (minBaselineY + maxBaselineY) / 2),
+            )
 
       ctx.font = `${SCORE_STAFF_SPACE * 2.4}px ${MUSIC_FONT}`
       ctx.fillStyle = activePalette.ink

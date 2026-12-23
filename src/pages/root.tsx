@@ -11,13 +11,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
 
         <title>Leitmotif</title>
-        <meta name="description" content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll." />
+        <meta
+          name="description"
+          content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll."
+        />
 
         {/* Open Graph */}
         <meta property="og:type" content="website" />
         <meta property="og:title" content="Leitmotif" />
         <meta property="og:site_name" content="Leitmotif" />
-        <meta property="og:description" content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll." />
+        <meta
+          property="og:description"
+          content="Local-first piano practice with engraved sheet music, Sheet Hero, and Piano Roll."
+        />
         <meta property="og:image" content="/images/og-image.jpg?v=3" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />

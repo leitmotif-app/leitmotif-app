@@ -13,7 +13,10 @@ function generatePattern(round: number): number[] {
   const steps = new Set<number>([0])
   while (steps.size < length) {
     // Higher rounds allow off-beat steps
-    const step = round <= 2 ? Math.floor(Math.random() * (totalSteps / 2)) * 2 : Math.floor(Math.random() * totalSteps)
+    const step =
+      round <= 2
+        ? Math.floor(Math.random() * (totalSteps / 2)) * 2
+        : Math.floor(Math.random() * totalSteps)
     steps.add(step)
   }
   return Array.from(steps).sort((a, b) => a - b)
@@ -56,27 +59,36 @@ export default function RhythmParrotPage() {
 
     // Visual-only count-in (no extra audio clicks so rhythm pitch/pulse stays clear)
     const tCue = window.setTimeout(() => setCountdownStep(1), STEP_MS * 2)
-    const tClearCue = window.setTimeout(() => {
-      setCountdownStep(null)
-      setStatusMsg(`Round ${nextRound}: Listen carefully...`)
-    }, STEP_MS * 4 - 20)
+    const tClearCue = window.setTimeout(
+      () => {
+        setCountdownStep(null)
+        setStatusMsg(`Round ${nextRound}: Listen carefully...`)
+      },
+      STEP_MS * 4 - 20,
+    )
     timersRef.current.push(tCue, tClearCue)
 
     const baseDelay = STEP_MS * 4
     nextPattern.forEach((step, idx) => {
-      const t = window.setTimeout(() => {
-        playPercussionHit(idx === 0)
-        setActiveFlash(true)
-        window.setTimeout(() => setActiveFlash(false), 120)
-      }, baseDelay + step * STEP_MS)
+      const t = window.setTimeout(
+        () => {
+          playPercussionHit(idx === 0)
+          setActiveFlash(true)
+          window.setTimeout(() => setActiveFlash(false), 120)
+        },
+        baseDelay + step * STEP_MS,
+      )
       timersRef.current.push(t)
     })
 
     const lastStep = nextPattern[nextPattern.length - 1] ?? 0
-    const endTimer = window.setTimeout(() => {
-      setPhase('repeating')
-      setStatusMsg('Your turn! Tap Space, click Pad, or press any MIDI key.')
-    }, baseDelay + lastStep * STEP_MS + 380)
+    const endTimer = window.setTimeout(
+      () => {
+        setPhase('repeating')
+        setStatusMsg('Your turn! Tap Space, click Pad, or press any MIDI key.')
+      },
+      baseDelay + lastStep * STEP_MS + 380,
+    )
     timersRef.current.push(endTimer)
   }, [])
 
@@ -151,7 +163,7 @@ export default function RhythmParrotPage() {
   return (
     <>
       <title>Beat Echo | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[820px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -160,7 +172,7 @@ export default function RhythmParrotPage() {
             subtitle="Listen to the rhythm and echo it back. Each round gets harder until you miss."
             badges={
               <>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-indigo-600 dark:text-indigo-300">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-indigo-600 dark:text-indigo-300">
                   Round {round}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-amber-600 dark:text-amber-300">
@@ -171,12 +183,12 @@ export default function RhythmParrotPage() {
             }
           />
 
-          <div className="flex flex-col items-center justify-center gap-6 rounded-[28px] border border-sr-line bg-sr-surface-2/90 p-10 text-center">
-            <div className="flex items-center gap-2 text-sm font-medium text-sr-ink">
-              <Ear className="h-4 w-4 text-sr-accent" />
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-col items-center justify-center gap-6 rounded-[28px] border p-10 text-center">
+            <div className="text-sr-ink flex items-center gap-2 text-sm font-medium">
+              <Ear className="text-sr-accent h-4 w-4" />
               <span>{statusMsg}</span>
               {countdownStep !== null && (
-                <span className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#30b0c7]/20 font-mono text-xs font-bold text-[#30b0c7] animate-pulse">
+                <span className="ml-1 inline-flex h-6 w-6 animate-pulse items-center justify-center rounded-full bg-[#30b0c7]/20 font-mono text-xs font-bold text-[#30b0c7]">
                   {countdownStep}
                 </span>
               )}
@@ -202,20 +214,22 @@ export default function RhythmParrotPage() {
               disabled={phase !== 'repeating'}
               className={`flex h-40 w-40 cursor-pointer flex-col items-center justify-center rounded-full border-2 text-sm font-semibold transition select-none ${
                 activeFlash
-                  ? 'scale-95 border-sr-accent bg-sr-accent/20 text-sr-ink'
+                  ? 'border-sr-accent bg-sr-accent/20 text-sr-ink scale-95'
                   : phase === 'repeating'
-                    ? 'border-sr-line-2 bg-sr-surface text-sr-ink shadow-sm hover:bg-sr-surface-3 active:scale-95'
-                    : 'cursor-not-allowed border-sr-line bg-sr-surface/50 text-sr-ink-3'
+                    ? 'border-sr-line-2 bg-sr-surface text-sr-ink hover:bg-sr-surface-3 shadow-sm active:scale-95'
+                    : 'border-sr-line bg-sr-surface/50 text-sr-ink-3 cursor-not-allowed'
               }`}
             >
               <span>TAP</span>
-              <span className="mt-1 text-[11px] font-normal text-sr-ink-2">Space / Click / MIDI</span>
+              <span className="text-sr-ink-2 mt-1 text-[11px] font-normal">
+                Space / Click / MIDI
+              </span>
             </button>
 
             <button
               type="button"
               onClick={startGame}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-5 py-2 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+              className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold transition hover:opacity-90"
             >
               {phase === 'ready' ? (
                 <>

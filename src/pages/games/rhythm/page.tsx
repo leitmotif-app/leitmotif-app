@@ -123,7 +123,12 @@ export default function RhythmModePage() {
     // Allow slightly early taps right before Beat 1 during the end of count-in
     if (countInBeatsLeft !== null) {
       const timeUntilBeatOne = nextBarStartRef.current - now
-      if (targets.includes(0) && !preArmedHitZeroRef.current && timeUntilBeatOne >= 0 && timeUntilBeatOne <= Math.max(180, stepMs * 1.1)) {
+      if (
+        targets.includes(0) &&
+        !preArmedHitZeroRef.current &&
+        timeUntilBeatOne >= 0 &&
+        timeUntilBeatOne <= Math.max(180, stepMs * 1.1)
+      ) {
         preArmedHitZeroRef.current = true
         setHitSteps([0])
         setStats((s) => ({ ...s, hits: s.hits + 1 }))
@@ -180,7 +185,7 @@ export default function RhythmModePage() {
   return (
     <>
       <title>Pulse Lab | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[920px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -189,22 +194,22 @@ export default function RhythmModePage() {
             subtitle="Tap along with the highlighted beats using Spacebar, Tap Pad, or MIDI. No instrument required."
             badges={
               <>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-emerald-600 dark:text-emerald-400">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-emerald-600 dark:text-emerald-400">
                   Hits: {stats.hits}
                 </span>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-red-500 dark:text-red-400">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-red-500 dark:text-red-400">
                   Misses: {stats.misses}
                 </span>
               </>
             }
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-sr-line bg-sr-surface-2/90 p-4">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-wrap items-center justify-between gap-4 rounded-[22px] border p-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => setIsRunning((r) => !r)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-1.5 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+                className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90"
               >
                 {isRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {isRunning ? 'Stop' : 'Start'}
@@ -212,7 +217,7 @@ export default function RhythmModePage() {
               <button
                 type="button"
                 onClick={regenerate}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-3.5 py-1.5 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 New Pattern
@@ -220,7 +225,7 @@ export default function RhythmModePage() {
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as Difficulty)}
-                className="rounded-full border border-sr-line bg-sr-surface px-3 py-1.5 text-xs text-sr-ink"
+                className="border-sr-line bg-sr-surface text-sr-ink rounded-full border px-3 py-1.5 text-xs"
               >
                 <option value="basic">Quarter &amp; Half</option>
                 <option value="eighths">Eighth Notes</option>
@@ -228,7 +233,7 @@ export default function RhythmModePage() {
               </select>
             </div>
 
-            <label className="flex items-center gap-2 font-mono text-xs text-sr-ink-2">
+            <label className="text-sr-ink-2 flex items-center gap-2 font-mono text-xs">
               <span>{bpm} BPM</span>
               <input
                 type="range"
@@ -242,8 +247,8 @@ export default function RhythmModePage() {
           </div>
 
           {/* 16-Step Visual Beat Grid */}
-          <div className="rounded-[24px] border border-sr-line bg-sr-surface-2/90 p-6">
-            <div className="mb-3 flex items-center justify-between text-xs text-sr-ink-2">
+          <div className="border-sr-line bg-sr-surface-2/90 rounded-[24px] border p-6">
+            <div className="text-sr-ink-2 mb-3 flex items-center justify-between text-xs">
               <span>
                 {countInBeatsLeft !== null
                   ? `Get ready... ${countInBeatsLeft}`
@@ -279,16 +284,12 @@ export default function RhythmModePage() {
                           : 'border-sr-line bg-sr-surface/40'
                     }`}
                   >
-                    <span className="font-mono text-[10px] text-sr-ink-3">
+                    <span className="text-sr-ink-3 font-mono text-[10px]">
                       {step % 4 === 0 ? step / 4 + 1 : '·'}
                     </span>
                     <div
                       className={`h-4 w-4 rounded-full ${
-                        isHit
-                          ? 'bg-emerald-500'
-                          : isTarget
-                            ? 'bg-sr-accent'
-                            : 'bg-sr-line'
+                        isHit ? 'bg-emerald-500' : isTarget ? 'bg-sr-accent' : 'bg-sr-line'
                       }`}
                     />
                   </div>
@@ -301,7 +302,7 @@ export default function RhythmModePage() {
             type="button"
             onPointerDown={handleTap}
             disabled={!isRunning}
-            className="mx-auto flex h-24 w-full max-w-sm cursor-pointer items-center justify-center rounded-[22px] border border-sr-line bg-sr-surface-2 text-sm font-semibold text-sr-ink shadow-sm transition hover:bg-sr-surface-3 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="border-sr-line bg-sr-surface-2 text-sr-ink hover:bg-sr-surface-3 mx-auto flex h-24 w-full max-w-sm cursor-pointer items-center justify-center rounded-[22px] border text-sm font-semibold shadow-sm transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {countInBeatsLeft !== null
               ? `Count-in: ${countInBeatsLeft} (prepare Beat 1)`

@@ -139,11 +139,7 @@ export async function scanFolders() {
 }
 
 function isSupportedLocalFile(file: File): boolean {
-  return (
-    file.type === 'audio/midi' ||
-    file.type === 'audio/mid' ||
-    isSupportedSongFile(file.name)
-  )
+  return file.type === 'audio/midi' || file.type === 'audio/mid' || isSupportedSongFile(file.name)
 }
 
 const UPLOADED_FILES_KEY = 'sightread:uploaded-files:v1'

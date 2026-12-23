@@ -152,7 +152,7 @@ export default function TopBar({
         : 'Piano roll options'
 
   return (
-    <header className="relative z-20 h-13 w-full border-b border-sr-line bg-sr-surface px-4 text-sr-ink">
+    <header className="border-sr-line bg-sr-surface text-sr-ink relative z-20 h-13 w-full border-b px-4">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_1fr] items-center gap-3">
         {/* Left cluster: Back + Title */}
         <div className="flex min-w-0 items-center gap-2.5">
@@ -161,7 +161,7 @@ export default function TopBar({
           </ButtonWithTooltip>
           {title && (
             <span
-              className="truncate text-[13px] font-semibold tracking-[-0.01em] text-sr-ink"
+              className="text-sr-ink truncate text-[13px] font-semibold tracking-[-0.01em]"
               title={title}
             >
               {title}
@@ -173,7 +173,7 @@ export default function TopBar({
         <div className="relative" ref={modePopoverRef}>
           <div
             className={clsx(
-              'flex h-[30px] w-[308px] items-center border border-sr-line bg-sr-surface-2 p-0.5 text-[11px] font-semibold transition-all',
+              'border-sr-line bg-sr-surface-2 flex h-[30px] w-[308px] items-center border p-0.5 text-[11px] font-semibold transition-all',
               modeOptionsOpen ? 'rounded-t-2xl rounded-b-none' : 'rounded-full',
             )}
           >
@@ -205,7 +205,7 @@ export default function TopBar({
                 aria-controls="visualization-options"
                 onPress={() => setModeOptionsOpen((prev) => !prev)}
                 className={clsx(
-                  'ml-0.5 flex h-[24px] w-7 cursor-pointer items-center justify-center rounded-full border-l border-sr-line/60 text-sr-ink-2 transition outline-none hover:text-sr-ink',
+                  'border-sr-line/60 text-sr-ink-2 hover:text-sr-ink ml-0.5 flex h-[24px] w-7 cursor-pointer items-center justify-center rounded-full border-l transition outline-none',
                   modeOptionsOpen && 'bg-sr-surface text-sr-ink',
                 )}
               >
@@ -223,13 +223,13 @@ export default function TopBar({
           {modeOptionsOpen && (
             <div
               id="visualization-options"
-              className="absolute top-full left-0 z-30 w-[308px] space-y-2.5 rounded-t-none rounded-b-2xl border border-t-0 border-sr-line bg-sr-surface/95 px-3.5 py-3 text-xs text-sr-ink shadow-xl backdrop-blur-md"
+              className="border-sr-line bg-sr-surface/95 text-sr-ink absolute top-full left-0 z-30 w-[308px] space-y-2.5 rounded-t-none rounded-b-2xl border border-t-0 px-3.5 py-3 text-xs shadow-xl backdrop-blur-md"
             >
               {config.visualization === 'score' && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Cursor</span>
-                    <div className="flex rounded-md border border-sr-line bg-sr-surface-2 p-0.5 text-[11px] font-medium">
+                    <span className="text-sr-ink-2 font-medium">Cursor</span>
+                    <div className="border-sr-line bg-sr-surface-2 flex rounded-md border p-0.5 text-[11px] font-medium">
                       {(
                         [
                           { id: 'continuous', label: 'Continuous' },
@@ -253,7 +253,7 @@ export default function TopBar({
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Measure numbers</span>
+                    <span className="text-sr-ink-2 font-medium">Measure numbers</span>
                     <select
                       aria-label="Measure numbers"
                       value={scoreOptions.measureNumbers}
@@ -262,7 +262,7 @@ export default function TopBar({
                           measureNumbers: e.target.value as ScoreMeasureNumbersMode,
                         })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       <option value="every">Every measure</option>
                       <option value="every-4th">Every 4th</option>
@@ -272,34 +272,34 @@ export default function TopBar({
                     </select>
                   </div>
                   <label className="flex cursor-pointer items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Emphasize sounding notes</span>
+                    <span className="text-sr-ink-2 font-medium">Emphasize sounding notes</span>
                     <input
                       type="checkbox"
                       checked={scoreOptions.emphasizeSoundingNotes}
                       onChange={(e) =>
                         updateScoreOptions({ emphasizeSoundingNotes: e.target.checked })
                       }
-                      className="h-3.5 w-3.5 accent-sr-accent"
+                      className="accent-sr-accent h-3.5 w-3.5"
                     />
                   </label>
                   <label className="flex cursor-pointer items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Dark score</span>
+                    <span className="text-sr-ink-2 font-medium">Dark score</span>
                     <input
                       type="checkbox"
                       checked={isDarkScore}
                       onChange={(e) => updateScoreOptions({ darkScore: e.target.checked })}
-                      className="h-3.5 w-3.5 accent-sr-accent"
+                      className="accent-sr-accent h-3.5 w-3.5"
                     />
                   </label>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Note labels</span>
+                    <span className="text-sr-ink-2 font-medium">Note labels</span>
                     <select
                       aria-label="Note labels"
                       value={config.noteLabels}
                       onChange={(e) =>
                         onChangeConfig({ ...config, noteLabels: e.target.value as NOTE_LABELS })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       <option value="none">None</option>
                       <option value="alphabetical">Alphabetical</option>
@@ -312,23 +312,23 @@ export default function TopBar({
               {config.visualization === 'sheet' && (
                 <>
                   <label className="flex cursor-pointer items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Dark score</span>
+                    <span className="text-sr-ink-2 font-medium">Dark score</span>
                     <input
                       type="checkbox"
                       checked={isDarkScore}
                       onChange={(e) => updateScoreOptions({ darkScore: e.target.checked })}
-                      className="h-3.5 w-3.5 accent-sr-accent"
+                      className="accent-sr-accent h-3.5 w-3.5"
                     />
                   </label>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Note labels</span>
+                    <span className="text-sr-ink-2 font-medium">Note labels</span>
                     <select
                       aria-label="Note labels"
                       value={config.noteLabels}
                       onChange={(e) =>
                         onChangeConfig({ ...config, noteLabels: e.target.value as NOTE_LABELS })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       <option value="none">None</option>
                       <option value="alphabetical">Alphabetical</option>
@@ -336,18 +336,18 @@ export default function TopBar({
                     </select>
                   </div>
                   <label className="flex cursor-pointer items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Colored notes</span>
+                    <span className="text-sr-ink-2 font-medium">Colored notes</span>
                     <input
                       type="checkbox"
                       checked={config.coloredNotes}
                       onChange={(e) =>
                         onChangeConfig({ ...config, coloredNotes: e.target.checked })
                       }
-                      className="h-3.5 w-3.5 accent-sr-accent"
+                      className="accent-sr-accent h-3.5 w-3.5"
                     />
                   </label>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Key signature</span>
+                    <span className="text-sr-ink-2 font-medium">Key signature</span>
                     <select
                       aria-label="Key signature"
                       value={config.keySignature ?? song?.keySignature ?? 'unknown'}
@@ -360,7 +360,7 @@ export default function TopBar({
                               : (e.target.value as KEY_SIGNATURE),
                         })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       <option value="unknown">Unknown</option>
                       {getKeySignatures().map((k) => (
@@ -376,14 +376,14 @@ export default function TopBar({
               {config.visualization === 'falling-notes' && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Piano style</span>
+                    <span className="text-sr-ink-2 font-medium">Piano style</span>
                     <select
                       aria-label="Piano style"
                       value={pianoRollOptions.pianoStyle}
                       onChange={(e) =>
                         updatePianoRollOptions({ pianoStyle: e.target.value as PianoStyle })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       <option value="studio">Studio</option>
                       <option value="classic">Classic</option>
@@ -392,7 +392,7 @@ export default function TopBar({
                     </select>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Note colors</span>
+                    <span className="text-sr-ink-2 font-medium">Note colors</span>
                     <select
                       aria-label="Note colors"
                       value={pianoRollOptions.colorPreset}
@@ -401,7 +401,7 @@ export default function TopBar({
                           colorPreset: e.target.value as PianoRollPaletteId,
                         })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       {Object.entries(PIANO_ROLL_PALETTES).map(([id, entry]) => (
                         <option key={id} value={id}>
@@ -413,7 +413,7 @@ export default function TopBar({
                   </div>
                   {pianoRollOptions.colorPreset === 'custom' && (
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <label className="flex items-center gap-1.5 text-sr-ink-2">
+                      <label className="text-sr-ink-2 flex items-center gap-1.5">
                         <span>LH</span>
                         <input
                           type="color"
@@ -428,10 +428,10 @@ export default function TopBar({
                               },
                             })
                           }
-                          className="h-5 w-7 cursor-pointer rounded border border-sr-line-2 bg-transparent"
+                          className="border-sr-line-2 h-5 w-7 cursor-pointer rounded border bg-transparent"
                         />
                       </label>
-                      <label className="flex items-center gap-1.5 text-sr-ink-2">
+                      <label className="text-sr-ink-2 flex items-center gap-1.5">
                         <span>RH</span>
                         <input
                           type="color"
@@ -446,20 +446,20 @@ export default function TopBar({
                               },
                             })
                           }
-                          className="h-5 w-7 cursor-pointer rounded border border-sr-line-2 bg-transparent"
+                          className="border-sr-line-2 h-5 w-7 cursor-pointer rounded border bg-transparent"
                         />
                       </label>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-sr-ink-2">Note labels</span>
+                    <span className="text-sr-ink-2 font-medium">Note labels</span>
                     <select
                       aria-label="Note labels"
                       value={config.noteLabels}
                       onChange={(e) =>
                         onChangeConfig({ ...config, noteLabels: e.target.value as NOTE_LABELS })
                       }
-                      className="rounded border border-sr-line-2 bg-sr-surface px-2 py-1 text-[11px] font-medium text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line-2 bg-sr-surface text-sr-ink focus:border-sr-accent rounded border px-2 py-1 text-[11px] font-medium outline-none"
                     >
                       <option value="none">None</option>
                       <option value="alphabetical">Alphabetical</option>
@@ -475,7 +475,7 @@ export default function TopBar({
         {/* Right cluster: Practice pill + Song settings + MIDI + Theme */}
         <div className="flex items-center gap-1.5 justify-self-end">
           <div className="relative" ref={practicePopoverRef}>
-            <div className="flex h-[30px] items-center rounded-full border border-sr-line bg-sr-surface-2 p-0.5 text-[11px] font-semibold">
+            <div className="border-sr-line bg-sr-surface-2 flex h-[30px] items-center rounded-full border p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
                 aria-pressed={practiceOptions.enabled}
@@ -496,7 +496,7 @@ export default function TopBar({
                 aria-expanded={practiceOptionsOpen}
                 onClick={() => setPracticeOptionsOpen((prev) => !prev)}
                 className={clsx(
-                  'ml-0.5 flex h-[24px] w-6 cursor-pointer items-center justify-center rounded-full border-l border-sr-line/60 text-sr-ink-2 transition hover:text-sr-ink',
+                  'border-sr-line/60 text-sr-ink-2 hover:text-sr-ink ml-0.5 flex h-[24px] w-6 cursor-pointer items-center justify-center rounded-full border-l transition',
                   practiceOptionsOpen && 'bg-sr-surface text-sr-ink',
                 )}
               >
@@ -509,9 +509,9 @@ export default function TopBar({
               </button>
             </div>
             {practiceOptionsOpen && (
-              <div className="absolute top-full right-0 z-30 mt-1.5 w-52 space-y-2.5 rounded-2xl border border-sr-line bg-sr-surface/95 px-3.5 py-3 text-xs text-sr-ink shadow-xl backdrop-blur-md">
+              <div className="border-sr-line bg-sr-surface/95 text-sr-ink absolute top-full right-0 z-30 mt-1.5 w-52 space-y-2.5 rounded-2xl border px-3.5 py-3 text-xs shadow-xl backdrop-blur-md">
                 <label className="flex cursor-pointer items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Show floating stats</span>
+                  <span className="text-sr-ink-2 font-medium">Show floating stats</span>
                   <input
                     type="checkbox"
                     checked={statsVisible || practiceOptions.showFloatingStats}
@@ -519,25 +519,25 @@ export default function TopBar({
                       updatePracticeOptions({ showFloatingStats: e.target.checked })
                       onClickStats(e as any)
                     }}
-                    className="h-3.5 w-3.5 accent-sr-accent"
+                    className="accent-sr-accent h-3.5 w-3.5"
                   />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Toast after each bar</span>
+                  <span className="text-sr-ink-2 font-medium">Toast after each bar</span>
                   <input
                     type="checkbox"
                     checked={practiceOptions.toastAfterBar}
                     onChange={(e) => updatePracticeOptions({ toastAfterBar: e.target.checked })}
-                    className="h-3.5 w-3.5 accent-sr-accent"
+                    className="accent-sr-accent h-3.5 w-3.5"
                   />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between gap-2">
-                  <span className="font-medium text-sr-ink-2">Toast after each run</span>
+                  <span className="text-sr-ink-2 font-medium">Toast after each run</span>
                   <input
                     type="checkbox"
                     checked={practiceOptions.toastAfterRun}
                     onChange={(e) => updatePracticeOptions({ toastAfterRun: e.target.checked })}
-                    className="h-3.5 w-3.5 accent-sr-accent"
+                    className="accent-sr-accent h-3.5 w-3.5"
                   />
                 </label>
               </div>
@@ -570,7 +570,11 @@ export default function TopBar({
             tooltip={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={toggleTheme}
           >
-            {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            {isDark ? (
+              <Sun className="h-[18px] w-[18px]" />
+            ) : (
+              <Moon className="h-[18px] w-[18px]" />
+            )}
           </ButtonWithTooltip>
         </div>
       </div>

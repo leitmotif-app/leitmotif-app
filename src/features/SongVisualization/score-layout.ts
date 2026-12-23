@@ -185,10 +185,7 @@ function computeSlotXMap(
   return map
 }
 
-function computeNoteOffsetsX(
-  chord: ScoreChordEvent,
-  stemDir: StemDirection,
-): number[] {
+function computeNoteOffsetsX(chord: ScoreChordEvent, stemDir: StemDirection): number[] {
   const offsets = chord.notes.map(() => 0)
   if (chord.notes.length < 2) return offsets
 
@@ -302,14 +299,12 @@ function layoutStaffMeasure(
               : -1
 
     const noteOffsetsX = computeNoteOffsetsX(ev, stemDir)
-    const stemX =
-      stemDir === -1 ? x + SCORE_NOTEHEAD_WIDTH * 0.95 : x + SCORE_NOTEHEAD_WIDTH * 0.05
+    const stemX = stemDir === -1 ? x + SCORE_NOTEHEAD_WIDTH * 0.95 : x + SCORE_NOTEHEAD_WIDTH * 0.05
 
     const topNoteY = staffTopY + minRow * SCORE_HALF_SPACE
     const bottomNoteY = staffTopY + maxRow * SCORE_HALF_SPACE
     const stemBaseY = stemDir === -1 ? bottomNoteY : topNoteY
-    const rawTipY =
-      stemDir === -1 ? topNoteY - SCORE_STEM_LENGTH : bottomNoteY + SCORE_STEM_LENGTH
+    const rawTipY = stemDir === -1 ? topNoteY - SCORE_STEM_LENGTH : bottomNoteY + SCORE_STEM_LENGTH
 
     // Standard engraving rule: extend stem to at least the middle line if far outside staff
     const middleLineY = staffTopY + SCORE_STAFF_SPACE * 2
@@ -419,10 +414,7 @@ function layoutStaffMeasure(
  */
 export function computeScoreLayout(model: ScoreModel, viewportWidth: number): ScoreLayout {
   const marginX = viewportWidth < 600 ? 18 : 64
-  const pageWidth = Math.max(
-    280,
-    Math.min(SCORE_MAX_PAGE_WIDTH, viewportWidth - marginX * 2),
-  )
+  const pageWidth = Math.max(280, Math.min(SCORE_MAX_PAGE_WIDTH, viewportWidth - marginX * 2))
   const pageX = Math.max(marginX, Math.floor((viewportWidth - pageWidth) / 2))
 
   if (model.measures.length === 0) {
@@ -449,7 +441,9 @@ export function computeScoreLayout(model: ScoreModel, viewportWidth: number): Sc
     const m = model.measures[i]
     const includeTs = m.timeSignatureChanged
     const nextM = model.measures[i + 1]
-    const hasEndCourtesyClef = Boolean(nextM && (nextM.treble.clefChanged || nextM.bass.clefChanged))
+    const hasEndCourtesyClef = Boolean(
+      nextM && (nextM.treble.clefChanged || nextM.bass.clefChanged),
+    )
     const estWidth = estimateMeasureMinWidth(m, includeTs, hasEndCourtesyClef)
 
     if (currentGroup.length > 0 && currentUsedWidth + estWidth > pageWidth) {
@@ -643,11 +637,7 @@ export function getMeasureCursorX(
 /**
  * Hit-test a point in document coordinates (x, docY) to find the target seek time in seconds.
  */
-export function findSeekTimeAtPoint(
-  layout: ScoreLayout,
-  x: number,
-  docY: number,
-): number | null {
+export function findSeekTimeAtPoint(layout: ScoreLayout, x: number, docY: number): number | null {
   for (const sys of layout.systems) {
     if (docY >= sys.topY - 24 && docY <= sys.bottomY + 24) {
       for (const m of sys.measures) {

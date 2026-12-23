@@ -1,9 +1,5 @@
 import { AppBar } from '@/components'
-import {
-  authUserAtom,
-  DAILY_STREAK_UPDATED_EVENT,
-  notifySyncDirty,
-} from '@/features/auth'
+import { authUserAtom, DAILY_STREAK_UPDATED_EVENT, notifySyncDirty } from '@/features/auth'
 import { useAtomValue } from 'jotai'
 import { CheckCircle2, Flame, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -72,7 +68,11 @@ export default function DailyChallengePage() {
   const [clef, setClef] = useState<ClefMode>('treble')
   const dateKey = useMemo(() => getDailyDateKey(), [])
   const passage = useMemo(() => generateDailyPassage(clef), [clef])
-  const [stats, setStats] = useState<DailyStats>({ streak: 0, lastCompletedDate: null, bestAccuracy: 0 })
+  const [stats, setStats] = useState<DailyStats>({
+    streak: 0,
+    lastCompletedDate: null,
+    bestAccuracy: 0,
+  })
   const [index, setIndex] = useState(0)
   const [misses, setMisses] = useState(0)
   const [showLabels, setShowLabels] = useState(false)
@@ -144,13 +144,12 @@ export default function DailyChallengePage() {
 
   useMidiNoteListener(handleNote)
 
-  const accuracy =
-    index + misses === 0 ? 100 : Math.round((index / (index + misses)) * 100)
+  const accuracy = index + misses === 0 ? 100 : Math.round((index / (index + misses)) * 100)
 
   return (
     <>
       <title>Daily Étude | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[920px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -159,17 +158,19 @@ export default function DailyChallengePage() {
             subtitle="Today's sight-reading phrase. Play each note with MIDI, mic, or keys A-K."
             badges={
               <>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-sr-ink-2">
+                <span className="border-sr-line bg-sr-surface-2 text-sr-ink-2 rounded-full border px-3 py-1">
                   {dateKey}
                 </span>
                 <span
-                  title={user ? 'Synced to your cloud account' : 'Sign in to sync streak across devices'}
+                  title={
+                    user ? 'Synced to your cloud account' : 'Sign in to sync streak across devices'
+                  }
                   className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-amber-600 dark:text-amber-300"
                 >
                   <Flame className="h-3.5 w-3.5" />
                   {stats.streak}d streak
                 </span>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-sr-ink">
+                <span className="border-sr-line bg-sr-surface-2 text-sr-ink rounded-full border px-3 py-1">
                   {index} / {passage.length}
                 </span>
                 <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-emerald-600 dark:text-emerald-400">
@@ -179,7 +180,7 @@ export default function DailyChallengePage() {
             }
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-sr-line bg-sr-surface-2/90 p-4">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border p-4">
             <div className="flex items-center gap-3">
               <ClefToggle
                 value={clef}
@@ -191,12 +192,12 @@ export default function DailyChallengePage() {
               <button
                 type="button"
                 onClick={reset}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-3.5 py-1.5 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restart
               </button>
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-sr-ink-2">
+              <label className="text-sr-ink-2 flex cursor-pointer items-center gap-2 text-xs">
                 <input
                   type="checkbox"
                   checked={showLabels}
@@ -207,7 +208,7 @@ export default function DailyChallengePage() {
               </label>
             </div>
             {!isComplete && (
-              <span className="font-mono text-xs text-sr-ink-2">
+              <span className="text-sr-ink-2 font-mono text-xs">
                 Target:{' '}
                 <strong className="text-sr-ink">
                   {showLabels ? formatMidiNote(passage[index]) : 'Read staff'}
@@ -219,15 +220,18 @@ export default function DailyChallengePage() {
           {isComplete ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-[26px] border border-emerald-500/25 bg-emerald-500/10 p-10 text-center">
               <CheckCircle2 className="h-10 w-10 text-emerald-500" />
-              <h2 className="text-xl font-semibold text-sr-ink">Daily Étude Complete!</h2>
-              <p className="text-sm text-sr-ink-2">
-                Finished in <span className="font-mono text-sr-ink">{elapsedSec ?? 0}s</span> with{' '}
-                <span className="font-mono text-emerald-600 dark:text-emerald-300">{accuracy}%</span> accuracy.
+              <h2 className="text-sr-ink text-xl font-semibold">Daily Étude Complete!</h2>
+              <p className="text-sr-ink-2 text-sm">
+                Finished in <span className="text-sr-ink font-mono">{elapsedSec ?? 0}s</span> with{' '}
+                <span className="font-mono text-emerald-600 dark:text-emerald-300">
+                  {accuracy}%
+                </span>{' '}
+                accuracy.
               </p>
               <button
                 type="button"
                 onClick={reset}
-                className="mt-2 cursor-pointer rounded-full bg-sr-ink px-5 py-2 text-xs font-semibold text-sr-surface transition hover:opacity-90"
+                className="bg-sr-ink text-sr-surface mt-2 cursor-pointer rounded-full px-5 py-2 text-xs font-semibold transition hover:opacity-90"
               >
                 Play Again
               </button>

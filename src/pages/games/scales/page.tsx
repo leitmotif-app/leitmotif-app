@@ -41,10 +41,13 @@ export default function ScalePracticePage() {
     if (!metronomeOn) return
     let beat = 0
     playMetronomeClick(true)
-    const id = setInterval(() => {
-      beat = (beat + 1) % 4
-      playMetronomeClick(beat === 0)
-    }, (60 / bpm) * 1000)
+    const id = setInterval(
+      () => {
+        beat = (beat + 1) % 4
+        playMetronomeClick(beat === 0)
+      },
+      (60 / bpm) * 1000,
+    )
     return () => clearInterval(id)
   }, [metronomeOn, bpm])
 
@@ -73,7 +76,7 @@ export default function ScalePracticePage() {
   return (
     <>
       <title>Scale Studio | Leitmotif</title>
-      <div className="lm-studio-bg flex min-h-screen flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen flex-col">
         <AppBar />
 
         <main className="mx-auto flex w-full max-w-[920px] flex-1 flex-col gap-6 px-6 pt-8 pb-16">
@@ -82,23 +85,23 @@ export default function ScalePracticePage() {
             subtitle="Practice Major, Minor, and Chromatic scales across all keys with optional metronome sync."
             badges={
               <>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-emerald-600 dark:text-emerald-400">
+                <span className="border-sr-line bg-sr-surface-2 rounded-full border px-3 py-1 text-emerald-600 dark:text-emerald-400">
                   Completed: {completedCount}
                 </span>
-                <span className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1 text-sr-ink-2">
+                <span className="border-sr-line bg-sr-surface-2 text-sr-ink-2 rounded-full border px-3 py-1">
                   Note {noteIdx + 1} / {notes.length}
                 </span>
               </>
             }
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-sr-line bg-sr-surface-2/90 p-4">
+          <div className="border-sr-line bg-sr-surface-2/90 flex flex-wrap items-center justify-between gap-4 rounded-[22px] border p-4">
             <div className="flex flex-wrap items-center gap-3">
               <ClefToggle value={clef} onChange={setClef} includeGrand={false} />
               <select
                 value={scaleId}
                 onChange={(e) => setScaleId(e.target.value)}
-                className="rounded-full border border-sr-line bg-sr-surface px-3.5 py-1.5 text-xs font-medium text-sr-ink"
+                className="border-sr-line bg-sr-surface text-sr-ink rounded-full border px-3.5 py-1.5 text-xs font-medium"
               >
                 {ALL_SCALES.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -110,13 +113,13 @@ export default function ScalePracticePage() {
               <button
                 type="button"
                 onClick={() => setNoteIdx(0)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-3.5 py-1.5 text-xs font-medium text-sr-ink transition hover:bg-sr-surface-3"
+                className="border-sr-line bg-sr-surface text-sr-ink hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
               </button>
 
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-sr-ink-2">
+              <label className="text-sr-ink-2 flex cursor-pointer items-center gap-2 text-xs">
                 <input
                   type="checkbox"
                   checked={showLabels}
@@ -137,10 +140,14 @@ export default function ScalePracticePage() {
                     : 'border-sr-line bg-sr-surface text-sr-ink-2 hover:text-sr-ink'
                 }`}
               >
-                {metronomeOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                {metronomeOn ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
                 Metronome
               </button>
-              <label className="flex items-center gap-2 font-mono text-xs text-sr-ink-2">
+              <label className="text-sr-ink-2 flex items-center gap-2 font-mono text-xs">
                 <span>{bpm}</span>
                 <input
                   type="range"

@@ -102,12 +102,7 @@ export type ScoreCursorMode = 'continuous' | 'snap'
 export type ScoreMeasureNumbersMode = 'every' | 'every-4th' | 'every-8th' | 'system-starts' | 'none'
 export type PianoStyle = 'studio' | 'classic' | 'minimal' | 'midnight'
 export type PianoRollPaletteId =
-  | 'sky-amber'
-  | 'violet-amber'
-  | 'emerald-coral'
-  | 'crimson-cyan'
-  | 'monochrome'
-  | 'custom'
+  'sky-amber' | 'violet-amber' | 'emerald-coral' | 'crimson-cyan' | 'monochrome' | 'custom'
 export type PianoRollOptions = {
   pianoStyle: PianoStyle
   colorPreset: PianoRollPaletteId

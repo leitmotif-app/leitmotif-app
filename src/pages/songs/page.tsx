@@ -167,9 +167,7 @@ function selectHighlightPreview(song: Song): {
 
   if (totalDur > PREVIEW_DURATION_SEC + 1.5) {
     const maxStart = Math.max(0, totalDur - PREVIEW_DURATION_SEC)
-    const measureStarts = (song.measures ?? [])
-      .map((m) => m.time)
-      .filter((t) => t <= maxStart)
+    const measureStarts = (song.measures ?? []).map((m) => m.time).filter((t) => t <= maxStart)
     const candidates =
       measureStarts.length > 0
         ? measureStarts
@@ -285,7 +283,7 @@ function SongPhraseMotif({
   const staticNotes = useMemo(() => {
     return Array.from({ length: 8 }, (_, i) => {
       const lane = ((hash >>> ((i * 3) % 24)) + i * 2) % 6
-      const width = 9 + (((hash >>> ((i * 5) % 20)) % 3) * 4)
+      const width = 9 + ((hash >>> ((i * 5) % 20)) % 3) * 4
       return {
         x: 6 + i * 23,
         y: 5 + lane * 4,
@@ -309,7 +307,12 @@ function SongPhraseMotif({
   }, [previewNotes])
 
   const liveNotes = useMemo(() => {
-    if (!isPreviewing || !previewNotes || previewNotes.length === 0 || previewTimeSec === undefined) {
+    if (
+      !isPreviewing ||
+      !previewNotes ||
+      previewNotes.length === 0 ||
+      previewTimeSec === undefined
+    ) {
       return null
     }
     const windowBack = 1.2
@@ -341,7 +344,7 @@ function SongPhraseMotif({
   return (
     <div
       className={clsx(
-        'relative w-full overflow-hidden rounded-xl border border-sr-line/60 bg-sr-surface/40 px-2 py-1 transition-all duration-300 group-hover:border-sr-line-2 group-hover:bg-sr-surface/65',
+        'border-sr-line/60 bg-sr-surface/40 group-hover:border-sr-line-2 group-hover:bg-sr-surface/65 relative w-full overflow-hidden rounded-xl border px-2 py-1 transition-all duration-300',
         isPreviewing ? 'mt-1 h-11' : 'mt-4 h-8',
       )}
       aria-hidden="true"
@@ -380,11 +383,7 @@ function SongPhraseMotif({
                 rx={1.4}
                 fill={note.isLit ? accentHex : 'currentColor'}
                 className={note.isLit ? 'opacity-95' : 'opacity-22'}
-                style={
-                  note.isLit
-                    ? { filter: `drop-shadow(0 0 3px ${accentHex})` }
-                    : undefined
-                }
+                style={note.isLit ? { filter: `drop-shadow(0 0 3px ${accentHex})` } : undefined}
               />
             ))}
           </>
@@ -789,8 +788,7 @@ export default function SelectSongPage() {
   const stageSongMeta = useMemo(
     () =>
       stageSongId
-        ? (songs.find((s) => s.id === stageSongId) ??
-            replaySongs.find((s) => s.id === stageSongId))
+        ? (songs.find((s) => s.id === stageSongId) ?? replaySongs.find((s) => s.id === stageSongId))
         : undefined,
     [songs, replaySongs, stageSongId],
   )
@@ -799,7 +797,7 @@ export default function SelectSongPage() {
     () =>
       previewSongId
         ? (songs.find((s) => s.id === previewSongId) ??
-            replaySongs.find((s) => s.id === previewSongId))
+          replaySongs.find((s) => s.id === previewSongId))
         : undefined,
     [songs, replaySongs, previewSongId],
   )
@@ -826,7 +824,7 @@ export default function SelectSongPage() {
       <Modal
         show={isUploadFormOpen}
         onClose={() => setUploadForm(false)}
-        className="w-[min(100vw,500px)] rounded-2xl border border-sr-line bg-sr-surface text-sr-ink shadow-2xl"
+        className="border-sr-line bg-sr-surface text-sr-ink w-[min(100vw,500px)] rounded-2xl border shadow-2xl"
       >
         <ManageFoldersForm onClose={() => setUploadForm(false)} />
       </Modal>
@@ -848,7 +846,7 @@ export default function SelectSongPage() {
           setScanModalOpen(false)
           setInitialScanBlob(null)
         }}
-        className="w-[min(94vw,820px)] max-h-[90vh] overflow-visible bg-transparent p-0 text-sr-ink [&>button]:hidden"
+        className="text-sr-ink max-h-[90vh] w-[min(94vw,820px)] overflow-visible bg-transparent p-0 [&>button]:hidden"
         modalClassName="w-auto max-w-none bg-transparent border-none shadow-none p-0"
         overlayClassName="bg-black/65 backdrop-blur-sm"
       >
@@ -870,7 +868,7 @@ export default function SelectSongPage() {
       <Modal
         show={Boolean(stageSongMeta)}
         onClose={() => setStageSongId(null)}
-        className="w-[min(94vw,520px)] max-h-[88vh] overflow-hidden rounded-[24px] border border-sr-line bg-sr-surface p-0 text-sr-ink shadow-2xl [&>button]:hidden"
+        className="border-sr-line bg-sr-surface text-sr-ink max-h-[88vh] w-[min(94vw,520px)] overflow-hidden rounded-[24px] border p-0 shadow-2xl [&>button]:hidden"
         modalClassName="bg-transparent border-none shadow-none"
         overlayClassName="bg-black/60 backdrop-blur-sm"
       >
@@ -879,7 +877,7 @@ export default function SelectSongPage() {
             type="button"
             aria-label="Close preview"
             onClick={() => setStageSongId(null)}
-            className="absolute top-3.5 right-3.5 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface/90 text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+            className="border-sr-line bg-sr-surface/90 text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink absolute top-3.5 right-3.5 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -887,7 +885,7 @@ export default function SelectSongPage() {
         </div>
       </Modal>
 
-      <div className="lm-studio-bg flex min-h-screen w-full flex-col text-sr-ink">
+      <div className="lm-studio-bg text-sr-ink flex min-h-screen w-full flex-col">
         <AppBar />
 
         <input
@@ -937,7 +935,9 @@ export default function SelectSongPage() {
         <input
           ref={pasteFileInputRef}
           type="file"
-          accept={[...SUPPORTED_SONG_EXTENSIONS, '.png', '.jpg', '.jpeg', '.webp', 'image/*'].join(',')}
+          accept={[...SUPPORTED_SONG_EXTENSIONS, '.png', '.jpg', '.jpeg', '.webp', 'image/*'].join(
+            ',',
+          )}
           className="hidden"
           onChange={async (e) => {
             const file = e.target.files?.[0]
@@ -960,8 +960,8 @@ export default function SelectSongPage() {
           {/* Header Row */}
           <div className="lm-fade-up flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-baseline gap-3">
-              <h1 className="text-3xl font-semibold tracking-[-0.03em] text-sr-ink">Library</h1>
-              <span className="font-mono text-xs text-sr-ink-2">
+              <h1 className="text-sr-ink text-3xl font-semibold tracking-[-0.03em]">Library</h1>
+              <span className="text-sr-ink-2 font-mono text-xs">
                 {filteredSongs.length} {filteredSongs.length === 1 ? 'piece' : 'pieces'}
               </span>
             </div>
@@ -973,7 +973,7 @@ export default function SelectSongPage() {
                     const pick = filteredSongs[Math.floor(Math.random() * filteredSongs.length)]
                     if (pick) setStageSongId(pick.id)
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-3.5 py-2 text-xs font-medium text-sr-ink transition hover:border-sr-line-2 hover:bg-sr-surface-3 active:scale-95"
+                  className="border-sr-line bg-sr-surface-2 text-sr-ink hover:border-sr-line-2 hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-95"
                 >
                   <Shuffle className="h-3.5 w-3.5" />
                   <span>Surprise me</span>
@@ -982,7 +982,7 @@ export default function SelectSongPage() {
               <button
                 type="button"
                 onClick={() => setPasteChooserOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90 active:scale-95"
+                className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition hover:opacity-90 active:scale-95"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>Import files</span>
@@ -990,7 +990,7 @@ export default function SelectSongPage() {
               <button
                 type="button"
                 onClick={() => setUploadForm(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2/85 px-4 py-2 text-xs font-medium text-sr-ink backdrop-blur-md transition hover:border-sr-line-2 hover:bg-sr-surface-3"
+                className="border-sr-line bg-sr-surface-2/85 text-sr-ink hover:border-sr-line-2 hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium backdrop-blur-md transition"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
                 <span>Folders</span>
@@ -999,7 +999,10 @@ export default function SelectSongPage() {
           </div>
 
           {/* Filter Chips + Pill Search + View Switcher */}
-          <div className="lm-fade-up flex flex-wrap items-center justify-between gap-3" style={{ animationDelay: '50ms' }}>
+          <div
+            className="lm-fade-up flex flex-wrap items-center justify-between gap-3"
+            style={{ animationDelay: '50ms' }}
+          >
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -1008,7 +1011,7 @@ export default function SelectSongPage() {
                   'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95',
                   activeTab === 'all'
                     ? 'bg-sr-ink text-sr-surface shadow-xs'
-                    : 'border border-sr-line bg-sr-surface-2/80 text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3/70 hover:text-sr-ink',
+                    : 'border-sr-line bg-sr-surface-2/80 text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3/70 hover:text-sr-ink border',
                 )}
               >
                 <span>All</span>
@@ -1023,14 +1026,14 @@ export default function SelectSongPage() {
                     'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95',
                     activeTab === chip.id
                       ? 'bg-sr-ink text-sr-surface shadow-xs'
-                      : 'border border-sr-line bg-sr-surface-2/80 text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3/70 hover:text-sr-ink',
+                      : 'border-sr-line bg-sr-surface-2/80 text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3/70 hover:text-sr-ink border',
                   )}
                 >
                   <span>{chip.label}</span>
                   {chip.showBadge && chip.count > 0 && (
                     <span
                       className={clsx(
-                        'rounded-full px-1.5 py-0.2 font-mono text-[10px]',
+                        'py-0.2 rounded-full px-1.5 font-mono text-[10px]',
                         activeTab === chip.id
                           ? 'bg-sr-surface/15 text-sr-surface'
                           : 'bg-sr-surface text-sr-ink-2',
@@ -1044,7 +1047,10 @@ export default function SelectSongPage() {
 
               {emptyTabs.length > 0 && (
                 <>
-                  <span className="mx-0.5 hidden h-4 w-px bg-sr-line sm:inline-block" aria-hidden="true" />
+                  <span
+                    className="bg-sr-line mx-0.5 hidden h-4 w-px sm:inline-block"
+                    aria-hidden="true"
+                  />
                   {emptyTabs.map((chip) => (
                     <button
                       key={chip.id}
@@ -1054,7 +1060,7 @@ export default function SelectSongPage() {
                         'inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95',
                         activeTab === chip.id
                           ? 'bg-sr-ink text-sr-surface shadow-xs'
-                          : 'border border-dashed border-sr-line bg-transparent text-sr-ink-3 opacity-70 hover:border-sr-line-2 hover:text-sr-ink-2 hover:opacity-100',
+                          : 'border-sr-line text-sr-ink-3 hover:border-sr-line-2 hover:text-sr-ink-2 border border-dashed bg-transparent opacity-70 hover:opacity-100',
                       )}
                     >
                       <span>{chip.label}</span>
@@ -1069,14 +1075,14 @@ export default function SelectSongPage() {
                 value={sortMode}
                 aria-label="Sort pieces"
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="rounded-full border border-sr-line bg-sr-surface-2 px-3 py-1.5 text-xs font-medium text-sr-ink-2 outline-none transition hover:border-sr-line-2 hover:text-sr-ink"
+                className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink rounded-full border px-3 py-1.5 text-xs font-medium transition outline-none"
               >
                 <option value="title">A-Z</option>
                 <option value="shortest">Shortest</option>
                 <option value="longest">Longest</option>
               </select>
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-sr-ink-2" />
+                <Search className="text-sr-ink-2 pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
@@ -1095,10 +1101,10 @@ export default function SelectSongPage() {
                     }
                   }}
                   placeholder="Search pieces…"
-                  className="w-44 rounded-full border border-sr-line bg-sr-surface-2/85 py-1.5 pr-3 pl-8 text-xs text-sr-ink backdrop-blur-md placeholder:text-sr-ink-2 focus:border-sr-accent focus:outline-none sm:w-56"
+                  className="border-sr-line bg-sr-surface-2/85 text-sr-ink placeholder:text-sr-ink-2 focus:border-sr-accent w-44 rounded-full border py-1.5 pr-3 pl-8 text-xs backdrop-blur-md focus:outline-none sm:w-56"
                 />
               </div>
-              <div className="flex rounded-full border border-sr-line bg-sr-surface-2 p-0.5">
+              <div className="border-sr-line bg-sr-surface-2 flex rounded-full border p-0.5">
                 <button
                   type="button"
                   aria-label="Grid view"
@@ -1131,7 +1137,7 @@ export default function SelectSongPage() {
 
           {/* Compact Playlist Selector Strip (shown only inside Playlists tab) */}
           {activeTab === 'playlists' && (
-            <div className="lm-fade-up flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sr-line bg-sr-surface-2/75 px-3.5 py-2.5">
+            <div className="lm-fade-up border-sr-line bg-sr-surface-2/75 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {playlists.map((pl) => {
                   const isSelected = activePlaylist?.id === pl.id
@@ -1152,12 +1158,12 @@ export default function SelectSongPage() {
                           onChange={(e) => setDraftPlaylistName(e.target.value)}
                           autoFocus
                           aria-label="Playlist name"
-                          className="w-32 rounded-full border border-sr-line bg-sr-surface px-3 py-1 text-xs font-medium text-sr-ink outline-none focus:border-sr-accent"
+                          className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent w-32 rounded-full border px-3 py-1 text-xs font-medium outline-none"
                         />
                         <button
                           type="submit"
                           aria-label="Save playlist name"
-                          className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+                          className="bg-sr-ink text-sr-surface flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
                         >
                           <Check className="h-3 w-3" />
                         </button>
@@ -1165,7 +1171,7 @@ export default function SelectSongPage() {
                           type="button"
                           aria-label="Cancel rename"
                           onClick={() => setIsRenamingPlaylist(false)}
-                          className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-2"
+                          className="border-sr-line bg-sr-surface text-sr-ink-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -1210,12 +1216,12 @@ export default function SelectSongPage() {
                       onChange={(e) => setNewPlaylistName(e.target.value)}
                       placeholder="Playlist name..."
                       autoFocus
-                      className="w-36 rounded-full border border-sr-line bg-sr-surface px-3 py-1 text-xs text-sr-ink outline-none focus:border-sr-accent"
+                      className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent w-36 rounded-full border px-3 py-1 text-xs outline-none"
                     />
                     <button
                       type="submit"
                       aria-label="Create playlist"
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+                      className="bg-sr-ink text-sr-surface flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
                     >
                       <Check className="h-3 w-3" />
                     </button>
@@ -1226,7 +1232,7 @@ export default function SelectSongPage() {
                         setIsCreatingPlaylist(false)
                         setNewPlaylistName('')
                       }}
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-2"
+                      className="border-sr-line bg-sr-surface text-sr-ink-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1235,7 +1241,7 @@ export default function SelectSongPage() {
                   <button
                     type="button"
                     onClick={() => setIsCreatingPlaylist(true)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-sr-line-2 px-3 py-1 text-xs font-medium text-sr-ink-2 transition hover:border-sr-ink hover:text-sr-ink"
+                    className="border-sr-line-2 text-sr-ink-2 hover:border-sr-ink hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed px-3 py-1 text-xs font-medium transition"
                   >
                     <Plus className="h-3 w-3" />
                     <span>New playlist</span>
@@ -1252,7 +1258,7 @@ export default function SelectSongPage() {
                       setIsRenamingPlaylist(true)
                     }}
                     title="Rename playlist"
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sr-line bg-sr-surface px-2.5 py-1 text-[11px] text-sr-ink-2 transition hover:text-sr-ink"
+                    className="border-sr-line bg-sr-surface text-sr-ink-2 hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition"
                   >
                     <Pencil className="h-3 w-3" />
                     <span>Rename</span>
@@ -1261,7 +1267,7 @@ export default function SelectSongPage() {
                     type="button"
                     onClick={() => void deletePlaylist(activePlaylist.id)}
                     title="Delete playlist"
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sr-line bg-sr-surface px-2.5 py-1 text-[11px] text-sr-ink-2 transition hover:border-red-500/40 hover:text-red-500"
+                    className="border-sr-line bg-sr-surface text-sr-ink-2 inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition hover:border-red-500/40 hover:text-red-500"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>Delete</span>
@@ -1286,8 +1292,8 @@ export default function SelectSongPage() {
               />
             </div>
           ) : filteredSongs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-sr-line-2 bg-sr-surface-2/40 py-16 text-center">
-              <p className="text-sm font-medium text-sr-ink">
+            <div className="border-sr-line-2 bg-sr-surface-2/40 flex flex-col items-center justify-center rounded-[22px] border border-dashed py-16 text-center">
+              <p className="text-sr-ink text-sm font-medium">
                 {activeTab === 'replays'
                   ? 'No saved replays yet'
                   : activeTab === 'playlists'
@@ -1296,7 +1302,7 @@ export default function SelectSongPage() {
                       : 'No playlists yet'
                     : 'No matching pieces'}
               </p>
-              <p className="mt-1 text-xs text-sr-ink-2">
+              <p className="text-sr-ink-2 mt-1 text-xs">
                 {activeTab === 'replays'
                   ? 'Record in Free Play and click Save Replay to keep your takes here.'
                   : activeTab === 'playlists'
@@ -1308,7 +1314,7 @@ export default function SelectSongPage() {
               {activeTab === 'replays' ? (
                 <Link
                   to="/freeplay"
-                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90"
+                  className="bg-sr-ink text-sr-surface mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition hover:opacity-90"
                 >
                   <span>Open Free Play</span>
                 </Link>
@@ -1316,7 +1322,7 @@ export default function SelectSongPage() {
                 <button
                   type="button"
                   onClick={() => setIsCreatingPlaylist(true)}
-                  className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90"
+                  className="bg-sr-ink text-sr-surface mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition hover:opacity-90"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Create playlist</span>
@@ -1327,7 +1333,7 @@ export default function SelectSongPage() {
                     href={`https://musescore.com/sheetmusic?text=${encodeURIComponent(search.trim())}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-sr-ink px-4 py-2 text-xs font-semibold text-sr-surface shadow-sm transition hover:opacity-90"
+                    className="bg-sr-ink text-sr-surface mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition hover:opacity-90"
                   >
                     <span>Find &ldquo;{search.trim()}&rdquo; on MuseScore</span>
                     <ExternalLink size={13} aria-hidden="true" />
@@ -1392,7 +1398,7 @@ export default function SelectSongPage() {
                         }}
                       />
                       {summary.percent > 0 && (
-                        <div className="absolute right-5 bottom-0 left-5 h-[1.5px] overflow-hidden rounded-full bg-sr-line/35">
+                        <div className="bg-sr-line/35 absolute right-5 bottom-0 left-5 h-[1.5px] overflow-hidden rounded-full">
                           <div
                             className="h-full rounded-full bg-emerald-400/75 transition-all duration-300"
                             style={{ width: `${summary.percent}%` }}
@@ -1403,13 +1409,13 @@ export default function SelectSongPage() {
 
                     <div className="relative z-10">
                       <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface px-2.5 py-0.5 font-mono text-[10px] font-medium text-sr-ink-2 transition-colors group-hover:border-sr-line-2 group-hover:text-sr-ink"
-                        >
+                        <span className="border-sr-line bg-sr-surface text-sr-ink-2 group-hover:border-sr-line-2 group-hover:text-sr-ink inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium transition-colors">
                           <span
                             className={clsx(
                               'h-1.5 w-1.5 rounded-full transition-all duration-300',
-                              isPreviewing ? 'scale-125 animate-pulse' : 'opacity-70 group-hover:opacity-100',
+                              isPreviewing
+                                ? 'scale-125 animate-pulse'
+                                : 'opacity-70 group-hover:opacity-100',
                             )}
                             style={{ backgroundColor: accent.hex }}
                           />
@@ -1418,7 +1424,7 @@ export default function SelectSongPage() {
 
                         <div className="flex items-center gap-1.5">
                           {(isReplay || song.source === 'local' || summary.percent > 0) && (
-                            <span className="text-[10px] font-medium text-sr-ink-3">
+                            <span className="text-sr-ink-3 text-[10px] font-medium">
                               {isReplay ? 'Replay' : song.source === 'local' ? 'Imported' : ''}
                               {summary.percent > 0 && (
                                 <span
@@ -1469,12 +1475,12 @@ export default function SelectSongPage() {
                             onChange={(e) => setDraftSongTitle(e.target.value)}
                             autoFocus
                             aria-label="Song name"
-                            className="min-w-0 flex-1 rounded-xl border border-sr-line bg-sr-surface px-2.5 py-1 text-sm font-semibold text-sr-ink outline-none focus:border-sr-accent"
+                            className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent min-w-0 flex-1 rounded-xl border px-2.5 py-1 text-sm font-semibold outline-none"
                           />
                           <button
                             type="submit"
                             aria-label="Save name"
-                            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface"
+                            className="bg-sr-ink text-sr-surface flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
                           >
                             <Check className="h-3.5 w-3.5" />
                           </button>
@@ -1485,20 +1491,20 @@ export default function SelectSongPage() {
                               setEditingSongId(null)
                               setDraftSongTitle('')
                             }}
-                            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-sr-line bg-sr-surface text-sr-ink-2"
+                            className="border-sr-line bg-sr-surface text-sr-ink-2 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </form>
                       ) : (
                         <h2
-                          className="mt-3.5 line-clamp-1 text-[17px] font-semibold tracking-[-0.015em] text-sr-ink transition-transform duration-300 group-hover:translate-x-0.5"
+                          className="text-sr-ink mt-3.5 line-clamp-1 text-[17px] font-semibold tracking-[-0.015em] transition-transform duration-300 group-hover:translate-x-0.5"
                           title={song.title}
                         >
                           {pieceTitle}
                         </h2>
                       )}
-                      <p className="mt-0.5 line-clamp-1 text-xs text-sr-ink-2">{subtitle}</p>
+                      <p className="text-sr-ink-2 mt-0.5 line-clamp-1 text-xs">{subtitle}</p>
 
                       <SongPhraseMotif
                         hash={hash}
@@ -1520,7 +1526,7 @@ export default function SelectSongPage() {
                               `/play?id=${encodeURIComponent(song.id)}&source=${encodeURIComponent(song.source)}`,
                             )
                           }}
-                          className="lm-pill-cta inline-flex cursor-pointer items-center gap-1 rounded-full bg-sr-ink px-3.5 py-1.5 text-[11px] font-semibold text-sr-surface transition hover:opacity-90 active:scale-95"
+                          className="lm-pill-cta bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition hover:opacity-90 active:scale-95"
                         >
                           <Play className="h-3 w-3" />
                           <span>Play</span>
@@ -1536,7 +1542,7 @@ export default function SelectSongPage() {
                               `/play?id=${encodeURIComponent(song.id)}&source=${encodeURIComponent(song.source)}&practice=1`,
                             )
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-sr-line bg-sr-surface px-3 py-1.5 text-[11px] font-medium text-sr-ink-2 transition hover:border-sr-line-2 hover:text-sr-ink active:scale-95"
+                          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-medium transition active:scale-95"
                         >
                           <Target className="h-3 w-3" />
                           <span>Practice</span>
@@ -1564,7 +1570,7 @@ export default function SelectSongPage() {
                         </button>
 
                         {isMenuOpen && (
-                          <div className="absolute right-0 bottom-9 z-30 w-52 rounded-2xl border border-sr-line bg-sr-surface p-1.5 text-xs shadow-2xl">
+                          <div className="border-sr-line bg-sr-surface absolute right-0 bottom-9 z-30 w-52 rounded-2xl border p-1.5 text-xs shadow-2xl">
                             {canModify && (
                               <button
                                 type="button"
@@ -1573,14 +1579,14 @@ export default function SelectSongPage() {
                                   setEditingSongId(song.id)
                                   setDraftSongTitle(song.title)
                                 }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sr-ink transition hover:bg-sr-surface-2"
+                                className="text-sr-ink hover:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition"
                               >
-                                <Pencil className="h-3.5 w-3.5 text-sr-ink-2" />
+                                <Pencil className="text-sr-ink-2 h-3.5 w-3.5" />
                                 <span>Rename</span>
                               </button>
                             )}
 
-                            <div className="my-1 border-t border-sr-line/60 px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider text-sr-ink-3 uppercase">
+                            <div className="border-sr-line/60 text-sr-ink-3 my-1 border-t px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider uppercase">
                               Playlists
                             </div>
                             {playlists.map((pl) => {
@@ -1590,10 +1596,12 @@ export default function SelectSongPage() {
                                   key={pl.id}
                                   type="button"
                                   onClick={() => void toggleSongInPlaylist(pl.id, song.id)}
-                                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-sr-ink transition hover:bg-sr-surface-2"
+                                  className="text-sr-ink hover:bg-sr-surface-2 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition"
                                 >
                                   <span className="truncate">{pl.name}</span>
-                                  {inPlaylist && <Check className="h-3.5 w-3.5 shrink-0 text-sr-accent" />}
+                                  {inPlaylist && (
+                                    <Check className="text-sr-accent h-3.5 w-3.5 shrink-0" />
+                                  )}
                                 </button>
                               )
                             })}
@@ -1611,12 +1619,12 @@ export default function SelectSongPage() {
                                 value={newCardPlaylistName}
                                 onChange={(e) => setNewCardPlaylistName(e.target.value)}
                                 placeholder="+ New playlist..."
-                                className="min-w-0 flex-1 rounded-lg border border-sr-line bg-sr-surface-2 px-2 py-1 text-[11px] text-sr-ink outline-none focus:border-sr-accent"
+                                className="border-sr-line bg-sr-surface-2 text-sr-ink focus:border-sr-accent min-w-0 flex-1 rounded-lg border px-2 py-1 text-[11px] outline-none"
                               />
                               <button
                                 type="submit"
                                 aria-label="Add to new playlist"
-                                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-sr-ink text-sr-surface"
+                                className="bg-sr-ink text-sr-surface flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg"
                               >
                                 <Plus className="h-3 w-3" />
                               </button>
@@ -1629,7 +1637,7 @@ export default function SelectSongPage() {
                                   setCardMenuSongId(null)
                                   void toggleSongInPlaylist(activePlaylist.id, song.id)
                                 }}
-                                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl border-t border-sr-line/60 px-2.5 py-1.5 pt-2 text-left text-sr-ink-2 transition hover:bg-sr-surface-2 hover:text-sr-ink"
+                                className="border-sr-line/60 text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl border-t px-2.5 py-1.5 pt-2 text-left transition"
                               >
                                 <X className="h-3.5 w-3.5" />
                                 <span>Remove from playlist</span>
@@ -1643,7 +1651,7 @@ export default function SelectSongPage() {
                                   setCardMenuSongId(null)
                                   void handleDeleteSong(song.id)
                                 }}
-                                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl border-t border-sr-line/60 px-2.5 py-1.5 pt-2 text-left text-red-500 transition hover:bg-red-500/10"
+                                className="border-sr-line/60 mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl border-t px-2.5 py-1.5 pt-2 text-left text-red-500 transition hover:bg-red-500/10"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 <span>{isReplay ? 'Delete replay' : 'Delete song'}</span>
@@ -1662,7 +1670,7 @@ export default function SelectSongPage() {
           <div className="mt-auto flex justify-center pt-8">
             <Link
               to="/frequently-asked-questions"
-              className="inline-flex items-center gap-1.5 rounded-full border border-sr-line bg-sr-surface-2 px-4 py-2 text-xs font-medium text-sr-ink-2 transition hover:border-sr-line-2 hover:text-sr-ink"
+              className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               <span>Where to get songs</span>
@@ -1671,7 +1679,7 @@ export default function SelectSongPage() {
         </main>
 
         {previewSongMeta && (
-          <div className="fixed bottom-5 left-1/2 z-30 flex w-[min(92vw,540px)] -translate-x-1/2 items-center justify-between gap-4 rounded-full border border-sr-line bg-sr-surface-2/95 px-4 py-2.5 text-sr-ink shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-3 duration-200">
+          <div className="border-sr-line bg-sr-surface-2/95 text-sr-ink animate-in fade-in slide-in-from-bottom-3 fixed bottom-5 left-1/2 z-30 flex w-[min(92vw,540px)] -translate-x-1/2 items-center justify-between gap-4 rounded-full border px-4 py-2.5 shadow-2xl backdrop-blur-xl duration-200">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 className={clsx(
@@ -1680,10 +1688,10 @@ export default function SelectSongPage() {
                 )}
               />
               <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-sr-ink">
+                <div className="text-sr-ink truncate text-xs font-semibold">
                   {previewSongMeta.title.split(' - ')[0]}
                 </div>
-                <div className="truncate text-[10px] text-sr-ink-2">
+                <div className="text-sr-ink-2 truncate text-[10px]">
                   {isPreviewPaused ? 'Paused' : 'Playing'}
                 </div>
               </div>
@@ -1703,7 +1711,7 @@ export default function SelectSongPage() {
                     setPreviewVolume(0)
                   }
                 }}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
+                className="text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition"
               >
                 {previewVolume === 0 ? (
                   <VolumeX className="h-3.5 w-3.5" />
@@ -1722,7 +1730,7 @@ export default function SelectSongPage() {
                   className="h-1.5 w-full"
                 />
               </div>
-              <span className="w-7 text-right font-mono text-[10px] font-medium text-sr-ink-2 tabular-nums">
+              <span className="text-sr-ink-2 w-7 text-right font-mono text-[10px] font-medium tabular-nums">
                 {Math.round(previewVolume * 100)}%
               </span>
               <button
@@ -1730,7 +1738,7 @@ export default function SelectSongPage() {
                 aria-label={isPreviewPaused ? 'Resume preview' : 'Pause preview'}
                 title={isPreviewPaused ? 'Resume preview' : 'Pause preview'}
                 onClick={() => (isPreviewPaused ? resumePreview() : pausePreview())}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-sr-ink text-sr-surface transition hover:opacity-90 active:scale-95"
+                className="bg-sr-ink text-sr-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition hover:opacity-90 active:scale-95"
               >
                 {isPreviewPaused ? (
                   <Play className="ml-0.5 h-3 w-3 fill-current stroke-0" />
@@ -1743,7 +1751,7 @@ export default function SelectSongPage() {
                 aria-label="Close preview player"
                 title="Close"
                 onClick={stopPreview}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sr-ink-2 transition hover:bg-sr-surface hover:text-sr-ink"
+                className="text-sr-ink-2 hover:bg-sr-surface hover:text-sr-ink flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

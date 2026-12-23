@@ -1,9 +1,5 @@
 import MovablePopup from '@/components/MovablePopup'
-import {
-  computeSongMasterySummary,
-  masteryMapAtom,
-  PracticeHand,
-} from '@/features/persist'
+import { computeSongMasterySummary, masteryMapAtom, PracticeHand } from '@/features/persist'
 import { usePlayer } from '@/features/player'
 import { BarChart2 } from '@/icons'
 import clsx from 'clsx'
@@ -16,11 +12,7 @@ type StatsPopupProps = {
   activeHand?: PracticeHand
 }
 
-export function StatsPopup({
-  songId,
-  totalBars = 0,
-  activeHand = 'both',
-}: StatsPopupProps) {
+export function StatsPopup({ songId, totalBars = 0, activeHand = 'both' }: StatsPopupProps) {
   const player = usePlayer()
   const [selectedHand, setSelectedHand] = useState<PracticeHand>(activeHand)
 
@@ -42,7 +34,7 @@ export function StatsPopup({
       header={
         <div className="flex h-10 w-full cursor-grab items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <BarChart2 className="h-4 w-4 text-sr-accent" />
+            <BarChart2 className="text-sr-accent h-4 w-4" />
             <span className="text-sm font-semibold text-white">Practice &amp; Mastery</span>
           </div>
           <span className="ml-auto font-mono text-sm font-semibold text-white">{accuracy}%</span>
@@ -115,7 +107,7 @@ export function StatsPopup({
                     key={barNum}
                     title={title}
                     className={clsx(
-                      'flex h-5 w-6 items-center justify-center rounded text-[10px] font-mono font-medium',
+                      'flex h-5 w-6 items-center justify-center rounded font-mono text-[10px] font-medium',
                       isMastered
                         ? 'bg-[#66800b] text-white'
                         : hasAttempt

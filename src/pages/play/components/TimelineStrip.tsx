@@ -175,9 +175,9 @@ export default function TimelineStrip({
     <div className="relative h-9 w-full px-3 pt-1.5 pb-1 select-none">
       <div
         ref={setRefs}
-        className="relative h-full w-full overflow-hidden rounded-full border border-sr-line bg-sr-surface-2"
+        className="border-sr-line bg-sr-surface-2 relative h-full w-full overflow-hidden rounded-full border"
       >
-        <div ref={progressRef} className="absolute top-0 bottom-0 left-0 bg-sr-ink/10" />
+        <div ref={progressRef} className="bg-sr-ink/10 absolute top-0 bottom-0 left-0" />
         {masteredBars && masteredBars.size > 0 && duration > 0 && (
           <div className="pointer-events-none absolute top-0 right-0 left-0 h-1">
             {measures.map((m) => {
@@ -204,11 +204,11 @@ export default function TimelineStrip({
                 style={{ left: `${position}%` }}
               >
                 <div className="grid h-full grid-rows-[1fr_auto_1fr] justify-items-center">
-                  <div className="h-full w-px bg-sr-line" />
-                  <span className="px-1 text-[10px] whitespace-nowrap text-sr-ink-2">
+                  <div className="bg-sr-line h-full w-px" />
+                  <span className="text-sr-ink-2 px-1 text-[10px] whitespace-nowrap">
                     {measureNumber}
                   </span>
-                  <div className="h-full w-px bg-sr-line" />
+                  <div className="bg-sr-line h-full w-px" />
                 </div>
               </div>
             )
@@ -222,7 +222,7 @@ export default function TimelineStrip({
             return (
               <div
                 key={`tick-${measureNumber}`}
-                className="absolute bottom-0 h-1.5 w-px bg-sr-line"
+                className="bg-sr-line absolute bottom-0 h-1.5 w-px"
                 style={{ left: `${position}%` }}
               />
             )
@@ -231,12 +231,12 @@ export default function TimelineStrip({
         {isLooping && rangeSelection && (
           <div
             ref={rangeRef}
-            className="absolute top-1 bottom-1 rounded-sm border border-sr-accent/40 bg-sr-accent/15"
+            className="border-sr-accent/40 bg-sr-accent/15 absolute top-1 bottom-1 rounded-sm border"
           >
             <div
               className={clsx(
-                'absolute top-0 bottom-0 -left-1.5 flex w-3 items-center justify-center rounded-l bg-sr-accent/90 shadow-sm',
-                'cursor-w-resize transition-colors hover:bg-sr-accent',
+                'bg-sr-accent/90 absolute top-0 bottom-0 -left-1.5 flex w-3 items-center justify-center rounded-l shadow-sm',
+                'hover:bg-sr-accent cursor-w-resize transition-colors',
               )}
               style={{ minWidth: MIN_HANDLE_WIDTH }}
               data-timeline-handle="true"
@@ -248,12 +248,12 @@ export default function TimelineStrip({
                 pauseForScrub()
               }}
             >
-              <div className="h-4 w-0.5 rounded-full bg-paper/70" />
+              <div className="bg-paper/70 h-4 w-0.5 rounded-full" />
             </div>
             <div
               className={clsx(
-                'absolute top-0 -right-1.5 bottom-0 flex w-3 items-center justify-center rounded-r bg-sr-accent/90 shadow-sm',
-                'cursor-e-resize transition-colors hover:bg-sr-accent',
+                'bg-sr-accent/90 absolute top-0 -right-1.5 bottom-0 flex w-3 items-center justify-center rounded-r shadow-sm',
+                'hover:bg-sr-accent cursor-e-resize transition-colors',
               )}
               style={{ minWidth: MIN_HANDLE_WIDTH }}
               data-timeline-handle="true"
@@ -265,15 +265,12 @@ export default function TimelineStrip({
                 pauseForScrub()
               }}
             >
-              <div className="h-4 w-0.5 rounded-full bg-paper/70" />
+              <div className="bg-paper/70 h-4 w-0.5 rounded-full" />
             </div>
           </div>
         )}
-        <div
-          ref={playheadRef}
-          className="absolute top-0 bottom-0 left-0 w-[2px] bg-sr-ink"
-        >
-          <div className="absolute -top-1 left-1/2 h-3 w-4 -translate-x-1/2 bg-sr-ink [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+        <div ref={playheadRef} className="bg-sr-ink absolute top-0 bottom-0 left-0 w-[2px]">
+          <div className="bg-sr-ink absolute -top-1 left-1/2 h-3 w-4 -translate-x-1/2 [clip-path:polygon(0_0,100%_0,50%_100%)]" />
         </div>
       </div>
     </div>
