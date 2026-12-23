@@ -257,13 +257,13 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
   }
 
   return (
-    <div className="relative -mx-1 mt-auto flex h-64 w-[calc(100%+0.5rem)] items-end justify-center pt-8 select-none">
-      <div className="group/deck relative h-48 w-full">
+    <div className="relative mt-auto flex h-52 w-full items-end justify-center pt-4 select-none">
+      <div className="group/deck relative h-40 w-full">
         <button
           type="button"
           onClick={handleShuffle}
           aria-label="Shuffle library preview cards"
-          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3 hover:text-sr-ink absolute -top-9 right-0 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-sm transition active:scale-95"
+          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3 hover:text-sr-ink absolute -top-8 right-0 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium shadow-sm transition active:scale-95"
         >
           <Shuffle className="h-3 w-3" />
           <span>Shuffle</span>
