@@ -44,11 +44,17 @@ function getPreviewBars(id: string): number[] {
 }
 
 function parseTitleAndArtist(meta: SongMetadata): { title: string; subtitle: string } {
-  const dashIdx = meta.title.indexOf(' - ')
-  if (dashIdx > 0) {
+  const match = meta.title.match(/\s[-–—]\s/)
+  if (match && match.index !== undefined && match.index > 0) {
+    const rawSub = meta.title.slice(match.index + match[0].length).trim()
+    const cleanSub = /misc\s+unsigned|unknown/i.test(rawSub)
+      ? meta.source === 'local'
+        ? 'Imported score'
+        : 'Classical'
+      : rawSub
     return {
-      title: meta.title.slice(0, dashIdx).trim(),
-      subtitle: meta.title.slice(dashIdx + 3).trim(),
+      title: meta.title.slice(0, match.index).trim(),
+      subtitle: cleanSub,
     }
   }
   const subtitle =
@@ -71,6 +77,8 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
   const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
   const [order, setOrder] = useState<number[]>([])
   const [cursor, setCursor] = useState(0)
+  const [leavingSong, setLeavingSong] = useState<SongMetadata | null>(null)
+  const leaveTimerRef = useRef<number | null>(null)
   const [playingSongId, setPlayingSongId] = useState<string | null>(null)
   const [loadingSongId, setLoadingSongId] = useState<string | null>(null)
   const [beatTick, setBeatTick] = useState(0)
@@ -105,9 +113,17 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
     sessionRef.current = null
     setPlayingSongId(null)
     setLoadingSongId(null)
+    setBeatTick(0)
   }, [synth])
 
-  useEffect(() => stopPreview, [stopPreview])
+  useEffect(() => {
+    return () => {
+      stopPreview()
+      if (leaveTimerRef.current !== null) {
+        window.clearTimeout(leaveTimerRef.current)
+      }
+    }
+  }, [stopPreview])
 
   const visibleCards = useMemo(() => {
     if (songs.length === 0) return []
@@ -118,14 +134,28 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
       const idx = seq[(cursor + offset) % seq.length]
       items.push({ song: songs[idx], offset })
     }
+    if (leavingSong && !items.some((it) => it.song.id === leavingSong.id)) {
+      items.push({ song: leavingSong, offset: 3 })
+    }
     return items
-  }, [songs, order, cursor])
+  }, [songs, order, cursor, leavingSong])
 
   const handleShuffle = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
     stopPreview()
     if (songs.length <= 1) return
+    const currentFront = visibleCards.find((it) => it.offset === 0)?.song ?? null
+    if (currentFront) {
+      setLeavingSong(currentFront)
+      if (leaveTimerRef.current !== null) {
+        window.clearTimeout(leaveTimerRef.current)
+      }
+      leaveTimerRef.current = window.setTimeout(() => {
+        setLeavingSong(null)
+        leaveTimerRef.current = null
+      }, 480)
+    }
     if (cursor + 1 >= order.length) {
       setOrder(shuffledIndices(songs.length))
       setCursor(0)
@@ -227,102 +257,119 @@ export function BentoCardDeck({ songs }: { songs: SongMetadata[] }) {
   }
 
   return (
-    <div className="relative mt-auto flex h-44 w-full items-end justify-center pt-4 select-none">
-      <button
-        type="button"
-        onClick={handleShuffle}
-        aria-label="Shuffle library preview cards"
-        title="Click to shuffle cards"
-        className="relative h-36 w-full max-w-[236px] cursor-pointer outline-none"
-      >
-        {visibleCards.map(({ song, offset }) => {
-          const transform =
-            offset === 0
-              ? 'translate3d(0, 0, 0) rotate(0deg) scale(1)'
-              : offset === 1
-                ? 'translate3d(16px, -10px, 0) rotate(6deg) scale(0.94)'
-                : 'translate3d(-16px, -16px, 0) rotate(-6deg) scale(0.88)'
-          const zIndex = offset === 0 ? 30 : offset === 1 ? 20 : 10
-          const opacity = offset === 0 ? 1 : offset === 1 ? 0.82 : 0.58
-          const accent = ACCENT_PALETTE[hashString(song.id) % ACCENT_PALETTE.length]
-          const bars = getPreviewBars(song.id)
-          const isPlaying = playingSongId === song.id
-          const isLoading = loadingSongId === song.id
-          const { title, subtitle } = parseTitleAndArtist(song)
+    <div className="relative mt-auto flex h-48 w-full items-end justify-center pt-5 select-none">
+      <div className="group/deck relative h-38 w-full">
+        <button
+          type="button"
+          onClick={handleShuffle}
+          aria-label="Shuffle library preview cards"
+          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:bg-sr-surface-3 hover:text-sr-ink absolute -top-5 right-0 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium shadow-sm transition active:scale-95"
+        >
+          <Shuffle className="h-3 w-3" />
+          <span>Shuffle</span>
+        </button>
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleShuffle}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              handleShuffle(e as unknown as React.MouseEvent)
+            }
+          }}
+          aria-label="Shuffle library preview cards"
+          title="Click to shuffle cards"
+          className="relative h-full w-full cursor-pointer outline-none"
+        >
+          {visibleCards.map(({ song, offset }) => {
+            const transform =
+              offset === 0
+                ? 'translate3d(0, 0, 0) rotate(0deg) scale(1)'
+                : offset === 1
+                  ? 'translate3d(12px, -12px, 0) rotate(4deg) scale(0.95)'
+                  : offset === 2
+                    ? 'translate3d(-12px, -18px, 0) rotate(-4deg) scale(0.9)'
+                    : 'translate3d(-24px, -22px, 0) rotate(-9deg) scale(0.84)'
+            const zIndex = offset === 0 ? 30 : offset === 1 ? 20 : offset === 2 ? 10 : 5
+            const opacity = offset === 0 ? 1 : offset === 1 ? 0.84 : offset === 2 ? 0.6 : 0
+            const accent = ACCENT_PALETTE[hashString(song.id) % ACCENT_PALETTE.length]
+            const bars = getPreviewBars(song.id)
+            const isPlaying = playingSongId === song.id
+            const isLoading = loadingSongId === song.id
+            const { title, subtitle } = parseTitleAndArtist(song)
 
-          return (
-            <div
-              key={song.id}
-              style={{
-                transform,
-                zIndex,
-                opacity,
-                transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease',
-              }}
-              className="border-sr-line bg-sr-surface absolute inset-x-0 bottom-0 rounded-2xl border p-3.5 text-left shadow-lg"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
-                <span className="text-sr-ink-2 font-mono text-[10px]">{getMetaTag(song)}</span>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-sr-ink truncate text-sm font-semibold">{title}</div>
-                  <div className="text-sr-ink-2 truncate text-[11px]">{subtitle}</div>
+            return (
+              <div
+                key={song.id}
+                style={{
+                  transform,
+                  zIndex,
+                  opacity,
+                  transition: 'transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease',
+                }}
+                className="border-sr-line bg-sr-surface absolute inset-x-0 bottom-0 rounded-2xl border p-4 text-left shadow-lg"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
+                  <span className="text-sr-ink-2 font-mono text-[10px]">{getMetaTag(song)}</span>
                 </div>
-                {offset === 0 && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    title={isPlaying ? 'Stop preview' : 'Listen to preview'}
-                    aria-label={isPlaying ? `Stop ${song.title}` : `Listen to ${song.title}`}
-                    onClick={(e) => void startPlayback(song, e)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        void startPlayback(song, e as unknown as React.MouseEvent)
-                      }
-                    }}
-                    className={clsx(
-                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition',
-                      isPlaying
-                        ? 'border-[#0a84ff]/40 bg-[#0a84ff] text-white'
-                        : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink',
-                    )}
-                  >
-                    {isLoading ? (
-                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                    ) : isPlaying ? (
-                      <Pause className="h-3 w-3 fill-current" />
-                    ) : (
-                      <Volume2 className="h-3.5 w-3.5" />
-                    )}
-                  </span>
-                )}
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sr-ink truncate text-[15px] font-semibold">{title}</div>
+                    <div className="text-sr-ink-2 truncate text-[11px]">{subtitle}</div>
+                  </div>
+                  {offset === 0 && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      title={isPlaying ? 'Stop preview' : 'Listen to preview'}
+                      aria-label={isPlaying ? `Stop ${title}` : `Listen to ${title}`}
+                      onClick={(e) => void startPlayback(song, e)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          void startPlayback(song, e as unknown as React.MouseEvent)
+                        }
+                      }}
+                      className={clsx(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition active:scale-95',
+                        isPlaying
+                          ? 'border-[#0a84ff]/40 bg-[#0a84ff] text-white'
+                          : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink',
+                      )}
+                    >
+                      {isLoading ? (
+                        <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      ) : isPlaying ? (
+                        <Pause className="h-3 w-3 fill-current stroke-0" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5" />
+                      )}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3.5 flex h-4 items-center gap-1.5">
+                  {bars.map((val, bIdx) => (
+                    <div
+                      key={bIdx}
+                      style={{
+                        height: `${Math.max(6, Math.round((val / 100) * 14))}px`,
+                      }}
+                      className={clsx(
+                        'flex-1 rounded-full transition-all duration-150',
+                        offset === 0 &&
+                          isPlaying &&
+                          bIdx === (beatTick > 0 ? (beatTick - 1) % bars.length : 0)
+                          ? 'scale-y-125 bg-[#0a84ff]'
+                          : 'bg-sr-surface-3',
+                      )}
+                    />
+                  ))}
+                </div>
               </div>
-              <div className="mt-3 flex h-3 items-center gap-1">
-                {bars.map((val, bIdx) => (
-                  <div
-                    key={bIdx}
-                    style={{
-                      height: `${Math.max(4, Math.round((val / 100) * 10))}px`,
-                    }}
-                    className={clsx(
-                      'flex-1 rounded-full transition-all duration-150',
-                      offset === 0 && isPlaying && bIdx === beatTick % bars.length
-                        ? 'scale-y-125 bg-[#0a84ff]'
-                        : 'bg-sr-surface-3',
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        })}
-        <span className="border-sr-line bg-sr-surface/90 text-sr-ink-2 pointer-events-none absolute -top-2 right-0 z-40 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-sm backdrop-blur-sm">
-          <Shuffle className="h-2.5 w-2.5" />
-          shuffle
-        </span>
-      </button>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 }

@@ -985,15 +985,7 @@ export default function SelectSongPage() {
                 className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition hover:opacity-90 active:scale-95"
               >
                 <Upload className="h-3.5 w-3.5" />
-                <span>Import files</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setUploadForm(true)}
-                className="border-sr-line bg-sr-surface-2/85 text-sr-ink hover:border-sr-line-2 hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium backdrop-blur-md transition"
-              >
-                <FolderOpen className="h-3.5 w-3.5" />
-                <span>Folders</span>
+                <span>Import</span>
               </button>
             </div>
           </div>
@@ -1423,21 +1415,18 @@ export default function SelectSongPage() {
                         </span>
 
                         <div className="flex items-center gap-1.5">
-                          {(isReplay || song.source === 'local' || summary.percent > 0) && (
-                            <span className="text-sr-ink-3 text-[10px] font-medium">
-                              {isReplay ? 'Replay' : song.source === 'local' ? 'Imported' : ''}
-                              {summary.percent > 0 && (
-                                <span
-                                  className={clsx(
-                                    'font-mono text-emerald-500/85',
-                                    (isReplay || song.source === 'local') && 'ml-1.5',
-                                  )}
-                                >
-                                  {summary.percent}%
-                                </span>
-                              )}
-                            </span>
-                          )}
+                          <span className="text-sr-ink-3 text-[10px] font-medium">
+                            {isReplay
+                              ? 'Replay'
+                              : song.source === 'local'
+                                ? 'Imported'
+                                : 'Built-in'}
+                            {summary.percent > 0 && (
+                              <span className="ml-1.5 font-mono text-emerald-500/85">
+                                {summary.percent}%
+                              </span>
+                            )}
+                          </span>
 
                           <button
                             type="button"
