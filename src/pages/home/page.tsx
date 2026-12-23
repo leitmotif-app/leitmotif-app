@@ -206,7 +206,7 @@ export default function HomePage() {
                 className="border-sr-line bg-sr-surface-2/85 text-sr-ink hover:border-sr-line-2 hover:bg-sr-surface-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-medium backdrop-blur-md transition active:scale-95"
               >
                 <Upload className="text-sr-ink-2 h-3.5 w-3.5" />
-                <span>Import files</span>
+                <span>Import</span>
               </button>
             </div>
           </section>
