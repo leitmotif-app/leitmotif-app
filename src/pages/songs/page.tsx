@@ -250,6 +250,34 @@ function selectHighlightPreview(song: Song): {
   return { notes: sorted, sustain, startTime: effectiveStart, durationSec }
 }
 
+function stripMusicExt(str: string): string {
+  return str.replace(/\.(musicxml|mxl|xml|mid|midi|abc|ly)$/i, '').trim()
+}
+
+function parseSongTitleAndComposer(song: SongMetadata): {
+  pieceTitle: string
+  author: string | null
+} {
+  const cleanTitle = stripMusicExt(song.title)
+  const titleMatch = cleanTitle.match(/\s[-–—]\s/)
+  if (titleMatch && titleMatch.index !== undefined && titleMatch.index > 0) {
+    const t = cleanTitle.slice(0, titleMatch.index).trim()
+    const rawAuthor = stripMusicExt(cleanTitle.slice(titleMatch.index + titleMatch[0].length))
+    const cleanAuthor = /misc\s+unsigned|^unknown$/i.test(rawAuthor) ? null : rawAuthor || null
+    return { pieceTitle: t, author: cleanAuthor }
+  }
+  if (song.file) {
+    const cleanFile = stripMusicExt(song.file)
+    const fileMatch = cleanFile.match(/\s[-–—]\s/)
+    if (fileMatch && fileMatch.index !== undefined && fileMatch.index > 0) {
+      const rawAuthor = cleanFile.slice(fileMatch.index + fileMatch[0].length).trim()
+      const cleanAuthor = /misc\s+unsigned|^unknown$/i.test(rawAuthor) ? null : rawAuthor || null
+      return { pieceTitle: cleanTitle, author: cleanAuthor }
+    }
+  }
+  return { pieceTitle: cleanTitle, author: null }
+}
+
 function hashTitle(str: string): number {
   let h = 2166136261
   for (let i = 0; i < str.length; i++) {
@@ -445,6 +473,7 @@ export default function SelectSongPage() {
   const [sortMode, setSortMode] = useState<SortMode>('title')
   const [editingSongId, setEditingSongId] = useState<string | null>(null)
   const [draftSongTitle, setDraftSongTitle] = useState('')
+  const [draftArtist, setDraftArtist] = useState('')
   const [cardMenuSongId, setCardMenuSongId] = useState<string | null>(null)
   const [newCardPlaylistName, setNewCardPlaylistName] = useState('')
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
@@ -655,18 +684,25 @@ export default function SelectSongPage() {
 
   const handleCommitSongRename = useCallback(
     async (song: SongMetadata) => {
-      const trimmed = draftSongTitle.trim()
-      if (trimmed) {
-        if (song.source === 'recording') {
-          await renameRecording(song.id, trimmed)
-        } else if (isUploadedSongId(song.id)) {
-          await renameUploadedSong(song.id, trimmed)
-        }
+      const trimmedTitle = draftSongTitle.trim()
+      if (!trimmedTitle) {
+        setEditingSongId(null)
+        setDraftSongTitle('')
+        setDraftArtist('')
+        return
+      }
+      if (song.source === 'recording') {
+        await renameRecording(song.id, trimmedTitle)
+      } else if (isUploadedSongId(song.id)) {
+        const trimmedArtist = draftArtist.trim()
+        const nextTitle = trimmedArtist ? `${trimmedTitle} - ${trimmedArtist}` : trimmedTitle
+        await renameUploadedSong(song.id, nextTitle)
       }
       setEditingSongId(null)
       setDraftSongTitle('')
+      setDraftArtist('')
     },
-    [draftSongTitle],
+    [draftArtist, draftSongTitle],
   )
 
   const toggleSongPreview = useCallback(
@@ -856,10 +892,14 @@ export default function SelectSongPage() {
             setScanModalOpen(false)
             setInitialScanBlob(null)
           }}
-          onImported={(songId) => {
+          onImported={(songId, options) => {
             setScanModalOpen(false)
             setInitialScanBlob(null)
-            setStageSongId(songId)
+            if (options?.temporary) {
+              navigate(`/play?id=${encodeURIComponent(songId)}&source=local&temp=1`)
+            } else {
+              setStageSongId(songId)
+            }
           }}
         />
       </Modal>
@@ -1338,7 +1378,7 @@ export default function SelectSongPage() {
               {filteredSongs.map((song, idx) => {
                 const mastery = masteryMap[song.id]
                 const summary = computeSongMasterySummary(mastery, 0, 'both')
-                const [pieceTitle, composer] = song.title.split(' - ')
+                const { pieceTitle, author } = parseSongTitleAndComposer(song)
                 const hash = hashTitle(song.id || song.title)
                 const accent = CARD_ACCENTS[hash % CARD_ACCENTS.length]
                 const isPreviewing = previewSongId === song.id && !isPreviewPaused
@@ -1350,7 +1390,7 @@ export default function SelectSongPage() {
 
                 const subtitle = replayInfo
                   ? `${formatInstrumentName(replayInfo.instrument)} · ${replayInfo.noteCount} notes`
-                  : (composer ?? (song.source === 'local' ? song.file : 'Classical repertoire'))
+                  : (author ?? 'Unknown artist')
 
                 return (
                   <div
@@ -1451,49 +1491,79 @@ export default function SelectSongPage() {
 
                       {isRenaming ? (
                         <form
-                          className="mt-3.5 flex items-center gap-1.5"
+                          className="mt-3.5 space-y-1.5"
                           onClick={(e) => e.stopPropagation()}
                           onSubmit={(e) => {
                             e.preventDefault()
                             void handleCommitSongRename(song)
                           }}
                         >
-                          <input
-                            type="text"
-                            value={draftSongTitle}
-                            onChange={(e) => setDraftSongTitle(e.target.value)}
-                            autoFocus
-                            aria-label="Song name"
-                            className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent min-w-0 flex-1 rounded-xl border px-2.5 py-1 text-sm font-semibold outline-none"
-                          />
-                          <button
-                            type="submit"
-                            aria-label="Save name"
-                            className="bg-sr-ink text-sr-surface flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Cancel rename"
-                            onClick={() => {
-                              setEditingSongId(null)
-                              setDraftSongTitle('')
-                            }}
-                            className="border-sr-line bg-sr-surface text-sr-ink-2 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={draftSongTitle}
+                              onChange={(e) => setDraftSongTitle(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  setEditingSongId(null)
+                                  setDraftSongTitle('')
+                                  setDraftArtist('')
+                                }
+                              }}
+                              autoFocus
+                              placeholder="Song name"
+                              aria-label="Song name"
+                              className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent min-w-0 flex-1 rounded-xl border px-2.5 py-1 text-sm font-semibold outline-none"
+                            />
+                            <button
+                              type="submit"
+                              aria-label="Save changes"
+                              className="bg-sr-ink text-sr-surface flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Cancel edit"
+                              onClick={() => {
+                                setEditingSongId(null)
+                                setDraftSongTitle('')
+                                setDraftArtist('')
+                              }}
+                              className="border-sr-line bg-sr-surface text-sr-ink-2 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          {isUploadedSongId(song.id) && (
+                            <input
+                              type="text"
+                              value={draftArtist}
+                              onChange={(e) => setDraftArtist(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  setEditingSongId(null)
+                                  setDraftSongTitle('')
+                                  setDraftArtist('')
+                                }
+                              }}
+                              placeholder="Artist name"
+                              aria-label="Artist name"
+                              className="border-sr-line bg-sr-surface text-sr-ink focus:border-sr-accent w-full rounded-xl border px-2.5 py-1 text-xs outline-none"
+                            />
+                          )}
                         </form>
                       ) : (
-                        <h2
-                          className="text-sr-ink mt-3.5 line-clamp-1 text-[17px] font-semibold tracking-[-0.015em] transition-transform duration-300 group-hover:translate-x-0.5"
-                          title={song.title}
-                        >
-                          {pieceTitle}
-                        </h2>
+                        <>
+                          <h2
+                            className="text-sr-ink mt-3.5 line-clamp-1 text-[17px] font-semibold tracking-[-0.015em] transition-transform duration-300 group-hover:translate-x-0.5"
+                            title={song.title}
+                          >
+                            {pieceTitle}
+                          </h2>
+                          <p className="text-sr-ink-2 mt-0.5 line-clamp-1 text-xs">{subtitle}</p>
+                        </>
                       )}
-                      <p className="text-sr-ink-2 mt-0.5 line-clamp-1 text-xs">{subtitle}</p>
 
                       <SongPhraseMotif
                         hash={hash}
@@ -1522,19 +1592,6 @@ export default function SelectSongPage() {
                           <span className="lm-pill-arrow" aria-hidden="true">
                             →
                           </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            navigate(
-                              `/play?id=${encodeURIComponent(song.id)}&source=${encodeURIComponent(song.source)}&practice=1`,
-                            )
-                          }}
-                          className="border-sr-line bg-sr-surface text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-medium transition active:scale-95"
-                        >
-                          <Target className="h-3 w-3" />
-                          <span>Practice</span>
                         </button>
                       </div>
 
@@ -1566,12 +1623,15 @@ export default function SelectSongPage() {
                                 onClick={() => {
                                   setCardMenuSongId(null)
                                   setEditingSongId(song.id)
-                                  setDraftSongTitle(song.title)
+                                  setDraftSongTitle(
+                                    isUploadedSongId(song.id) ? pieceTitle : song.title,
+                                  )
+                                  setDraftArtist(author ?? '')
                                 }}
                                 className="text-sr-ink hover:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition"
                               >
                                 <Pencil className="text-sr-ink-2 h-3.5 w-3.5" />
-                                <span>Rename</span>
+                                <span>Edit</span>
                               </button>
                             )}
 

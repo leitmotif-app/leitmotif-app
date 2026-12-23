@@ -46,6 +46,9 @@ const mobileExtraItems: NavItemDef[] = [{ route: '/about', label: 'About' }]
 
 const GITHUB_URL = 'https://github.com/leitmotif-app/leitmotif-app'
 
+let sharedLogoAngle = 0
+let lastLogoSpinAt = 0
+
 export default function AppBar() {
   const [isDark, setIsDark] = useState(true)
   const enabledInputs = useAtomValue(enabledInputIdsAtom)
@@ -77,6 +80,23 @@ export default function AppBar() {
     window.dispatchEvent(new CustomEvent(SYNC_DIRTY_EVENT))
   }
 
+  const [logoAngle, setLogoAngle] = useState(() =>
+    Date.now() - lastLogoSpinAt < 150 ? Math.max(0, sharedLogoAngle - 360) : sharedLogoAngle,
+  )
+
+  useEffect(() => {
+    if (logoAngle !== sharedLogoAngle) {
+      const id = window.requestAnimationFrame(() => setLogoAngle(sharedLogoAngle))
+      return () => window.cancelAnimationFrame(id)
+    }
+  }, [logoAngle])
+
+  const handleLogoClick = () => {
+    sharedLogoAngle += 360
+    lastLogoSpinAt = Date.now()
+    setLogoAngle(sharedLogoAngle)
+  }
+
   return (
     <header
       className="border-sr-line/80 bg-sr-surface/80 text-sr-ink sticky top-0 z-40 w-full border-b backdrop-blur-xl"
@@ -88,13 +108,18 @@ export default function AppBar() {
         {/* Left: Brand */}
         <Link
           to="/"
-          className="group text-sr-ink flex items-center gap-2.5 transition hover:opacity-80"
+          className="group text-sr-ink relative flex items-center gap-2.5 transition select-none hover:opacity-90"
         >
-          <Logo
-            height={26}
-            width={26}
-            className="transition-transform duration-300 group-hover:scale-105"
-          />
+          <span
+            onClick={handleLogoClick}
+            style={{
+              transform: `rotate(${logoAngle}deg)`,
+              transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="inline-flex h-[26px] w-[26px] items-center justify-center"
+          >
+            <Logo height={26} width={26} />
+          </span>
           <span className="text-[17px] font-semibold tracking-[-0.025em]">Leitmotif</span>
         </Link>
 

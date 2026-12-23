@@ -5,6 +5,8 @@ import midiState, { midiInputVolumeAtom, muteMidiInputAtom } from '@/features/mi
 import {
   applySongEdits,
   clearSongEdits,
+  deleteUploadedSong,
+  isUploadedSongId,
   loadAllSongEdits,
   loadAllSongMastery,
   masteryMapAtom,
@@ -165,7 +167,19 @@ export default function PlaySongPage() {
   const toastKeyRef = useRef(toastKey)
 
   const resumeTime = Number(searchParams.get('t') || 0)
+  const isTemporarySong = searchParams.get('temp') === '1'
   const didResumeRef = useRef(false)
+
+  useEffect(() => {
+    if (!isTemporarySong || !isUploadedSongId(id)) return
+    return () => {
+      window.setTimeout(() => {
+        if (window.location.pathname !== '/play') {
+          void deleteUploadedSong(id)
+        }
+      }, 50)
+    }
+  }, [id, isTemporarySong])
 
   useEffect(() => {
     didResumeRef.current = false

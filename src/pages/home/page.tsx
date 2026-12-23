@@ -76,7 +76,8 @@ export default function HomePage() {
             void handleFiles(e.dataTransfer.files)
           }
         }}
-        className="lm-studio-bg text-sr-ink relative flex min-h-screen w-full flex-col overflow-x-clip"
+        className="lm-studio-bg text-sr-ink relative flex min-h-screen w-full flex-col overflow-x-clip select-none"
+        onDragStart={(e) => e.preventDefault()}
       >
         <AppBar />
 
@@ -157,10 +158,11 @@ export default function HomePage() {
               setScanModalOpen(false)
               setInitialScanBlob(null)
             }}
-            onImported={(songId) => {
+            onImported={(songId, options) => {
               setScanModalOpen(false)
               setInitialScanBlob(null)
-              navigate(`/play?id=${encodeURIComponent(songId)}&source=local`)
+              const tempSuffix = options?.temporary ? '&temp=1' : ''
+              navigate(`/play?id=${encodeURIComponent(songId)}&source=local${tempSuffix}`)
             }}
           />
         </Modal>

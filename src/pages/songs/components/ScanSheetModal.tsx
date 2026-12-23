@@ -35,7 +35,7 @@ type ScanPage = {
 type ScanSheetModalProps = {
   initialImageBlob?: Blob | null
   onClose: () => void
-  onImported: (songId: string) => void
+  onImported: (songId: string, options?: { temporary?: boolean }) => void
 }
 
 function makeCroppedCanvas(
@@ -92,6 +92,7 @@ export default function ScanSheetModal({
 
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [deleteAfterUse, setDeleteAfterUse] = useState(false)
 
   const [title, setTitle] = useState('Pasted Piece')
   const [bpm, setBpm] = useState(96)
@@ -585,7 +586,7 @@ export default function ScanSheetModal({
       const imported = await importMusicFiles([file])
       const firstId = imported[0]?.id
       if (firstId) {
-        onImported(firstId)
+        onImported(firstId, { temporary: deleteAfterUse })
       } else {
         setError('Could not save the scanned song.')
       }
@@ -951,23 +952,34 @@ export default function ScanSheetModal({
 
       {/* Footer (only shown once at least one page is loaded) */}
       {activePage && (
-        <div className="border-sr-line flex items-center justify-end gap-2 border-t px-5 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="border-sr-line text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={totalNotes === 0 || isSaving}
-            onClick={handleSaveAndPlay}
-            className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" />
-            <span>{isSaving ? 'Saving...' : 'Save & play'}</span>
-          </button>
+        <div className="border-sr-line flex items-center justify-between gap-3 border-t px-5 py-3">
+          <label className="text-sr-ink-2 hover:text-sr-ink flex cursor-pointer items-center gap-2 text-xs transition select-none">
+            <input
+              type="checkbox"
+              checked={deleteAfterUse}
+              onChange={(e) => setDeleteAfterUse(e.target.checked)}
+              className="h-3.5 w-3.5 cursor-pointer accent-[#0a84ff]"
+            />
+            <span>Delete after use</span>
+          </label>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border-sr-line text-sr-ink-2 hover:bg-sr-surface-2 hover:text-sr-ink cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={totalNotes === 0 || isSaving}
+              onClick={handleSaveAndPlay}
+              className="bg-sr-ink text-sr-surface inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>{isSaving ? 'Saving...' : deleteAfterUse ? 'Play once' : 'Save & play'}</span>
+            </button>
+          </div>
         </div>
       )}
     </div>

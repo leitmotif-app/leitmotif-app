@@ -151,7 +151,7 @@ export default function TopBar({
         </ButtonWithTooltip>
         <span
           className={clsx(
-            'text-sr-ink text-sm font-semibold tracking-[-0.01em] transition-opacity duration-200',
+            'text-sr-ink text-sm font-semibold tracking-[-0.01em] transition-opacity duration-150 ease-out',
             showControls ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
         >
@@ -161,16 +161,13 @@ export default function TopBar({
 
       {/* Hover trigger zone at top edge when bar is hidden */}
       <div
-        className={clsx(
-          'fixed top-0 right-0 left-0 z-20 transition-all duration-200',
-          autoHide && !showControls ? 'h-5' : 'h-14',
-        )}
+        className="fixed top-0 right-0 left-0 z-20 h-14"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
         <div
           className={clsx(
-            'border-sr-line bg-sr-surface text-sr-ink flex h-14 w-full items-center border-b px-4 transition-all duration-200 ease-out',
+            'border-sr-line bg-sr-surface text-sr-ink flex h-14 w-full items-center border-b px-4 transition-all duration-150 ease-out',
             showControls
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none -translate-y-full opacity-0',
