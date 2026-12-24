@@ -1,6 +1,7 @@
 import { Select, Tooltip } from '@/components'
 import { SelectItem } from '@/components/Select'
 import { PickInstrument } from '@/features/controls'
+import midiState from '@/features/midi'
 import { Player, usePlayer } from '@/features/player'
 import { PIANO_ROLL_PALETTES, resolveHandColors } from '@/features/SongVisualization/handColors'
 import {
@@ -8,7 +9,7 @@ import {
   DEFAULT_SCORE_OPTIONS,
   getDefaultSongSettings,
 } from '@/features/SongVisualization/utils'
-import { InstrumentName } from '@/features/synth'
+import { gmInstruments, InstrumentName } from '@/features/synth'
 import { getKeySignatures, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
 import { useOnUnmount } from '@/hooks'
 import {
@@ -189,6 +190,24 @@ export default function SettingsPanel(props: SidebarProps) {
     }
     player.setTrackInstrument(trackId, instrument)
     updateTrack(trackId, { ...current, instrument })
+    const program = gmInstruments.indexOf(instrument)
+    if (program >= 0) {
+      midiState.sendProgramChangeOutput(program)
+    }
+  }
+
+  const handleSelectAllInstruments = (instrument: InstrumentName) => {
+    const nextTracks = { ...props.config.tracks }
+    for (const key of Object.keys(nextTracks)) {
+      const trackId = Number(key)
+      player.setTrackInstrument(trackId, instrument)
+      nextTracks[trackId] = { ...nextTracks[trackId], instrument }
+    }
+    props.onChange({ ...props.config, tracks: nextTracks })
+    const program = gmInstruments.indexOf(instrument)
+    if (program >= 0) {
+      midiState.sendProgramChangeOutput(program)
+    }
   }
 
   const handleToggleTrackSound = (trackId: number, enabled: boolean) => {
@@ -480,6 +499,16 @@ export default function SettingsPanel(props: SidebarProps) {
           }
         >
           <div>
+            {trackEntries.length > 1 && (
+              <div className="mb-3 space-y-1.5 rounded-md border border-[#2b2a33] bg-[#1f1e26] p-3">
+                <div className="text-xs font-medium text-gray-300">All tracks tone</div>
+                <PickInstrument
+                  className="w-full"
+                  value={trackEntries[0]?.track.instrument ?? 'acoustic_grand_piano'}
+                  onChange={handleSelectAllInstruments}
+                />
+              </div>
+            )}
             <div className="space-y-2">
               {trackEntries.map((entry, index) => {
                 const noteCount =
@@ -495,13 +524,13 @@ export default function SettingsPanel(props: SidebarProps) {
                   >
                     <div className="mb-3 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="flex size-5 items-center justify-center rounded-full bg-[#8b5cf6]/15 text-[10px] font-bold text-[#8b5cf6]">
+                        <span className="flex size-5 items-center justify-center rounded-full bg-[#0a84ff]/15 text-[10px] font-bold text-[#0a84ff]">
                           {index + 1}
                         </span>
                         <span className="text-sm font-medium text-white">Track {index + 1}</span>
                         <button
                           type="button"
-                          className="ml-1 flex items-center justify-center text-gray-500 hover:text-[#8b5cf6]"
+                          className="ml-1 flex items-center justify-center text-gray-500 hover:text-[#0a84ff]"
                           title="Sample Sound"
                           onClick={() => handlePlayTrackChange(entry.id)}
                         >

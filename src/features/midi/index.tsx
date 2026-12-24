@@ -237,10 +237,10 @@ function getKeyConfig() {
   const black = ['Db', 'Eb', 'Gb', 'Ab', 'Bb']
 
   const layouts = [
-    { keys: 'zxcvbnm', notes: white, octave: 3 },
-    { keys: 'sdghj', notes: black, octave: 3 },
-    { keys: 'qwertyu', notes: white, octave: 4 },
-    { keys: '23567', notes: black, octave: 4 },
+    { keys: 'zxcvbnm', notes: white, octave: 4 },
+    { keys: 'sdghj', notes: black, octave: 4 },
+    { keys: 'qwertyu', notes: white, octave: 5 },
+    { keys: '23567', notes: black, octave: 5 },
   ]
 
   const map: Record<string, [string, number]> = {}
@@ -278,7 +278,7 @@ class MidiState {
     if (metaKey || ctrlKey || altKey) {
       return
     }
-    if (!(code in keyboardConfig) && key !== 'ArrowUp' && key !== 'ArrowDown') {
+    if (!(code in keyboardConfig) && code !== 'Comma' && code !== 'Period') {
       return
     }
 
@@ -291,12 +291,12 @@ class MidiState {
       return
     }
 
-    if (key === 'ArrowUp') {
-      this.octaveDiff = Math.min(4, this.octaveDiff + 2)
+    if (code === 'Period') {
+      this.octaveDiff = Math.min(4, this.octaveDiff + 1)
       this.keyPressedNotes.forEach((n) => this.release(n))
       this.keyPressedNotes.clear()
-    } else if (key === 'ArrowDown') {
-      this.octaveDiff = Math.max(-4, this.octaveDiff - 2)
+    } else if (code === 'Comma') {
+      this.octaveDiff = Math.max(-4, this.octaveDiff - 1)
       this.keyPressedNotes.forEach((n) => this.release(n))
       this.keyPressedNotes.clear()
     } else if (code in keyboardConfig) {
@@ -392,6 +392,14 @@ class MidiState {
 
   sendSostenutoOutput(active: boolean) {
     this.sendControlChangeOutput(66, active ? 127 : 0)
+  }
+
+  sendProgramChangeOutput(program: number) {
+    const safeProgram = Math.max(0, Math.min(127, Math.round(program)))
+    const midiProgramChangeCh1 = 0xc0
+    for (const output of enabledOutputDevices) {
+      output[1]?.send([midiProgramChangeCh1, safeProgram])
+    }
   }
 
   private sendControlChangeOutput(controller: number, value: number) {

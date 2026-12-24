@@ -183,6 +183,12 @@ export default function PlaySongPage() {
 
   useEffect(() => {
     didResumeRef.current = false
+    try {
+      const raw = localStorage.getItem('leitmotif:last-opened-v1')
+      const map = raw ? (JSON.parse(raw) as Record<string, number>) : {}
+      map[id] = Date.now()
+      localStorage.setItem('leitmotif:last-opened-v1', JSON.stringify(map))
+    } catch {}
   }, [id, source])
 
   useEffect(() => {
@@ -397,17 +403,31 @@ export default function PlaySongPage() {
   }
 
   useEventListener<KeyboardEvent>('keydown', (evt: KeyboardEvent) => {
+    const target = evt.target
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return
+    }
     if (evt.code === 'Space') {
       evt.preventDefault()
       player.toggle()
-    } else if (evt.shiftKey && evt.code === 'Comma') {
-      player.seekToPreviousMeasure()
-    } else if (evt.shiftKey && evt.code === 'Period') {
+    } else if (evt.code === 'ArrowUp') {
+      evt.preventDefault()
       player.seekToNextMeasure()
-    } else if (evt.code === 'Comma') {
-      player.seek(player.currentSongTime - 16 / 1000)
-    } else if (evt.code === 'Period') {
-      player.seek(player.currentSongTime + 16 / 1000)
+    } else if (evt.code === 'ArrowDown') {
+      evt.preventDefault()
+      player.seekToPreviousMeasure()
+    } else if (evt.shiftKey && evt.code === 'ArrowLeft') {
+      evt.preventDefault()
+      player.seekToPreviousMeasure()
+    } else if (evt.shiftKey && evt.code === 'ArrowRight') {
+      evt.preventDefault()
+      player.seekToNextMeasure()
     } else if (evt.code === 'Slash' && !evt.shiftKey) {
       setStatsVisible(!statsVisible)
     } else if (evt.code === 'Semicolon') {
@@ -441,7 +461,11 @@ export default function PlaySongPage() {
         end: newTime,
       })
     } else if (evt.code === 'ArrowLeft') {
-      if (!range) return
+      if (!range) {
+        evt.preventDefault()
+        player.seek(Math.max(0, player.currentSongTime - 0.05))
+        return
+      }
       const newTime = player.getPreviousMeasureTime(range[0])
       if (newTime === undefined) return
       showToast(`Loop start from measure: ${player.getMeasureForTime(newTime).number}`)
@@ -450,7 +474,11 @@ export default function PlaySongPage() {
         end: range[1],
       })
     } else if (evt.code === 'ArrowRight') {
-      if (!range) return
+      if (!range) {
+        evt.preventDefault()
+        player.seek(player.currentSongTime + 0.05)
+        return
+      }
       const newTime = player.getNextMeasureTime(range[0])
       if (newTime === undefined) return
       showToast(`Loop start from measure: ${player.getMeasureForTime(newTime).number}`)
@@ -506,6 +534,17 @@ export default function PlaySongPage() {
       midiState.unsubscribe(handleMidiEvent)
     }
   }, [synth, song, songConfig, muteMidiInput, midiInputVolume])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => midiState.handleKeyDown(e)
+    const onKeyUp = (e: KeyboardEvent) => midiState.handleKeyUp(e)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [])
 
   const handleLoopingToggle = (enable: boolean) => {
     const duration = player.getDuration()
@@ -571,7 +610,6 @@ export default function PlaySongPage() {
                 : 'bg-[#faf7f0]'
               : 'bg-[#0f1014]',
         )}
-        {...midiState.getListenerProps()}
         autoFocus
       >
         {!isRecording && (

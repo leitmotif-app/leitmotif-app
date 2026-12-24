@@ -1,4 +1,5 @@
 import { Tooltip } from '@/components'
+import { enabledInputIdsAtom } from '@/features/midi'
 import { PIANO_ROLL_PALETTES } from '@/features/SongVisualization/handColors'
 import {
   DEFAULT_PIANO_ROLL_OPTIONS,
@@ -7,7 +8,7 @@ import {
 } from '@/features/SongVisualization/utils'
 import { getKeySignatures, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
 import { useWhenClickedOutside } from '@/hooks'
-import { ArrowLeft } from '@/icons'
+import { ArrowLeft, KeyboardMusic } from '@/icons'
 import {
   PianoRollOptions,
   PianoRollPaletteId,
@@ -21,7 +22,8 @@ import {
   VisualizationMode,
 } from '@/types'
 import clsx from 'clsx'
-import { Cable, ChevronDown, Moon, Pencil, SlidersHorizontal, Sun, Target } from 'lucide-react'
+import { useAtomValue } from 'jotai'
+import { ChevronDown, Moon, Pencil, Settings, Sun, Target } from 'lucide-react'
 import React, { MouseEvent, PropsWithChildren, useEffect, useRef, useState } from 'react'
 import { Button, TooltipTrigger } from 'react-aria-components'
 
@@ -67,6 +69,8 @@ export default function TopBar({
 
   const modePopoverRef = useRef<HTMLDivElement>(null)
   const practicePopoverRef = useRef<HTMLDivElement>(null)
+  const enabledInputIds = useAtomValue(enabledInputIdsAtom)
+  const hasMidiConnected = enabledInputIds.size > 0
 
   useWhenClickedOutside(() => setModeOptionsOpen(false), modePopoverRef)
   useWhenClickedOutside(() => setPracticeOptionsOpen(false), practicePopoverRef)
@@ -545,37 +549,79 @@ export default function TopBar({
           </div>
 
           {config.visualization === 'score' && onToggleEditMode && (
-            <ButtonWithTooltip
-              tooltip={isEditMode ? 'Exit note editing' : 'Edit notes'}
-              isActive={isEditMode}
-              onClick={onToggleEditMode}
-            >
-              <Pencil className="h-[17px] w-[17px]" />
-            </ButtonWithTooltip>
+            <TooltipTrigger delay={350}>
+              <button
+                type="button"
+                aria-label={isEditMode ? 'Exit note editing' : 'Edit notes'}
+                aria-pressed={isEditMode}
+                onClick={onToggleEditMode}
+                className={clsx(
+                  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition active:scale-95',
+                  isEditMode
+                    ? 'border-[#0a84ff]/40 bg-[#0a84ff]/15 text-[#0a84ff]'
+                    : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink',
+                )}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <Tooltip placement="bottom" offset={10}>
+                {isEditMode ? 'Exit note editing' : 'Edit notes'}
+              </Tooltip>
+            </TooltipTrigger>
           )}
 
-          <ButtonWithTooltip
-            tooltip="Song settings"
-            isActive={isSettingsOpen}
-            onClick={onToggleSettings}
-          >
-            <SlidersHorizontal className="h-[18px] w-[18px]" />
-          </ButtonWithTooltip>
+          <TooltipTrigger delay={350}>
+            <button
+              type="button"
+              onClick={onClickMidi}
+              onMouseDown={(event) => event.preventDefault()}
+              className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition active:scale-95"
+            >
+              {hasMidiConnected ? (
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              ) : (
+                <KeyboardMusic className="h-3.5 w-3.5" />
+              )}
+              <span>MIDI</span>
+            </button>
+            <Tooltip placement="bottom" offset={10}>
+              {hasMidiConnected ? 'MIDI connected' : 'Choose a MIDI device'}
+            </Tooltip>
+          </TooltipTrigger>
 
-          <ButtonWithTooltip tooltip="Choose a MIDI device" onClick={onClickMidi}>
-            <Cable className="h-[18px] w-[18px]" />
-          </ButtonWithTooltip>
+          <TooltipTrigger delay={350}>
+            <button
+              type="button"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={toggleTheme}
+              className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition active:scale-95"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <Tooltip placement="bottom" offset={10}>
+              {isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            </Tooltip>
+          </TooltipTrigger>
 
-          <ButtonWithTooltip
-            tooltip={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={toggleTheme}
-          >
-            {isDark ? (
-              <Sun className="h-[18px] w-[18px]" />
-            ) : (
-              <Moon className="h-[18px] w-[18px]" />
-            )}
-          </ButtonWithTooltip>
+          <TooltipTrigger delay={350}>
+            <button
+              type="button"
+              aria-label="Song settings"
+              aria-pressed={isSettingsOpen}
+              onClick={onToggleSettings}
+              className={clsx(
+                'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition active:scale-95',
+                isSettingsOpen
+                  ? 'border-sr-line-2 bg-sr-surface-3 text-sr-ink'
+                  : 'border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:bg-sr-surface-3 hover:text-sr-ink',
+              )}
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+            <Tooltip placement="bottom" offset={10}>
+              Song settings
+            </Tooltip>
+          </TooltipTrigger>
         </div>
       </div>
     </header>

@@ -158,7 +158,7 @@ export default function ManageFoldersForm({ onClose }: { onClose: () => void }) 
           </button>
           <button
             onClick={addFolder}
-            className="flex cursor-pointer items-center justify-center gap-2 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-violet-700"
+            className="flex cursor-pointer items-center justify-center gap-2 rounded-md bg-[#0a84ff] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#0a84ff]/90"
           >
             <Plus className="h-4 w-4" />
             Add Folder

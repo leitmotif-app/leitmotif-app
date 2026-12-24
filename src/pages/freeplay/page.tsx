@@ -4,7 +4,7 @@ import { usePersistedState } from '@/features/persist'
 import { SongVisualizer } from '@/features/SongVisualization'
 import { PIANO_ROLL_PALETTES, resolveHandColors } from '@/features/SongVisualization/handColors'
 import { DEFAULT_PIANO_ROLL_OPTIONS } from '@/features/SongVisualization/utils'
-import { applyPedalEvent, InstrumentName, useSynth } from '@/features/synth'
+import { applyPedalEvent, gmInstruments, InstrumentName, useSynth } from '@/features/synth'
 import { NOTE_LABELS } from '@/features/theory'
 import { useEventListener, useLazyStableRef } from '@/hooks'
 import { MidiModal } from '@/pages/play/components/MidiModal'
@@ -73,6 +73,13 @@ export default function FreePlay() {
   )
   const prevVolumeRef = useRef(1)
   const synthState = useSynth(instrumentName)
+
+  useEffect(() => {
+    const program = gmInstruments.indexOf(instrumentName)
+    if (program >= 0) {
+      midiState.sendProgramChangeOutput(program)
+    }
+  }, [instrumentName])
   const freePlayer = useLazyStableRef(() => new FreePlayer())
   const [isMidiModalOpen, setMidiModal] = useState(false)
   const [isSettingsOpen, setSettingsOpen] = useState(false)
@@ -163,12 +170,22 @@ export default function FreePlay() {
     }
   }, [handleNoteDown, handleNoteUp, synthState.synth])
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => midiState.handleKeyDown(e)
+    const onKeyUp = (e: KeyboardEvent) => midiState.handleKeyUp(e)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [])
+
   return (
     <>
       <title>Free Play</title>
       <div
         className="flex h-screen w-screen flex-col overflow-hidden outline-none select-none"
-        {...midiState.getListenerProps()}
         autoFocus
       >
         <TopBar

@@ -28,6 +28,7 @@ import {
 } from '@/features/persist'
 import { isInitializedAtom } from '@/features/persist/persistence'
 import { getSynthStub } from '@/features/synth'
+import { estimateSongDifficulty } from '@/features/theory/difficulty'
 import { useEventListener, useLazyStableRef } from '@/hooks'
 import { FolderOpen } from '@/icons'
 import { Song, SongMetadata, SongNote, SustainEvent } from '@/types'
@@ -66,7 +67,7 @@ import { TableSkeleton } from './components/Table/Table'
 
 type FilterTab = 'all' | 'builtin' | 'local' | 'replays' | 'playlists'
 type ViewMode = 'grid' | 'list'
-type SortMode = 'title' | 'shortest' | 'longest'
+type SortMode = 'recent' | 'title' | 'shortest' | 'longest'
 
 type CardAccent = {
   hex: string
@@ -470,10 +471,30 @@ export default function SelectSongPage() {
     activeNotes: Map<number, number>
   } | null>(null)
   const [search, setSearch] = useState('')
-  const [sortMode, setSortMode] = useState<SortMode>('title')
+  const [sortMode, setSortMode] = useState<SortMode>('recent')
+  const [lastOpenedMap] = useState<Record<string, number>>(() => {
+    if (typeof window === 'undefined') return {}
+    try {
+      const raw = localStorage.getItem('leitmotif:last-opened-v1')
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {}
+    } catch {
+      return {}
+    }
+  })
   const [editingSongId, setEditingSongId] = useState<string | null>(null)
   const [draftSongTitle, setDraftSongTitle] = useState('')
   const [draftArtist, setDraftArtist] = useState('')
+  const [difficultyMap, setDifficultyMap] = useState<Record<string, number>>(() => {
+    if (typeof window === 'undefined') return {}
+    try {
+      const raw = localStorage.getItem('leitmotif:difficulty-cache-v1')
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {}
+    } catch {
+      return {}
+    }
+  })
+  const difficultyComputingRef = useRef<Set<string>>(new Set())
+  const difficultyMapRef = useRef<Record<string, number>>(difficultyMap)
   const [cardMenuSongId, setCardMenuSongId] = useState<string | null>(null)
   const [newCardPlaylistName, setNewCardPlaylistName] = useState('')
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
@@ -663,6 +684,67 @@ export default function SelectSongPage() {
     [recordings],
   )
 
+  // Lazily compute real 1..10 difficulty scores for all songs not yet cached
+  useEffect(() => {
+    let cancelled = false
+    const run = async () => {
+      const toCompute = songs.filter(
+        (s) =>
+          s.source !== 'recording' &&
+          difficultyMapRef.current[s.id] === undefined &&
+          !difficultyComputingRef.current.has(s.id),
+      )
+      if (toCompute.length === 0) return
+
+      for (const s of toCompute) {
+        difficultyComputingRef.current.add(s.id)
+      }
+
+      const batchSize = 4
+      for (let i = 0; i < toCompute.length; i += batchSize) {
+        if (cancelled) {
+          for (const s of toCompute) difficultyComputingRef.current.delete(s.id)
+          return
+        }
+        const batch = toCompute.slice(i, i + batchSize)
+        const results = await Promise.allSettled(
+          batch.map(async (s) => {
+            const parsed = await fetchSong(s.id, s.source)
+            return { id: s.id, score: estimateSongDifficulty(parsed) }
+          }),
+        )
+        if (cancelled) {
+          for (const s of toCompute) difficultyComputingRef.current.delete(s.id)
+          return
+        }
+        const updates: Record<string, number> = {}
+        for (const res of results) {
+          if (res.status === 'fulfilled') {
+            updates[res.value.id] = res.value.score
+          }
+        }
+        if (Object.keys(updates).length > 0) {
+          setDifficultyMap((prev) => {
+            const next = { ...prev, ...updates }
+            difficultyMapRef.current = next
+            try {
+              localStorage.setItem('leitmotif:difficulty-cache-v1', JSON.stringify(next))
+            } catch {}
+            return next
+          })
+        }
+      }
+      for (const s of toCompute) {
+        difficultyComputingRef.current.delete(s.id)
+      }
+    }
+    void run()
+    return () => {
+      cancelled = true
+      difficultyComputingRef.current.clear()
+    }
+  }, [songs])
+
   const handleDeleteSong = useCallback(
     async (songId: string) => {
       if (previewSongId === songId) {
@@ -809,6 +891,14 @@ export default function SelectSongPage() {
         return true
       })
     }
+    if (sortMode === 'recent') {
+      return [...list].sort((a, b) => {
+        const aTime = lastOpenedMap[a.id] ?? 0
+        const bTime = lastOpenedMap[b.id] ?? 0
+        if (bTime !== aTime) return bTime - aTime
+        return a.title.localeCompare(b.title)
+      })
+    }
     if (sortMode === 'shortest') {
       return [...list].sort((a, b) => a.duration - b.duration)
     }
@@ -818,8 +908,18 @@ export default function SelectSongPage() {
     if (activeTab === 'replays') {
       return [...list].sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0))
     }
-    return list
-  }, [songs, replaySongs, activeTab, activePlaylist, allSongsById, masteryMap, search, sortMode])
+    return [...list].sort((a, b) => a.title.localeCompare(b.title))
+  }, [
+    songs,
+    replaySongs,
+    activeTab,
+    activePlaylist,
+    allSongsById,
+    masteryMap,
+    search,
+    sortMode,
+    lastOpenedMap,
+  ])
 
   const stageSongMeta = useMemo(
     () =>
@@ -1109,6 +1209,7 @@ export default function SelectSongPage() {
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
                 className="border-sr-line bg-sr-surface-2 text-sr-ink-2 hover:border-sr-line-2 hover:text-sr-ink rounded-full border px-3 py-1.5 text-xs font-medium transition outline-none"
               >
+                <option value="recent">Recent</option>
                 <option value="title">A-Z</option>
                 <option value="shortest">Shortest</option>
                 <option value="longest">Longest</option>
@@ -1596,7 +1697,35 @@ export default function SelectSongPage() {
                       </div>
 
                       {/* Unified ••• menu keeps cards clean */}
-                      <div className="relative" onClick={(e) => e.stopPropagation()}>
+                      <div
+                        className="relative flex items-center gap-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {difficultyMap[song.id] !== undefined &&
+                          (() => {
+                            const score = difficultyMap[song.id]
+                            const dotColor =
+                              score <= 3
+                                ? 'bg-emerald-500'
+                                : score <= 6
+                                  ? 'bg-amber-500'
+                                  : 'bg-rose-500'
+                            const textColor =
+                              score <= 3
+                                ? 'text-emerald-500/90'
+                                : score <= 6
+                                  ? 'text-amber-500/90'
+                                  : 'text-rose-500/90'
+                            return (
+                              <span
+                                title="Estimated difficulty"
+                                className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums"
+                              >
+                                <span className={clsx('h-1.5 w-1.5 rounded-full', dotColor)} />
+                                <span className={textColor}>{score}/10</span>
+                              </span>
+                            )
+                          })()}
                         <button
                           type="button"
                           aria-label={`More actions for ${pieceTitle}`}

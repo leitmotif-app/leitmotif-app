@@ -150,4 +150,53 @@ describe('score-model', () => {
     expect(chords[1].notes[0].accidental).toBeUndefined()
     expect(chords[2].notes[0].accidental).toBe('natural')
   })
+
+  test('detects MIDI triplet beam groups from raw onset timestamps', () => {
+    const beatDur = 0.5
+    const song = makeTestSong({
+      notes: [
+        // Beat 1: eighth-note triplet (0, 1/3, 2/3 of 0.5s beat)
+        { type: 'note', midiNote: 64, track: 0, time: 0, duration: beatDur / 3, measure: 1 },
+        {
+          type: 'note',
+          midiNote: 66,
+          track: 0,
+          time: beatDur / 3,
+          duration: beatDur / 3,
+          measure: 1,
+        },
+        {
+          type: 'note',
+          midiNote: 67,
+          track: 0,
+          time: (2 * beatDur) / 3,
+          duration: beatDur / 3,
+          measure: 1,
+        },
+        // Beat 2: straight eighth notes (should NOT be marked as tuplet)
+        { type: 'note', midiNote: 69, track: 0, time: beatDur, duration: beatDur / 2, measure: 1 },
+        {
+          type: 'note',
+          midiNote: 67,
+          track: 0,
+          time: beatDur * 1.5,
+          duration: beatDur / 2,
+          measure: 1,
+        },
+      ],
+    })
+    const model = buildScoreModel(song, {
+      keySignature: 'C',
+      transpose: 0,
+      hand: 'both',
+      hands: { 0: { hand: 'right' }, 1: { hand: 'left' } },
+    })
+
+    const beams = model.measures[0].treble.beamGroups
+    const tripletBeam = beams.find((b) => b.tuplet === 3)
+    expect(tripletBeam).toBeDefined()
+    expect(tripletBeam?.eventIndices.length).toBe(3)
+    expect(tripletBeam?.maxBeams).toBe(1)
+    expect(beams.some((b) => b.tuplet === undefined)).toBe(true)
+  })
 })

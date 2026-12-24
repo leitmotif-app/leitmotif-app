@@ -716,6 +716,20 @@ function drawBeamGroup(ctx: CanvasRenderingContext2D, beam: LayoutBeam, staff: L
       }
     }
   }
+
+  // Tuplet numeral ("3") centered outside the primary beam
+  if (group.tuplet === 3) {
+    const midX = (startX + endX) / 2
+    const midY = (startY + endY) / 2
+    const offsetY = stemDir * 11
+    ctx.save()
+    ctx.font = `italic 700 ${Math.round(SCORE_STAFF_SPACE * 1.15)}px Georgia, "Times New Roman", serif`
+    ctx.fillStyle = color
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('3', midX, midY + offsetY)
+    ctx.restore()
+  }
 }
 
 function drawSystem(

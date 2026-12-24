@@ -68,6 +68,7 @@ export type ScoreBeamGroup = {
   clef: Clef
   eventIndices: number[]
   maxBeams: number
+  tuplet?: 3
   voice?: 1 | 2
 }
 
@@ -395,7 +396,8 @@ function chooseMeasureClef(
     }
     return 'bass'
   }
-  return bassCost + 4 < trebleCost ? 'bass' : 'treble'
+  // Strong hysteresis prevents the RH treble staff from flipping to bass for brief middle-register chords.
+  return bassCost + 10 < trebleCost ? 'bass' : 'treble'
 }
 
 /**
@@ -605,6 +607,51 @@ function partitionMeasureVoices(
   return { voice1, voice2 }
 }
 
+function detectTripletBeamGroup(
+  refs: ScoreChordEvent[],
+  beatGroupSlots: number,
+  slotToTime: (slot: number) => number,
+): 8 | 4 | null {
+  if (refs.length !== 3) return null
+  const t0 = refs[0].notes[0]?.noteStartTime
+  const t1 = refs[1].notes[0]?.noteStartTime
+  const t2 = refs[2].notes[0]?.noteStartTime
+  if (t0 === undefined || t1 === undefined || t2 === undefined) return null
+
+  const firstSlot = refs[0].startSlot
+  const lastSlot = refs[2].startSlot
+  const spans: Array<8 | 4> = [beatGroupSlots === 8 ? 8 : 4, 4]
+
+  for (const spanSlots of spans) {
+    const bucketStart = Math.floor(firstSlot / spanSlots) * spanSlots
+    if (lastSlot >= bucketStart + spanSlots) continue
+    const winStart = slotToTime(bucketStart)
+    const winEnd = slotToTime(bucketStart + spanSlots)
+    const winDur = winEnd - winStart
+    if (winDur <= 0.05) continue
+
+    const pos = [(t0 - winStart) / winDur, (t1 - winStart) / winDur, (t2 - winStart) / winDur]
+    const tripletTargets = [0, 1 / 3, 2 / 3]
+    const tripletErr = Math.max(
+      Math.abs(pos[0] - tripletTargets[0]),
+      Math.abs(pos[1] - tripletTargets[1]),
+      Math.abs(pos[2] - tripletTargets[2]),
+    )
+    const binaryGrid = [0, 0.25, 0.5, 0.75]
+    const nearestBinaryErr = (p: number) => Math.min(...binaryGrid.map((g) => Math.abs(p - g)))
+    const binaryErr = Math.max(
+      nearestBinaryErr(pos[0]),
+      nearestBinaryErr(pos[1]),
+      nearestBinaryErr(pos[2]),
+    )
+
+    if (tripletErr < 0.065 && binaryErr > 0.045 && binaryErr > tripletErr * 1.8) {
+      return spanSlots
+    }
+  }
+  return null
+}
+
 function buildStaffMeasure(
   clef: Clef,
   segments: NoteSegment[],
@@ -690,7 +737,12 @@ function buildStaffMeasure(
     emitOuterRests: boolean,
   ): {
     events: ScoreEvent[]
-    rawGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }>
+    rawGroups: Array<{
+      voice?: 1 | 2
+      eventRefs: ScoreChordEvent[]
+      maxBeams: number
+      tuplet?: 3
+    }>
   } => {
     const byStartSlot = new Map<number, NoteSegment[]>()
     for (const seg of voiceSegs) {
@@ -739,7 +791,16 @@ function buildStaffMeasure(
       cursorSlot = startSlot
 
       const maxEnd = Math.max(...group.map((g) => g.endSlot))
-      const clampedEnd = Math.min(nextStart, Math.max(startSlot + 1, Math.min(totalSlots, maxEnd)))
+      let clampedEnd = Math.min(nextStart, Math.max(startSlot + 1, Math.min(totalSlots, maxEnd)))
+      // Absorb tiny trailing gaps caused by MIDI staccato or release jitter so bars stay readable.
+      if (i + 1 < sortedStarts.length) {
+        const trailingGap = nextStart - clampedEnd
+        const sameBeatGroup =
+          Math.floor(startSlot / beatGroupSlots) === Math.floor((nextStart - 1) / beatGroupSlots)
+        if (trailingGap === 1 || (trailingGap === 2 && sameBeatGroup)) {
+          clampedEnd = nextStart
+        }
+      }
       const chordSlots = Math.max(1, clampedEnd - startSlot)
 
       const parts = decomposeSlots(chordSlots, true)
@@ -803,7 +864,12 @@ function buildStaffMeasure(
       emitRests(cursorSlot, totalSlots)
     }
 
-    const rawGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }> = []
+    const rawGroups: Array<{
+      voice?: 1 | 2
+      eventRefs: ScoreChordEvent[]
+      maxBeams: number
+      tuplet?: 3
+    }> = []
     let currentRefs: ScoreChordEvent[] = []
     let currentBeatBucket = -1
     let currentHalfBucket = -1
@@ -812,11 +878,28 @@ function buildStaffMeasure(
 
     const flush = () => {
       if (currentRefs.length >= 2) {
-        let maxBeams = 1
-        for (const ev of currentRefs) {
-          maxBeams = Math.max(maxBeams, ev.beamCount)
+        const tripletSpan = detectTripletBeamGroup(currentRefs, beatGroupSlots, slotToTime)
+        if (tripletSpan !== null) {
+          const beamCount = tripletSpan === 8 ? 1 : 2
+          const durationType: DurationType = tripletSpan === 8 ? 'eighth' : '16th'
+          for (const ev of currentRefs) {
+            ev.durationType = durationType
+            ev.dotted = false
+            ev.beamCount = beamCount
+          }
+          rawGroups.push({
+            voice,
+            eventRefs: [...currentRefs],
+            maxBeams: beamCount,
+            tuplet: 3,
+          })
+        } else {
+          let maxBeams = 1
+          for (const ev of currentRefs) {
+            maxBeams = Math.max(maxBeams, ev.beamCount)
+          }
+          rawGroups.push({ voice, eventRefs: [...currentRefs], maxBeams })
         }
-        rawGroups.push({ voice, eventRefs: [...currentRefs], maxBeams })
       }
       currentRefs = []
       currentBeatBucket = -1
@@ -853,7 +936,12 @@ function buildStaffMeasure(
 
   const voiceSplit = partitionMeasureVoices(normalized, totalSlots)
   let events: ScoreEvent[]
-  let rawBeamGroups: Array<{ voice?: 1 | 2; eventRefs: ScoreChordEvent[]; maxBeams: number }>
+  let rawBeamGroups: Array<{
+    voice?: 1 | 2
+    eventRefs: ScoreChordEvent[]
+    maxBeams: number
+    tuplet?: 3
+  }>
 
   if (voiceSplit) {
     const v1 = buildVoice(voiceSplit.voice1, 1, true)
@@ -889,6 +977,7 @@ function buildStaffMeasure(
         clef,
         eventIndices,
         maxBeams: rg.maxBeams,
+        tuplet: rg.tuplet,
         voice: rg.voice,
       })
     }
