@@ -25,6 +25,7 @@ import {
   SongVisualizer,
 } from '@/features/SongVisualization'
 import type { ScoreNoteHit } from '@/features/SongVisualization/score'
+import { rebalanceSongAccompanimentHands } from '@/features/SongVisualization/score-model'
 import { applyPedalEvent, getSynthStub } from '@/features/synth'
 import { getKey, getOctave } from '@/features/theory'
 import {
@@ -152,7 +153,8 @@ export default function PlaySongPage() {
   const songEditsMap = useAtomValue(songEditsMapAtom)
   const songEdits = songEditsMap[id]
   const song = useMemo(
-    () => (rawSong ? applySongEdits(rawSong, songEdits) : undefined),
+    () =>
+      rawSong ? applySongEdits(rebalanceSongAccompanimentHands(rawSong), songEdits) : undefined,
     [rawSong, songEdits],
   )
   let songMeta = useSongMetadata(id, source)

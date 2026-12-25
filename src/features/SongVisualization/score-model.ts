@@ -652,6 +652,207 @@ function detectTripletBeamGroup(
   return null
 }
 
+/**
+ * When a grand-staff MIDI file puts low/middle-register beat-2+ accompaniment chords
+ * in the RH track while the LH track holds only a downbeat bass note (as in
+ * Satie's Gymnopédie No. 1), move those accompaniment chords to the bass staff so
+ * both hands read consistently like the printed score.
+ */
+function rebalanceAccompanimentChords(treble: NoteSegment[], bass: NoteSegment[]) {
+  if (treble.length < 2 || bass.length === 0) return
+  // Only apply when the bass staff holds strictly a downbeat bass note/octave.
+  if (!bass.every((s) => s.startSlot === 0 && s.midiNote <= 55)) return
+
+  const bySlot = new Map<number, NoteSegment[]>()
+  for (const seg of treble) {
+    if (seg.startSlot <= 0) continue
+    const list = bySlot.get(seg.startSlot)
+    if (list) list.push(seg)
+    else bySlot.set(seg.startSlot, [seg])
+  }
+
+  const toMove = new Set<NoteSegment>()
+  for (const group of bySlot.values()) {
+    if (group.length < 2) continue
+    const sorted = [...group].sort((a, b) => a.midiNote - b.midiNote)
+    const minM = sorted[0].midiNote
+    const maxM = sorted[sorted.length - 1].midiNote
+
+    if (minM <= 60 && maxM <= 67) {
+      // Pure low/middle-register accompaniment chord (never steal a cross-barline tied melody note)
+      for (const s of sorted) {
+        if (!s.tieFromPrev && !s.tieToNext) toMove.add(s)
+      }
+      continue
+    }
+
+    // Chord + separated upper melody note(s) on the same beat
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = sorted[i].midiNote - sorted[i - 1].midiNote
+      const lower = sorted.slice(0, i)
+      if (
+        lower.length >= 2 &&
+        lower[0].midiNote <= 60 &&
+        lower[lower.length - 1].midiNote <= 67 &&
+        sorted[i].midiNote >= 69 &&
+        gap >= 3
+      ) {
+        for (const s of lower) {
+          if (!s.tieFromPrev && !s.tieToNext) toMove.add(s)
+        }
+        break
+      }
+    }
+  }
+
+  if (toMove.size === 0) return
+  const remainingTreble: NoteSegment[] = []
+  for (const seg of treble) {
+    if (toMove.has(seg)) {
+      bass.push(seg)
+    } else {
+      remainingTreble.push(seg)
+    }
+  }
+  treble.length = 0
+  treble.push(...remainingTreble)
+}
+
+/**
+ * Rebalance low/middle-register beat-2+ accompaniment chords from the RH track to the
+ * LH track at the Song level so Score, Piano Roll, active keys, and Practice/Wait mode
+ * all agree on Left vs Right hand (e.g., Satie's Gymnopédie No. 1).
+ */
+export function rebalanceSongAccompanimentHands(song: Song): Song {
+  const trackIds = Array.from(new Set(song.notes.map((n) => n.track)))
+  if (trackIds.length !== 2) return song
+
+  const avgPitch = (trackId: number) => {
+    const ns = song.notes.filter((n) => n.track === trackId)
+    if (ns.length === 0) return 0
+    return ns.reduce((sum, n) => sum + n.midiNote, 0) / ns.length
+  }
+
+  const [tA, tB] = trackIds
+  const avgA = avgPitch(tA)
+  const avgB = avgPitch(tB)
+  if (Math.abs(avgA - avgB) < 6) return song
+
+  const rhTrack = avgA >= avgB ? tA : tB
+  const lhTrack = avgA >= avgB ? tB : tA
+
+  const byMeasure = new Map<number, SongNote[]>()
+  for (const n of song.notes) {
+    const m = n.measure ?? 0
+    const list = byMeasure.get(m)
+    if (list) list.push(n)
+    else byMeasure.set(m, [n])
+  }
+
+  const movedNotes = new Set<SongNote>()
+  const splitMap = new Map<SongNote, [SongNote, SongNote]>()
+  const measureByNumber = new Map(song.measures.map((m) => [m.number, m]))
+
+  const markMoved = (n: SongNote, cluster: SongNote[]) => {
+    const measureObj = n.measure != null ? measureByNumber.get(n.measure) : undefined
+    if (measureObj) {
+      const mEnd = measureObj.time + measureObj.duration
+      const shortestDur = Math.min(...cluster.map((c) => c.duration))
+      const noteEnd = n.time + n.duration
+      // If a chord note extends well past the measure end (e.g., MIDI merged a beat-2
+      // accompaniment note with the next bar's sustained RH melody note of the same pitch),
+      // keep the chord portion in LH and leave the overhanging continuation in RH.
+      if (noteEnd - mEnd > 0.25 && n.duration > shortestDur + 0.25 && mEnd > n.time + 0.05) {
+        const lhPart: SongNote = {
+          ...n,
+          track: lhTrack,
+          duration: mEnd - n.time,
+        }
+        const rhPart: SongNote = {
+          ...n,
+          track: rhTrack,
+          time: mEnd,
+          duration: noteEnd - mEnd,
+          measure: measureObj.number + 1,
+        }
+        splitMap.set(n, [lhPart, rhPart])
+        movedNotes.add(n)
+        return
+      }
+    }
+    movedNotes.add(n)
+  }
+
+  for (const mNotes of byMeasure.values()) {
+    const rhNotes = mNotes.filter((n) => n.track === rhTrack)
+    const lhNotes = mNotes.filter((n) => n.track === lhTrack)
+    if (rhNotes.length < 2 || lhNotes.length === 0) continue
+
+    const minTime = Math.min(...mNotes.map((n) => n.time))
+    // Only apply when LH holds strictly a downbeat bass note/octave (<= G3).
+    if (!lhNotes.every((n) => Math.abs(n.time - minTime) <= 0.08 && n.midiNote <= 55)) continue
+
+    // Group RH notes by onset cluster (within 50ms)
+    const rhSorted = [...rhNotes].sort((a, b) => a.time - b.time || a.midiNote - b.midiNote)
+    const clusters: SongNote[][] = []
+    for (const n of rhSorted) {
+      const last = clusters[clusters.length - 1]
+      if (last && Math.abs(n.time - last[0].time) <= 0.05) {
+        last.push(n)
+      } else {
+        clusters.push([n])
+      }
+    }
+
+    for (const group of clusters) {
+      if (group.length < 2) continue
+      if (Math.abs(group[0].time - minTime) <= 0.08) continue
+      const sorted = [...group].sort((a, b) => a.midiNote - b.midiNote)
+      const minM = sorted[0].midiNote
+      const maxM = sorted[sorted.length - 1].midiNote
+
+      if (minM <= 60 && maxM <= 67) {
+        for (const n of sorted) markMoved(n, sorted)
+        continue
+      }
+
+      for (let i = 1; i < sorted.length; i++) {
+        const gap = sorted[i].midiNote - sorted[i - 1].midiNote
+        const lower = sorted.slice(0, i)
+        if (
+          lower.length >= 2 &&
+          lower[0].midiNote <= 60 &&
+          lower[lower.length - 1].midiNote <= 67 &&
+          sorted[i].midiNote >= 69 &&
+          gap >= 3
+        ) {
+          for (const n of lower) markMoved(n, lower)
+          break
+        }
+      }
+    }
+  }
+
+  if (movedNotes.size === 0) return song
+  const nextNotes: SongNote[] = []
+  for (const n of song.notes) {
+    const split = splitMap.get(n)
+    if (split) {
+      nextNotes.push(split[0], split[1])
+    } else if (movedNotes.has(n)) {
+      nextNotes.push({ ...n, track: lhTrack })
+    } else {
+      nextNotes.push(n)
+    }
+  }
+  nextNotes.sort((a, b) => a.time - b.time || a.midiNote - b.midiNote)
+  return {
+    ...song,
+    notes: nextNotes,
+    items: [...song.measures, ...nextNotes].sort((a, b) => a.time - b.time),
+  }
+}
+
 function buildStaffMeasure(
   clef: Clef,
   segments: NoteSegment[],
@@ -1117,6 +1318,10 @@ export function buildScoreModel(
     const timeSignatureChanged =
       idx === 0 || prevTs!.numerator !== ts.numerator || prevTs!.denominator !== ts.denominator
     const totalSlots = measureTotalSlots[idx]
+
+    if (hand === 'both') {
+      rebalanceAccompanimentChords(trebleBuckets[idx], bassBuckets[idx])
+    }
 
     let dynamic: DynamicMarking | undefined
     if (explicitDynamicsByMeasure) {

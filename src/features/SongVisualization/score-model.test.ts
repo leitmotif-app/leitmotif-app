@@ -4,6 +4,7 @@ import {
   buildScoreModel,
   decomposeSlots,
   getStaffRow,
+  rebalanceSongAccompanimentHands,
   ScoreChordEvent,
   ScoreRestEvent,
   spellMidiNote,
@@ -198,5 +199,124 @@ describe('score-model', () => {
     expect(tripletBeam?.eventIndices.length).toBe(3)
     expect(tripletBeam?.maxBeams).toBe(1)
     expect(beams.some((b) => b.tuplet === undefined)).toBe(true)
+  })
+
+  test('rebalances low/middle accompaniment chords from treble to bass when LH holds only a downbeat bass note', () => {
+    const song = makeTestSong({
+      timeSignature: { numerator: 3, denominator: 4 },
+      measures: [
+        { type: 'measure', number: 1, time: 0, duration: 1.5 },
+        { type: 'measure', number: 2, time: 1.5, duration: 1.5 },
+      ],
+      notes: [
+        // Measure 1 (like Gymnopédie bar 1): LH bass G2 on beat 1, RH chord B3-D4-F#4 on beat 2
+        { type: 'note', midiNote: 43, track: 1, time: 0.0, duration: 1.5, measure: 1 },
+        { type: 'note', midiNote: 59, track: 0, time: 0.5, duration: 1.0, measure: 1 },
+        { type: 'note', midiNote: 62, track: 0, time: 0.5, duration: 1.0, measure: 1 },
+        { type: 'note', midiNote: 66, track: 0, time: 0.5, duration: 1.0, measure: 1 },
+        // Measure 2 (like Gymnopédie bar 5): LH bass G2, RH chord B3-D4-F#4 + melody F#5 on beat 2
+        { type: 'note', midiNote: 43, track: 1, time: 1.5, duration: 1.5, measure: 2 },
+        { type: 'note', midiNote: 59, track: 0, time: 2.0, duration: 1.0, measure: 2 },
+        { type: 'note', midiNote: 62, track: 0, time: 2.0, duration: 1.0, measure: 2 },
+        { type: 'note', midiNote: 66, track: 0, time: 2.0, duration: 1.0, measure: 2 },
+        { type: 'note', midiNote: 78, track: 0, time: 2.0, duration: 0.5, measure: 2 },
+        { type: 'note', midiNote: 81, track: 0, time: 2.5, duration: 0.5, measure: 2 },
+      ],
+    })
+    const model = buildScoreModel(song, {
+      keySignature: 'D',
+      transpose: 0,
+      hand: 'both',
+      hands: { 0: { hand: 'right' }, 1: { hand: 'left' } },
+    })
+
+    // Measure 1: treble should rest (only whole-measure rest), bass holds bass note + chord
+    expect(model.measures[0].treble.events.every((e) => e.kind === 'rest')).toBe(true)
+    const m1BassChords = model.measures[0].bass.events.filter(
+      (e): e is ScoreChordEvent => e.kind === 'chord',
+    )
+    expect(m1BassChords.length).toBeGreaterThanOrEqual(2)
+
+    // Measure 2: treble keeps ONLY the melody (F#5, A5), bass receives B3-D4-F#4
+    const m2TrebleMidis = model.measures[1].treble.events
+      .filter((e): e is ScoreChordEvent => e.kind === 'chord')
+      .flatMap((c) => c.notes.map((n) => n.midiNote))
+    expect(m2TrebleMidis).toEqual([78, 81])
+  })
+
+  test('rebalanceSongAccompanimentHands updates both song.notes and song.items', () => {
+    const bassNote = {
+      type: 'note' as const,
+      track: 1,
+      midiNote: 43,
+      time: 0,
+      duration: 2.3,
+      measure: 1,
+      velocity: 60,
+    }
+    const chordB = {
+      type: 'note' as const,
+      track: 0,
+      midiNote: 59,
+      time: 0.8,
+      duration: 1.5,
+      measure: 1,
+      velocity: 60,
+    }
+    const chordD = {
+      type: 'note' as const,
+      track: 0,
+      midiNote: 62,
+      time: 0.8,
+      duration: 1.5,
+      measure: 1,
+      velocity: 60,
+    }
+    const chordF = {
+      type: 'note' as const,
+      track: 0,
+      midiNote: 66,
+      time: 0.8,
+      duration: 1.5,
+      measure: 1,
+      velocity: 60,
+    }
+    const melody = {
+      type: 'note' as const,
+      track: 0,
+      midiNote: 78,
+      time: 0.8,
+      duration: 0.8,
+      measure: 1,
+      velocity: 70,
+    }
+    const measures = [{ type: 'measure' as const, number: 1, time: 0, duration: 2.4 }]
+    const notes = [bassNote, chordB, chordD, chordF, melody]
+    const song: Song = {
+      timeSignature: { numerator: 3, denominator: 4 },
+      keySignature: 'D',
+      tracks: {
+        0: { instrument: 'acoustic grand piano', program: 0 },
+        1: { instrument: 'acoustic grand piano', program: 0 },
+      },
+      bpms: [{ time: 0, bpm: 75 }],
+      measures,
+      notes,
+      items: [...measures, ...notes],
+      duration: 2.4,
+      ppq: 480,
+      secondsToTicks: (s: number) => Math.round(s * 600),
+      ticksToSeconds: (t: number) => t / 600,
+    }
+
+    const fixed = rebalanceSongAccompanimentHands(song)
+    const itemNotes = fixed.items.filter((item) => item.type === 'note')
+
+    expect(fixed.notes.filter((n) => n.track === 1).map((n) => n.midiNote)).toEqual([
+      43, 59, 62, 66,
+    ])
+    expect(fixed.notes.filter((n) => n.track === 0).map((n) => n.midiNote)).toEqual([78])
+    expect(itemNotes.filter((n) => n.track === 1).map((n) => n.midiNote)).toEqual([43, 59, 62, 66])
+    expect(itemNotes.filter((n) => n.track === 0).map((n) => n.midiNote)).toEqual([78])
   })
 })

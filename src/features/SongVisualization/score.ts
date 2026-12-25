@@ -611,7 +611,7 @@ function drawStaffMeasure(
     const topObstructionY = Math.min(staffTopY, minNoteY, stemTopY)
 
     if (noteLabels !== 'none' && chord.notes.length > 0) {
-      const baseLabelY = Math.min(staffTopY - 12, minNoteY - 12)
+      const baseLabelY = Math.min(staffTopY - 12, topObstructionY - 8)
       ctx.save()
       ctx.font = `700 ${noteLabels === 'alphabetical' ? 11 : 9.5}px ui-sans-serif, system-ui, sans-serif`
       ctx.textAlign = 'center'
@@ -632,7 +632,10 @@ function drawStaffMeasure(
       const baseAboveY = topObstructionY - 8
       const baseFingerY =
         noteLabels !== 'none'
-          ? Math.min(baseAboveY, Math.min(staffTopY - 12, minNoteY - 12) - chord.notes.length * 11)
+          ? Math.min(
+              baseAboveY,
+              Math.min(staffTopY - 12, topObstructionY - 8) - chord.notes.length * 11,
+            )
           : baseAboveY
       ctx.save()
       ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif'
@@ -802,8 +805,22 @@ function drawSystem(
       ctx.font = '500 10.5px ui-sans-serif, system-ui, sans-serif'
       ctx.fillStyle = activePalette.measureNum
       const measureNumX = m.isSystemStart ? sys.clefX - 4 : m.x + 2
-      const measureNumY =
-        !m.isSystemStart && m.data.treble.ottavaAlta ? sys.trebleTopY - 26 : sys.trebleTopY - 12
+      let trebleTopAtLeft = sys.trebleTopY
+      for (const lev of m.treble.events) {
+        if (lev.event.kind !== 'chord' || lev.x > measureNumX + 30) continue
+        for (const n of lev.event.notes) {
+          trebleTopAtLeft = Math.min(
+            trebleTopAtLeft,
+            sys.trebleTopY + n.staffRow * SCORE_HALF_SPACE,
+          )
+        }
+        if (lev.stemDir === -1 && lev.event.durationType !== 'whole') {
+          trebleTopAtLeft = Math.min(trebleTopAtLeft, lev.stemTipY)
+        }
+      }
+      const baseMeasureNumY =
+        !m.isSystemStart && m.data.treble.ottavaAlta ? sys.trebleTopY - 28 : sys.trebleTopY - 12
+      const measureNumY = Math.min(baseMeasureNumY, trebleTopAtLeft - 10)
       ctx.fillText(String(m.data.number), measureNumX, measureNumY)
     }
 
@@ -816,17 +833,19 @@ function drawSystem(
       while (runEnd + 1 < sys.measures.length && sys.measures[runEnd + 1].data.treble.ottavaAlta) {
         runEnd++
       }
-      let minRow = 0
+      let minTopY = sys.trebleTopY
       for (let r = runStart; r <= runEnd; r++) {
-        for (const ev of sys.measures[r].data.treble.events) {
-          if (ev.kind === 'chord') {
-            for (const n of ev.notes) {
-              if (n.staffRow < minRow) minRow = n.staffRow
-            }
+        for (const lev of sys.measures[r].treble.events) {
+          if (lev.event.kind !== 'chord') continue
+          for (const n of lev.event.notes) {
+            minTopY = Math.min(minTopY, sys.trebleTopY + n.staffRow * SCORE_HALF_SPACE)
+          }
+          if (lev.stemDir === -1 && lev.event.durationType !== 'whole') {
+            minTopY = Math.min(minTopY, lev.stemTipY)
           }
         }
       }
-      const ottavaY = Math.min(sys.trebleTopY - 14, sys.trebleTopY + minRow * SCORE_HALF_SPACE - 13)
+      const ottavaY = Math.min(sys.trebleTopY - 14, minTopY - 12)
       const isRunStart = mIdx === runStart
       const isRunEnd = mIdx === runEnd
       const labelX = m.isSystemStart ? m.contentStartX - 3 : Math.max(m.contentStartX - 3, m.x + 16)
@@ -871,49 +890,107 @@ function drawSystem(
 
     // Dynamic marking (pp, p, mp, mf, f, ff) placed cleanly between staves without hitting notes/stems
     if (m.data.dynamic) {
-      const firstEventX = m.treble.events[0]?.x ?? m.bass.events[0]?.x ?? m.contentStartX
-      let maxTrebleBottomY = sys.trebleTopY + SCORE_STAFF_HEIGHT
-      for (const lev of m.treble.events) {
-        if (lev.event.kind !== 'chord' || lev.event.startSlot > 6) continue
-        for (const n of lev.event.notes) {
-          maxTrebleBottomY = Math.max(
-            maxTrebleBottomY,
-            sys.trebleTopY + n.staffRow * SCORE_HALF_SPACE + SCORE_HALF_SPACE,
-          )
-        }
-        if (lev.stemDir === 1 && lev.event.durationType !== 'whole') {
-          maxTrebleBottomY = Math.max(maxTrebleBottomY, lev.stemTipY)
-        }
-      }
+      const dynGlyph = DYNAMIC_GLYPHS[m.data.dynamic]
+      const dynFontSize = SCORE_STAFF_SPACE * 2.4
+      ctx.font = `${dynFontSize}px ${MUSIC_FONT}`
+      const dynWidth = Math.max(18, ctx.measureText(dynGlyph).width)
+      const dynHeight = dynFontSize * 0.65
 
-      let minBassTopY = sys.bassTopY
-      for (const lev of m.bass.events) {
-        if (lev.event.kind !== 'chord' || lev.event.startSlot > 6) continue
-        for (const n of lev.event.notes) {
-          minBassTopY = Math.min(
-            minBassTopY,
-            sys.bassTopY + n.staffRow * SCORE_HALF_SPACE - SCORE_HALF_SPACE,
-          )
-        }
-        if (lev.stemDir === -1 && lev.event.durationType !== 'whole') {
-          minBassTopY = Math.min(minBassTopY, lev.stemTipY)
-        }
-      }
+      const firstChordEvent =
+        m.treble.events.find((e) => e.event.kind === 'chord') ??
+        m.bass.events.find((e) => e.event.kind === 'chord') ??
+        m.treble.events[0] ??
+        m.bass.events[0]
+      const baseEventX = firstChordEvent?.x ?? m.contentStartX
+      const minX = Math.max(m.contentStartX - 2, m.x + 4)
+      const maxX = Math.max(minX, m.x + m.width - dynWidth - 4)
+      const candidateXs = Array.from(
+        new Set([
+          Math.min(maxX, Math.max(minX, baseEventX - 4)),
+          Math.min(maxX, Math.max(minX, m.contentStartX + 2)),
+          Math.min(maxX, Math.max(minX, baseEventX - dynWidth - 8)),
+          Math.min(maxX, Math.max(minX, baseEventX + SCORE_NOTEHEAD_WIDTH + 8)),
+        ]),
+      )
 
       const idealY = sys.trebleTopY + SCORE_STAFF_HEIGHT + SCORE_TREBLE_BASS_GAP * 0.56
-      const minBaselineY = Math.max(sys.trebleTopY + SCORE_STAFF_HEIGHT + 16, maxTrebleBottomY + 15)
-      const maxBaselineY = Math.min(sys.bassTopY - 6, minBassTopY - 6)
+      const minStaffBound = sys.trebleTopY + SCORE_STAFF_HEIGHT + dynHeight + 4
+      const maxStaffBound = sys.bassTopY - 6
+
+      const getVerticalBounds = (x: number) => {
+        const left = x - 6
+        const right = x + dynWidth + 6
+        let maxTrebleBottomY = sys.trebleTopY + SCORE_STAFF_HEIGHT
+        for (const lev of m.treble.events) {
+          if (lev.event.kind !== 'chord') continue
+          const evLeft = lev.x - (lev.event.notes.some((n) => n.accidental) ? 12 : 2)
+          const evRight = lev.x + SCORE_NOTEHEAD_WIDTH + 4
+          if (evRight < left || evLeft > right) continue
+          for (const n of lev.event.notes) {
+            maxTrebleBottomY = Math.max(
+              maxTrebleBottomY,
+              sys.trebleTopY + n.staffRow * SCORE_HALF_SPACE + SCORE_HALF_SPACE,
+            )
+          }
+          if (lev.stemDir === 1 && lev.event.durationType !== 'whole') {
+            maxTrebleBottomY = Math.max(maxTrebleBottomY, lev.stemTipY)
+          }
+        }
+
+        let minBassTopY = sys.bassTopY
+        for (const lev of m.bass.events) {
+          if (lev.event.kind !== 'chord') continue
+          const evLeft = lev.x - (lev.event.notes.some((n) => n.accidental) ? 12 : 2)
+          const evRight = lev.x + SCORE_NOTEHEAD_WIDTH + 4
+          if (evRight < left || evLeft > right) continue
+          for (const n of lev.event.notes) {
+            minBassTopY = Math.min(
+              minBassTopY,
+              sys.bassTopY + n.staffRow * SCORE_HALF_SPACE - SCORE_HALF_SPACE,
+            )
+          }
+          if (lev.stemDir === -1 && lev.event.durationType !== 'whole') {
+            minBassTopY = Math.min(minBassTopY, lev.stemTipY)
+          }
+        }
+
+        return {
+          minBaselineY: Math.max(minStaffBound, maxTrebleBottomY + dynHeight + 2),
+          maxBaselineY: Math.min(maxStaffBound, minBassTopY - 6),
+        }
+      }
+
+      let bestX = candidateXs[0]
+      let bestBounds = getVerticalBounds(bestX)
+      let bestClearance = bestBounds.maxBaselineY - bestBounds.minBaselineY
+      for (let i = 1; i < candidateXs.length; i++) {
+        const cx = candidateXs[i]
+        const bounds = getVerticalBounds(cx)
+        const clearance = bounds.maxBaselineY - bounds.minBaselineY
+        if (clearance > bestClearance + 2) {
+          bestX = cx
+          bestBounds = bounds
+          bestClearance = clearance
+        }
+      }
+
       const dynY =
-        minBaselineY <= maxBaselineY
-          ? Math.min(maxBaselineY, Math.max(minBaselineY, idealY))
+        bestBounds.minBaselineY <= bestBounds.maxBaselineY
+          ? Math.min(bestBounds.maxBaselineY, Math.max(bestBounds.minBaselineY, idealY))
           : Math.min(
-              maxBaselineY,
-              Math.max(sys.trebleTopY + SCORE_STAFF_HEIGHT + 14, (minBaselineY + maxBaselineY) / 2),
+              maxStaffBound,
+              Math.max(minStaffBound, (bestBounds.minBaselineY + bestBounds.maxBaselineY) / 2),
             )
 
-      ctx.font = `${SCORE_STAFF_SPACE * 2.4}px ${MUSIC_FONT}`
+      ctx.save()
+      ctx.font = `${dynFontSize}px ${MUSIC_FONT}`
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 4
+      ctx.strokeStyle = activePalette.pageBg
+      ctx.strokeText(dynGlyph, bestX, dynY)
       ctx.fillStyle = activePalette.ink
-      ctx.fillText(DYNAMIC_GLYPHS[m.data.dynamic], firstEventX - 4, dynY)
+      ctx.fillText(dynGlyph, bestX, dynY)
+      ctx.restore()
     }
 
     // Courtesy clef warning before the barline when the next measure changes clef
