@@ -69,6 +69,43 @@ export async function loadCustomSounds(): Promise<CustomSoundMeta[]> {
   }
 }
 
+const SILENCE_THRESHOLD = 0.004 // ~-48 dB
+
+/**
+ * Trims leading silence from a decoded AudioBuffer while keeping ~1ms of lead-in
+ * so the attack transient is never clipped. Prevents low (slowed-down) notes from
+ * stretching intro silence and feeling unresponsive.
+ */
+function trimLeadingSilence(audioContext: AudioContext, buffer: AudioBuffer): AudioBuffer {
+  const { numberOfChannels, length, sampleRate } = buffer
+  if (length === 0) return buffer
+
+  let firstActiveSample = -1
+  for (let i = 0; i < length; i++) {
+    for (let ch = 0; ch < numberOfChannels; ch++) {
+      if (Math.abs(buffer.getChannelData(ch)[i]) > SILENCE_THRESHOLD) {
+        firstActiveSample = i
+        break
+      }
+    }
+    if (firstActiveSample !== -1) break
+  }
+
+  // Entire file is silent or already starts cleanly near frame 0
+  if (firstActiveSample <= 0) return buffer
+
+  const padSamples = Math.round(sampleRate * 0.001)
+  const startOffset = Math.max(0, firstActiveSample - padSamples)
+  if (startOffset === 0 || startOffset >= length) return buffer
+
+  const trimmedLength = length - startOffset
+  const trimmed = audioContext.createBuffer(numberOfChannels, trimmedLength, sampleRate)
+  for (let ch = 0; ch < numberOfChannels; ch++) {
+    trimmed.getChannelData(ch).set(buffer.getChannelData(ch).subarray(startOffset))
+  }
+  return trimmed
+}
+
 export async function saveCustomSound(file: File, rootNote = 60): Promise<CustomSoundMeta> {
   const rawBuffer = await file.arrayBuffer()
   const cleanName = file.name.replace(/\.[a-z0-9]{1,6}$/i, '').trim() || 'Custom Sound'
@@ -84,7 +121,10 @@ export async function saveCustomSound(file: File, rootNote = 60): Promise<Custom
 
   // Validate audio file can actually be decoded before saving
   const audioContext = getAudioContext()
-  const decoded = await audioContext.decodeAudioData(rawBuffer.slice(0))
+  const decoded = trimLeadingSilence(
+    audioContext,
+    await audioContext.decodeAudioData(rawBuffer.slice(0)),
+  )
   bufferCache.set(id, decoded)
 
   const existing = (await idbGet<StoredCustomSound[]>(CUSTOM_SOUNDS_STORAGE_KEY)) ?? []
@@ -122,7 +162,10 @@ export async function getCustomSoundData(
   let buffer = bufferCache.get(id)
   if (!buffer) {
     const audioContext = getAudioContext()
-    buffer = await audioContext.decodeAudioData(item.bytes.slice(0))
+    buffer = trimLeadingSilence(
+      audioContext,
+      await audioContext.decodeAudioData(item.bytes.slice(0)),
+    )
     bufferCache.set(id, buffer)
   }
 
