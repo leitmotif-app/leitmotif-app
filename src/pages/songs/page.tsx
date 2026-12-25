@@ -2,6 +2,7 @@ import { AppBar, MarketingFooter, Modal, Slider } from '@/components'
 import { ImportChooserModal } from '@/components/ImportChooserModal'
 import { fetchSong } from '@/features/data'
 import { useSongManifest } from '@/features/data/library'
+import { findMatchingLocalSong, sharePlaylist, shareSong } from '@/features/data/share'
 import { SUPPORTED_SONG_EXTENSIONS } from '@/features/parsers'
 import {
   computeSongMasterySummary,
@@ -49,6 +50,7 @@ import {
   Play,
   Plus,
   Search,
+  Share2,
   Shuffle,
   Target,
   Trash2,
@@ -58,7 +60,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Table } from './components'
 import ManageFoldersForm from './components/AddFolderForm'
 import ScanSheetModal from './components/ScanSheetModal'
@@ -452,6 +454,8 @@ export default function SelectSongPage() {
   const [isScanModalOpen, setScanModalOpen] = useState(false)
   const [isPasteChooserOpen, setPasteChooserOpen] = useState(false)
   const [initialScanBlob, setInitialScanBlob] = useState<Blob | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const handledShareLinkRef = useRef(false)
   const [stageSongId, setStageSongId] = useState<string | null>(null)
   const [previewSongId, setPreviewSongId] = useState<string | null>(null)
   const [isPreviewPaused, setIsPreviewPaused] = useState(false)
@@ -497,6 +501,12 @@ export default function SelectSongPage() {
   const difficultyMapRef = useRef<Record<string, number>>(difficultyMap)
   const [cardMenuSongId, setCardMenuSongId] = useState<string | null>(null)
   const [newCardPlaylistName, setNewCardPlaylistName] = useState('')
+  const [shareToast, setShareToast] = useState<{
+    message: string
+    hint?: string
+    ok: boolean
+  } | null>(null)
+  const shareToastTimerRef = useRef<number | null>(null)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null)
   const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false)
   const [newPlaylistName, setNewPlaylistName] = useState('')
@@ -744,6 +754,204 @@ export default function SelectSongPage() {
       difficultyComputingRef.current.clear()
     }
   }, [songs])
+
+  const showShareToast = useCallback((message: string, ok: boolean, hint?: string) => {
+    if (shareToastTimerRef.current) {
+      window.clearTimeout(shareToastTimerRef.current)
+    }
+    setShareToast({ message, ok, hint })
+    shareToastTimerRef.current = window.setTimeout(() => {
+      setShareToast(null)
+      shareToastTimerRef.current = null
+    }, 3000)
+  }, [])
+
+  const handleSharePlaylist = useCallback(
+    async (playlist: { name: string; songIds: string[] }) => {
+      const lookup = new Map<string, SongMetadata>()
+      for (const s of songs) lookup.set(s.id, s)
+      for (const r of replaySongs) lookup.set(r.id, r)
+      const resolved = playlist.songIds
+        .map((id) => lookup.get(id))
+        .filter((s): s is SongMetadata => Boolean(s))
+        .map((s) => ({ id: s.id, source: s.source }))
+      const result = await sharePlaylist({ name: playlist.name, songs: resolved })
+      if (result === 'cancelled') return
+      if (result === 'copied') {
+        showShareToast('Playlist link copied', true)
+      } else if (result === 'shared') {
+        showShareToast('Playlist shared', true)
+      } else {
+        showShareToast('Could not share playlist', false)
+      }
+    },
+    [replaySongs, showShareToast, songs],
+  )
+
+  const handleShareSong = useCallback(async (song: SongMetadata, displayTitle: string) => {
+    const result = await shareSong({
+      id: song.id,
+      source: song.source,
+      title: displayTitle,
+    })
+    if (result === 'cancelled') return
+    const nextToast =
+      result === 'copied'
+        ? { message: 'Link copied', ok: true }
+        : result === 'copied-match'
+          ? { message: 'Link copied', hint: 'Opens their local copy if saved', ok: true }
+          : result === 'shared'
+            ? { message: 'Song shared', ok: true }
+            : { message: 'Could not share song', ok: false }
+    if (shareToastTimerRef.current) {
+      window.clearTimeout(shareToastTimerRef.current)
+    }
+    setShareToast(nextToast)
+    shareToastTimerRef.current = window.setTimeout(() => {
+      setShareToast(null)
+      shareToastTimerRef.current = null
+    }, 3000)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (shareToastTimerRef.current) {
+        window.clearTimeout(shareToastTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (handledShareLinkRef.current) return
+    const playlistParam = searchParams.get('playlist')
+    const itemsParam = searchParams.get('items')
+    const songParam = searchParams.get('song')
+    const sourceParam = searchParams.get('source')
+    const idParam = searchParams.get('id')
+    const hashParam = searchParams.get('hash')
+    const titleParam = searchParams.get('title')
+
+    if (!playlistParam && !songParam && sourceParam !== 'match' && sourceParam !== 'base64') return
+
+    // Shared playlist link
+    if (playlistParam) {
+      if (!isInitialized || songs.length === 0) return
+      handledShareLinkRef.current = true
+      setSearchParams({}, { replace: true })
+      const rawName = playlistParam.replace(/-/g, ' ').trim()
+      const playlistName = rawName
+        ? rawName.replace(/\b\w/g, (c) => c.toUpperCase())
+        : 'Shared Playlist'
+      const tokens = itemsParam
+        ? itemsParam
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+
+      void (async () => {
+        const matchedIds: string[] = []
+        for (const token of tokens) {
+          if (token.startsWith('h:')) {
+            const localMatch = await findMatchingLocalSong({ hash: token.slice(2) })
+            if (localMatch) matchedIds.push(localMatch.id)
+          } else {
+            const target = token.toLowerCase().replace(/\.[a-z0-9]{1,5}$/i, '')
+            const builtin = songs.find(
+              (s) =>
+                s.id === token || s.id.toLowerCase().replace(/\.[a-z0-9]{1,5}$/i, '') === target,
+            )
+            if (builtin) matchedIds.push(builtin.id)
+          }
+        }
+
+        const uniqueIds = Array.from(new Set(matchedIds))
+        const currentPlaylists = await loadPlaylists()
+        const existingByContents = currentPlaylists.find(
+          (pl) =>
+            pl.name.toLowerCase() === playlistName.toLowerCase() &&
+            pl.songIds.length === uniqueIds.length &&
+            pl.songIds.every((id) => uniqueIds.includes(id)),
+        )
+        const existingEmptyByName =
+          uniqueIds.length === 0
+            ? currentPlaylists.find((pl) => pl.name.toLowerCase() === playlistName.toLowerCase())
+            : undefined
+        const existing = existingByContents ?? existingEmptyByName
+
+        setActiveTab('playlists')
+        if (existing) {
+          setSelectedPlaylistId(existing.id)
+          showShareToast('Playlist opened', true)
+        } else {
+          const created = await createPlaylist(playlistName, uniqueIds)
+          setSelectedPlaylistId(created.id)
+          const missingCount = tokens.length - uniqueIds.length
+          showShareToast(
+            'Playlist added',
+            true,
+            missingCount > 0 ? `${missingCount} local song(s) not on this device` : undefined,
+          )
+        }
+      })()
+      return
+    }
+
+    // Direct built-in or explicit song ID/slug link
+    if (songParam) {
+      const target = songParam.toLowerCase().replace(/\.[a-z0-9]{1,5}$/i, '')
+      const match =
+        songs.find(
+          (s) =>
+            s.id === songParam || s.id.toLowerCase().replace(/\.[a-z0-9]{1,5}$/i, '') === target,
+        ) ?? replaySongs.find((s) => s.id === songParam)
+      if (!match) return
+      handledShareLinkRef.current = true
+      setStageSongId(match.id)
+      setSearchParams({}, { replace: true })
+      return
+    }
+
+    // Match or base64 link: prefer opening the user's matching local copy in the details modal
+    if (!isInitialized) return
+    handledShareLinkRef.current = true
+    void findMatchingLocalSong({
+      hash: hashParam,
+      title: titleParam,
+      base64Id: sourceParam === 'base64' ? idParam : null,
+    }).then((matched) => {
+      if (matched) {
+        setStageSongId(matched.id)
+        setSearchParams({}, { replace: true })
+        return
+      }
+      if (sourceParam === 'base64' && idParam) {
+        const nextParams = new URLSearchParams({ source: 'base64', id: idParam })
+        if (titleParam) nextParams.set('title', titleParam)
+        navigate(`/play?${nextParams.toString()}`, { replace: true })
+        return
+      }
+      const label = titleParam ? `"${titleParam}"` : 'this song'
+      if (shareToastTimerRef.current) {
+        window.clearTimeout(shareToastTimerRef.current)
+      }
+      setShareToast({ message: `Could not find ${label} in your Library`, ok: false })
+      shareToastTimerRef.current = window.setTimeout(() => {
+        setShareToast(null)
+        shareToastTimerRef.current = null
+      }, 3500)
+      setSearchParams({}, { replace: true })
+    })
+  }, [
+    isInitialized,
+    navigate,
+    playlists,
+    replaySongs,
+    searchParams,
+    setSearchParams,
+    showShareToast,
+    songs,
+  ])
 
   const handleDeleteSong = useCallback(
     async (songId: string) => {
@@ -1386,6 +1594,15 @@ export default function SelectSongPage() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => void handleSharePlaylist(activePlaylist)}
+                    title="Share playlist"
+                    className="border-sr-line bg-sr-surface text-sr-ink-2 hover:text-sr-ink inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition"
+                  >
+                    <Share2 className="h-3 w-3" />
+                    <span>Share</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setDraftPlaylistName(activePlaylist.name)
                       setIsRenamingPlaylist(true)
@@ -1764,6 +1981,18 @@ export default function SelectSongPage() {
                               </button>
                             )}
 
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCardMenuSongId(null)
+                                void handleShareSong(song, pieceTitle)
+                              }}
+                              className="text-sr-ink hover:bg-sr-surface-2 flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition"
+                            >
+                              <Share2 className="text-sr-ink-2 h-3.5 w-3.5" />
+                              <span>Share</span>
+                            </button>
+
                             <div className="border-sr-line/60 text-sr-ink-3 my-1 border-t px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider uppercase">
                               Playlists
                             </div>
@@ -1933,6 +2162,40 @@ export default function SelectSongPage() {
               >
                 <X className="h-3.5 w-3.5" />
               </button>
+            </div>
+          </div>
+        )}
+
+        {shareToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={clsx(
+              'fixed bottom-7 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border py-2 pr-4 pl-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)] ring-1 ring-white/5 backdrop-blur-2xl',
+              shareToast.ok
+                ? 'border-white/12 bg-[#1c1c1e]/92 text-white'
+                : 'border-red-400/25 bg-[#2a1215]/92 text-red-100',
+            )}
+          >
+            <span
+              className={clsx(
+                'flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
+                shareToast.ok ? 'bg-[#30d158]/20 text-[#30d158]' : 'bg-red-500/20 text-red-300',
+              )}
+            >
+              {shareToast.ok ? (
+                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+              ) : (
+                <X className="h-3.5 w-3.5 stroke-[2.5]" />
+              )}
+            </span>
+            <div className="flex flex-col leading-tight">
+              <span className="text-[13px] font-medium tracking-[-0.01em]">
+                {shareToast.message}
+              </span>
+              {shareToast.hint && (
+                <span className="text-[11px] font-normal text-white/60">{shareToast.hint}</span>
+              )}
             </div>
           </div>
         )}

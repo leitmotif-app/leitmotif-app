@@ -1,6 +1,7 @@
 import Toast from '@/components/Toast'
 import { useSong } from '@/features/data'
 import { useSongMetadata } from '@/features/data/library'
+import { findMatchingLocalSong } from '@/features/data/share'
 import midiState, { midiInputVolumeAtom, muteMidiInputAtom } from '@/features/midi'
 import {
   applySongEdits,
@@ -128,16 +129,54 @@ export default function PlaySongPage() {
     id,
     recording,
     practice,
-  }: { source: SongSource; id: string; recording?: string; practice?: string } = Object.fromEntries(
-    searchParams,
-  ) as any
+    hash,
+    title: sharedTitle,
+  }: {
+    source: SongSource | 'match'
+    id: string
+    recording?: string
+    practice?: string
+    hash?: string
+    title?: string
+  } = Object.fromEntries(searchParams) as any
+
+  const isMatchLink = source === 'match'
 
   // If source or id is messed up, redirect to the homepage
-  if (!source || !id) {
+  if (!source || (!id && !isMatchLink)) {
     navigate('/', { replace: true })
     return null
   }
-  id = decodeURIComponent(id)
+  id = id ? decodeURIComponent(id) : ''
+
+  const [matchCheckDone, setMatchCheckDone] = useState(!isMatchLink)
+  useEffect(() => {
+    if (!isMatchLink && source !== 'base64') {
+      setMatchCheckDone(true)
+      return
+    }
+    let cancelled = false
+    void findMatchingLocalSong({
+      hash,
+      title: sharedTitle,
+      base64Id: source === 'base64' ? id : null,
+    }).then((matched) => {
+      if (cancelled) return
+      if (matched) {
+        const nextParams = new URLSearchParams({
+          id: matched.id,
+          source: matched.source,
+        })
+        if (practice) nextParams.set('practice', practice)
+        navigate(`/play?${nextParams.toString()}`, { replace: true })
+        return
+      }
+      setMatchCheckDone(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isMatchLink, source, id, hash, sharedTitle, practice, navigate])
 
   const player = usePlayer()
   const [isMidiModalOpen, setMidiModal] = useState(false)
@@ -149,7 +188,7 @@ export default function PlaySongPage() {
   const countdownTotal = useAtomValue(player.countdownTotal)
   const countdownRemaining = useAtomValue(player.countdownRemaining)
   const synth = useLazyStableRef(() => getSynthStub('acoustic_grand_piano'))
-  let { data: rawSong, error, isLoading, mutate } = useSong(id, source)
+  let { data: rawSong, error, isLoading, mutate } = useSong(id, isMatchLink ? 'local' : source)
   const songEditsMap = useAtomValue(songEditsMapAtom)
   const songEdits = songEditsMap[id]
   const song = useMemo(
@@ -157,7 +196,7 @@ export default function PlaySongPage() {
       rawSong ? applySongEdits(rebalanceSongAccompanimentHands(rawSong), songEdits) : undefined,
     [rawSong, songEdits],
   )
-  let songMeta = useSongMetadata(id, source)
+  let songMeta = useSongMetadata(id, isMatchLink ? 'local' : source)
   const range = useAtomValue(player.getRange())
   const selectedRange = useMemo(
     () => (range ? { start: range[0], end: range[1] } : undefined),
@@ -581,11 +620,11 @@ export default function PlaySongPage() {
     )
   }
 
-  // Handle song not found
-  if (error || (source === 'local' && !song && !isLoading)) {
+  // Handle song not found (including match links where user doesn't have the song locally yet)
+  if ((isMatchLink && matchCheckDone) || error || (source === 'local' && !song && !isLoading)) {
     return (
       <SongNotFound
-        songTitle={songMeta?.title}
+        songTitle={songMeta?.title ?? sharedTitle}
         onGoBack={() => {
           player.stop()
           navigate('/songs')

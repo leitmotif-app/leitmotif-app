@@ -243,6 +243,19 @@ export async function getUploadedSongFile(
   return match ? { name: match.name, bytes: new Uint8Array(match.bytes) } : undefined
 }
 
+export async function getAllUploadedSongFiles(): Promise<
+  Array<{ id: string; name: string; title: string; bytes: Uint8Array }>
+> {
+  await initialize()
+  const list: StoredUploadedFile[] = (await idb.get(UPLOADED_FILES_KEY)) ?? []
+  return list.map((f) => ({
+    id: f.id,
+    name: f.name,
+    title: f.title ?? f.name,
+    bytes: new Uint8Array(f.bytes),
+  }))
+}
+
 export async function getSongHandle(id: string): Promise<FileSystemFileHandle | undefined> {
   await initialize()
   const [dirId, basename] = id.split('/')
