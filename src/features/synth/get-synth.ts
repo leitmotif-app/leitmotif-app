@@ -1,5 +1,6 @@
 import { isBrowser } from '@/utils'
 import midi from '../midi'
+import { getCustomSoundData, getCustomSoundRawId, isCustomSoundId } from './custom-sounds'
 import gmInstruments from './instruments'
 import { loadInstrument, soundfonts } from './loadInstrument'
 import { InstrumentName, SoundFont, Synth } from './types'
@@ -44,6 +45,16 @@ export async function getSynth(
         return gmInstruments[0]
       },
     }
+  }
+
+  if (typeof instrument === 'string' && isCustomSoundId(instrument)) {
+    const rawId = getCustomSoundRawId(instrument)
+    const customData = await getCustomSoundData(rawId)
+    if (customData) {
+      return new CustomSampleSynth(instrument, customData.buffer, customData.rootNote, options)
+    }
+    console.log('Custom sound not found: ', instrument, 'reverting to acoustic_grand_piano.')
+    instrument = gmInstruments[0]
   }
 
   if (typeof instrument === 'number') {
@@ -303,6 +314,118 @@ class InstrumentSynth implements Synth {
         softApplied,
         this.metronome,
       )
+    }
+  }
+
+  getInstrument() {
+    return this.instrument
+  }
+}
+
+class CustomSampleSynth implements Synth {
+  private instrument: InstrumentName
+  private buffer: AudioBuffer
+  private fallbackRootNote: number
+  private rawId: string
+  private playing: Map<
+    number,
+    { gainNode: GainNode; sourceNode: AudioBufferSourceNode; velocity: number }
+  >
+  private sustainedNotes: Set<number>
+  private sustainActive: boolean
+  private masterVolume: number
+  private metronome: boolean
+
+  constructor(
+    instrument: InstrumentName,
+    buffer: AudioBuffer,
+    rootNote: number,
+    options: SynthOptions = {},
+  ) {
+    this.instrument = instrument
+    this.rawId = getCustomSoundRawId(instrument)
+    this.buffer = buffer
+    this.fallbackRootNote = rootNote
+    this.playing = new Map()
+    this.sustainedNotes = new Set()
+    this.sustainActive = false
+    this.masterVolume = 1.0
+    this.metronome = !!options.metronome
+  }
+
+  playNote(note: number, velocity = 127) {
+    if (!this.metronome && !isAudioContextEnabled()) return
+    const audioContext = getAudioContext()
+    this.stopImmediate_(note)
+
+    const sourceNode = audioContext.createBufferSource()
+    sourceNode.buffer = this.buffer
+    const root = this.fallbackRootNote
+    sourceNode.playbackRate.value = Math.pow(2, (note - root) / 12)
+
+    const gainNode = audioContext.createGain()
+    const level = Math.max(0.01, (velocity / 127) * this.masterVolume)
+    gainNode.gain.setValueAtTime(level, audioContext.currentTime)
+
+    sourceNode.connect(gainNode)
+    gainNode.connect(getOutputDestination())
+    sourceNode.start(0)
+    this.playing.set(note, { gainNode, sourceNode, velocity })
+    void getCustomSoundData(this.rawId).then((latest) => {
+      if (latest) this.fallbackRootNote = latest.rootNote
+    })
+  }
+
+  stopNote(note: number) {
+    if (this.sustainActive) {
+      this.sustainedNotes.add(note)
+      return
+    }
+    this.releaseNoteNow_(note)
+  }
+
+  setSustain(active: boolean) {
+    this.sustainActive = active
+    if (!active) {
+      for (const note of this.sustainedNotes) {
+        this.releaseNoteNow_(note)
+      }
+      this.sustainedNotes.clear()
+    }
+  }
+
+  private releaseNoteNow_(note: number) {
+    const voice = this.playing.get(note)
+    if (!voice) return
+    const audioContext = getAudioContext()
+    const now = audioContext.currentTime
+    const startVal = Math.max(0.0001, voice.gainNode.gain.value)
+    voice.gainNode.gain.cancelScheduledValues(now)
+    voice.gainNode.gain.setValueAtTime(startVal, now)
+    voice.gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+    try {
+      voice.sourceNode.stop(now + 0.2)
+    } catch {
+      // Ignore already-stopped nodes
+    }
+    this.playing.delete(note)
+  }
+
+  private stopImmediate_(note: number) {
+    const voice = this.playing.get(note)
+    if (!voice) return
+    try {
+      voice.sourceNode.stop()
+    } catch {
+      // Ignore already-stopped nodes
+    }
+    this.playing.delete(note)
+  }
+
+  setMasterVolume(volume: number) {
+    this.masterVolume = volume
+    for (const { gainNode, velocity } of this.playing.values()) {
+      gainNode.gain.value = Math.max(0.01, (velocity / 127) * this.masterVolume)
     }
   }
 

@@ -27,6 +27,7 @@ import {
 } from '@/features/SongVisualization'
 import type { ScoreNoteHit } from '@/features/SongVisualization/score'
 import { rebalanceSongAccompanimentHands } from '@/features/SongVisualization/score-model'
+import { saveLastSongSettings } from '@/features/SongVisualization/utils'
 import { applyPedalEvent, getSynthStub } from '@/features/synth'
 import { getKey, getOctave } from '@/features/theory'
 import {
@@ -392,6 +393,11 @@ export default function PlaySongPage() {
 
   useOnUnmount(() => player.stop())
 
+  const hasLoadedSongConfigRef = useRef(false)
+  useEffect(() => {
+    hasLoadedSongConfigRef.current = false
+  }, [id])
+
   useEffect(() => {
     if (!song) return
     // TODO: handle invalid song. Pipe up not-found midi for 400s etc.
@@ -403,9 +409,15 @@ export default function PlaySongPage() {
         enabled: true,
       }
     }
+    hasLoadedSongConfigRef.current = true
     setSongConfig(config)
     player.setSong(song, config)
   }, [song, setSongConfig, id, player, practice])
+
+  useEffect(() => {
+    if (!hasLoadedSongConfigRef.current) return
+    saveLastSongSettings(songConfig)
+  }, [songConfig])
 
   function showToast(msg: string) {
     const newKey = Date.now().toString()
