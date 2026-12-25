@@ -96,33 +96,91 @@ export const DEFAULT_PRACTICE_OPTIONS: PracticeOptions = {
   toastAfterRun: true,
 }
 
+const LAST_SONG_SETTINGS_KEY = 'leitmotif:last-song-settings-v1'
+
+type ReusableSongSettings = Partial<
+  Pick<
+    SongConfig,
+    | 'left'
+    | 'right'
+    | 'waiting'
+    | 'countdownEnabled'
+    | 'metronome'
+    | 'noteLabels'
+    | 'coloredNotes'
+    | 'skipMissedNotes'
+    | 'visualization'
+    | 'scoreOptions'
+    | 'pianoRollOptions'
+    | 'practiceOptions'
+  >
+>
+
+function loadLastSongSettings(): ReusableSongSettings {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(LAST_SONG_SETTINGS_KEY)
+    return raw ? (JSON.parse(raw) as ReusableSongSettings) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveLastSongSettings(config: SongConfig): void {
+  if (typeof window === 'undefined') return
+  try {
+    const reusable: ReusableSongSettings = {
+      left: config.left,
+      right: config.right,
+      waiting: config.waiting,
+      countdownEnabled: config.countdownEnabled,
+      metronome: config.metronome,
+      noteLabels: config.noteLabels,
+      coloredNotes: config.coloredNotes,
+      skipMissedNotes: config.skipMissedNotes,
+      visualization: config.visualization,
+      scoreOptions: config.scoreOptions,
+      pianoRollOptions: config.pianoRollOptions,
+      practiceOptions: config.practiceOptions,
+    }
+    window.localStorage.setItem(LAST_SONG_SETTINGS_KEY, JSON.stringify(reusable))
+  } catch {
+    // Ignore storage quota/access errors
+  }
+}
+
 export function getDefaultSongSettings(song?: Song): SongConfig {
+  const last = loadLastSongSettings()
   const songConfig: SongConfig = {
-    left: true,
-    right: true,
-    waiting: false,
-    countdownEnabled: true,
+    left: last.left ?? true,
+    right: last.right ?? true,
+    waiting: last.waiting ?? false,
+    countdownEnabled: last.countdownEnabled ?? false,
     transpose: 0,
     loop: {
       enabled: false,
       range: { start: 0, end: song?.duration ?? 0 },
     },
     metronome: {
-      enabled: false,
-      volume: 0.6,
-      speed: 1,
-      emphasizeFirst: true,
+      enabled: last.metronome?.enabled ?? false,
+      volume: last.metronome?.volume ?? 0.6,
+      speed: last.metronome?.speed ?? 1,
+      emphasizeFirst: last.metronome?.emphasizeFirst ?? true,
     },
-    noteLabels: 'none',
-    coloredNotes: false,
-    skipMissedNotes: false,
-    visualization: 'falling-notes',
-    scoreOptions: { ...DEFAULT_SCORE_OPTIONS },
+    noteLabels: last.noteLabels ?? 'none',
+    coloredNotes: last.coloredNotes ?? false,
+    skipMissedNotes: last.skipMissedNotes ?? false,
+    visualization: last.visualization ?? 'falling-notes',
+    scoreOptions: { ...DEFAULT_SCORE_OPTIONS, ...last.scoreOptions },
     pianoRollOptions: {
       ...DEFAULT_PIANO_ROLL_OPTIONS,
-      customColors: { ...DEFAULT_PIANO_ROLL_OPTIONS.customColors! },
+      ...last.pianoRollOptions,
+      customColors: {
+        ...DEFAULT_PIANO_ROLL_OPTIONS.customColors!,
+        ...last.pianoRollOptions?.customColors,
+      },
     },
-    practiceOptions: { ...DEFAULT_PRACTICE_OPTIONS },
+    practiceOptions: { ...DEFAULT_PRACTICE_OPTIONS, ...last.practiceOptions },
     tracks: {},
   }
   if (!song) {
